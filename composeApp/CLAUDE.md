@@ -149,7 +149,8 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
 - Platform callback APIs are bridged with `suspendCancellableCoroutine` so cancellation reaches the
   platform.
 - Platform implementations (permission controllers, `FirebasePushTokenProvider`, messaging service,
-  channels, `AndroidCredentialStore`) are checked by hand; iOS ones are compile-verified only.
+  channels, `AndroidCredentialStore`) are checked by hand; on iOS, location (provider and permission
+  requester) is checked by hand on the Simulator, the others are compile-verified only.
 
 ## Location
 
