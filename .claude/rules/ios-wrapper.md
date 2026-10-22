@@ -18,6 +18,13 @@ The Xcode wrapper is `iosApp/` (configurations in `iosApp/Config/`, hand-written
 | `CFBundleDevelopmentRegion` | `en` | English fallback |
 | `CFBundleShortVersionString` / `CFBundleVersion` | e.g. `1.0.0` / `1` (whole number) | `IosAppInfo` (version line hidden otherwise) |
 
+- **Own iPhone (free Apple ID, "Personal Team"):** both configurations end with `#include?
+  "Local.xcconfig"` (git-ignored; `Local.xcconfig.example` documents it): `DEVELOPMENT_TEAM`, a
+  throwaway `BUNDLE_ID_BASE` (a Personal Team install registers the identifier with Apple — **never**
+  the final `ch.stenzel.tim.polleninfo`) and, Debug only, an `API_BASE_URL` the phone can reach (the
+  Mac's LAN address; `NSAllowsLocalNetworking` covers it). Release re-assigns production after the
+  include. Never commit a team, a personal identifier or a private address. A Personal Team install
+  expires after seven days — reinstall from Xcode.
 - Notifications need no key. The backend address comes from the build configuration
   (`API_BASE_URL` in `iosApp/Config/*.xcconfig` → `Info.plist` → `MainViewController(apiBaseUrl)`).
 - **Password autofill:** Associated Domains entitlement `webcredentials:api.polleninfo.ch`
