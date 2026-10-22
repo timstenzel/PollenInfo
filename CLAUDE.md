@@ -50,6 +50,8 @@ call reports no JDK, export `JAVA_HOME` for that one call).
 | Server tests (needs Docker) | `./gradlew :server:test` |
 | Both | `./gradlew :composeApp:testAndroidHostTest :server:test` |
 | iOS sources compile | `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` |
+| App tests on an iOS Simulator | `./gradlew :composeApp:iosSimulatorArm64Test` |
+| iPhone app (Simulator, unsigned) | `xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build` (`Release` likewise) |
 | Translations | `./gradlew :composeApp:checkTranslations` (part of `check`) |
 | Android Lint (all Android code) | `./gradlew :androidApp:lintRelease` (fails on any warning) |
 | Dev database up / reset | `docker compose -f deploy/compose.dev.yaml up -d` / `… down -v` |
@@ -60,8 +62,12 @@ call reports no JDK, export `JAVA_HOME` for that one call).
 | Server image | `./gradlew :server:installDist` then `docker build -t polleninfo-server:local server` |
 
 - `commonTest` is the single source of app tests; `testAndroidHostTest` runs it on the JVM.
-  `iosSimulatorArm64Test` needs full Xcode (only CLT here) — compile the iOS test sources instead.
-  Prefer targeted tasks over `./gradlew check`.
+  `iosSimulatorArm64Test` runs it on an iOS Simulator (needs full Xcode). Prefer targeted tasks
+  over `./gradlew check`.
+- The Xcode build runs Gradle itself (build phase "Compile Kotlin", JDK from `JAVA_HOME`, else
+  `/usr/libexec/java_home`, else Android Studio's JBR). Only the declarations listed in
+  `composeApp/objc-entry-points.txt` are exported to Swift (today `MainViewController`); list a new
+  one there before calling it from Swift — exporting the whole API makes Swift warn on Compose's types.
 - Configuration cache is on; after odd build-script behaviour add `--no-configuration-cache`.
 - Without Docker, non-database server tests pass when run alone (`--tests '*PollenRoutesTest'`);
   database tests fail with "The database tests need Docker". Inspect the dev DB:

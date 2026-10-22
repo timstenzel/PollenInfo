@@ -65,7 +65,8 @@ get(API_BASE_URL)) }`) so tests point them at a `MockEngine` host.
 | --- | --- |
 | Android release | `https://api.polleninfo.ch` always |
 | Android debug | `http://10.0.2.2:8080`, or Gradle property `polleninfo.apiBaseUrl` (set in `~/.gradle/gradle.properties`, never the project's) |
-| iOS | `http://localhost:8080` in `MainViewController` |
+| iOS debug | `http://localhost:8080` (`iosApp/Config/Debug.xcconfig`) |
+| iOS release | `https://api.polleninfo.ch` always (`iosApp/Config/Release.xcconfig`) |
 
 - Cleartext (`usesCleartextTraffic`) and `ACCESS_LOCAL_NETWORK` are declared **only** in
   `androidApp/src/debug/AndroidManifest.xml`. Verify with `grep -l 'usesCleartextTraffic\|ACCESS_LOCAL_NETWORK'
