@@ -13,6 +13,7 @@ plugins {
 }
 
 // Raised by hand when a release counts as a new version (see deploy/README.md, "Cutting a release").
+// Keep in step with MARKETING_VERSION in iosApp/Config/Base.xcconfig.
 val appVersionName = "1.0.0"
 
 // The number of commits up to HEAD, so every release on main carries a higher version code than the

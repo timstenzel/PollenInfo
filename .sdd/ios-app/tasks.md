@@ -199,22 +199,22 @@ shows plain `1.0.0`, since the display name already marks it — intended.)
 
 ### Implementation steps
 
-- [ ] Add cross-reference comments between the iOS marketing version and the Android version name.
-- [ ] Add the build phase that writes the git commit count (fallback 1) into the built Info.plist on every build.
-- [ ] Add the debug-only Android app name "PollenInfo (debug)".
-- [ ] Replace the "compile-verified only" remark on the iOS app-info code with what was checked; add checklist rows.
+- [x] Add cross-reference comments between the iOS marketing version and the Android version name.
+- [x] Add the build phase that writes the git commit count (fallback 1) into the built Info.plist on every build. *("Stamp Build Number", last phase, Info.plist declared as input so it runs after Info.plist processing; "Based on dependency analysis" off. Xcode prints a note, not a warning, that it runs every build — like "Compile Kotlin".)*
+- [x] Add the debug-only Android app name "PollenInfo (debug)".
+- [x] Replace the "compile-verified only" remark on the iOS app-info code with what was checked; add checklist rows. *(Rows 19–21; CLAUDE.md's release/version bullet names the iOS side.)*
 
 ### Acceptance criteria
 
-- [ ] Settings on the iPhone Simulator shows version 1.0.0 with build number equal to `git rev-list --count HEAD`.
-- [ ] After a new commit and an incremental rebuild, the build number shown increases.
-- [ ] Building a `git archive` export (no `.git`) succeeds with build number 1.
-- [ ] The Android debug build's launcher name is "PollenInfo (debug)"; the release build's is "PollenInfo".
+- [x] Settings on the iPhone Simulator shows version 1.0.0 with build number equal to `git rev-list --count HEAD`. *(Release build at 108 commits: "Version 1.0.0 (108)"; the Debug build's `CFBundleVersion` is 108 too.)*
+- [x] After a new commit and an incremental rebuild, the build number shown increases. *(Temporary empty local commit (109), incremental Release build without Swift recompiling: stamped 109, Settings "Version 1.0.0 (109)"; the commit was removed with `git reset --soft`, never pushed.)*
+- [x] Building a `git archive` export (no `.git`) succeeds with build number 1. *(Export of the working tree in the scratchpad, `git rev-parse` there: "not a git repository"; Debug `BUILD SUCCEEDED`, `CFBundleVersion` 1.)*
+- [x] The Android debug build's launcher name is "PollenInfo (debug)"; the release build's is "PollenInfo". *(`aapt2 dump badging`: debug `application-label:'PollenInfo (debug)'`, versionName `1.0.0-debug`; release `application-label:'PollenInfo'`, `1.0.0`.)*
 
 ### Quality gates
 
-- [ ] Common quality gates pass.
-- [ ] `./gradlew :androidApp:assembleDebug :androidApp:assembleRelease -Ppolleninfo.uploadCrashlyticsMapping=false` passes.
+- [x] Common quality gates pass. *(807/807 on the JVM and on the iOS Simulator; iOS compile passes, no Kotlin warning; `xcodebuild` Debug and Release `BUILD SUCCEEDED`, 0 warnings; no team, identifier or address in the diff; checklist rows 19–21 recorded.)*
+- [x] `./gradlew :androidApp:assembleDebug :androidApp:assembleRelease -Ppolleninfo.uploadCrashlyticsMapping=false` passes. *(`BUILD SUCCESSFUL`.)*
 
 ---
 

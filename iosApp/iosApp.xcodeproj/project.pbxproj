@@ -83,6 +83,7 @@
 				A40000000000000000000001 /* Sources */,
 				A40000000000000000000002 /* Frameworks */,
 				A40000000000000000000003 /* Resources */,
+				A40000000000000000000005 /* Stamp Build Number */,
 			);
 			buildRules = (
 			);
@@ -162,6 +163,26 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "# Builds the shared Kotlin framework (ComposeApp) for this configuration and SDK.\n# Xcode does not read the shell profile, so find a JDK: JAVA_HOME, then the system's\n# java_home, then the JBR bundled with Android Studio.\nset -e\nif [ -z \"${JAVA_HOME:-}\" ] || [ ! -x \"$JAVA_HOME/bin/java\" ]; then\n  JAVA_HOME=\"$(/usr/libexec/java_home 2>/dev/null || true)\"\nfi\nif [ -z \"$JAVA_HOME\" ] || [ ! -x \"$JAVA_HOME/bin/java\" ]; then\n  JAVA_HOME=\"\"\n  for studio in \"/Applications/Android Studio.app\" /Applications/Android\\ Studio*.app; do\n    if [ -x \"$studio/Contents/jbr/Contents/Home/bin/java\" ]; then\n      JAVA_HOME=\"$studio/Contents/jbr/Contents/Home\"\n      break\n    fi\n  done\nfi\nif [ -z \"$JAVA_HOME\" ]; then\n  echo \"error: No JDK found. Set JAVA_HOME, install a JDK, or install Android Studio (its bundled JBR is used).\"\n  exit 1\nfi\nexport JAVA_HOME\ncd \"$SRCROOT/..\"\n./gradlew :composeApp:embedAndSignAppleFrameworkForXcode\n";
+		};
+		A40000000000000000000005 /* Stamp Build Number */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Stamp Build Number";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Writes the commit count into the built Info.plist as CFBundleVersion, like Android's\n# versionCode (androidApp/build.gradle.kts). Without git history (e.g. a git archive export)\n# the build number is 1. Runs on every build, so a new commit always shows.\nset -e\ncount=\"$(git -C \"$SRCROOT\" rev-list --count HEAD 2>/dev/null || true)\"\ncase \"$count\" in\n  ''|*[!0-9]*|0) count=1 ;;\nesac\n/usr/libexec/PlistBuddy -c \"Set :CFBundleVersion $count\" \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

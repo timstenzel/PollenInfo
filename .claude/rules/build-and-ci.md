@@ -31,4 +31,8 @@ paths:
   variables `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
   `ANDROID_KEY_PASSWORD` are set (no Gradle property, no `keystore.properties`); otherwise unsigned.
   `versionCode` = `git rev-list --count HEAD` (`providers.exec`, fallback 1; shallow checkouts get
-  1); `versionName` is a literal raised by hand. Never commit a keystore, password or alias.
+  1); `versionName` is a literal raised by hand. iOS mirrors both: `MARKETING_VERSION` in
+  `iosApp/Config/Base.xcconfig` (keep it equal to `appVersionName`) and the build phase "Stamp Build
+  Number", which writes the same commit count (fallback 1) into the built `Info.plist` on every
+  build. Debug builds are named "PollenInfo (debug)" on both (Android's
+  `androidApp/src/debug/res/values/strings.xml`). Never commit a keystore, password or alias.
