@@ -8,7 +8,8 @@
 # appended to $GITHUB_OUTPUT when it is set, otherwise to stdout. A missing or all-zero base (first
 # push, rewritten history) or one git cannot resolve means "everything changed".
 #
-# Mapping (anything not listed, e.g. *.md, .sdd/, .github/dependabot.yml, iosApp/, runs no gate):
+# Mapping (anything not listed, e.g. *.md, .sdd/, .claude/, .github/dependabot.yml, iosApp/, runs no
+# gate; agent instruction files `*/CLAUDE.md` inside a module run none either):
 #   server/**, deploy/**, .github/workflows/server.yml          -> server
 #   androidApp/**, .github/workflows/android.yml                 -> android (android.yml: also ios,
 #                                                                   whose job lives in that workflow)
@@ -45,6 +46,8 @@ else
   while IFS= read -r file; do
     [[ -z "$file" ]] && continue
     case "$file" in
+      */CLAUDE.md)
+        ;;
       server/* | deploy/* | .github/workflows/server.yml)
         server=true ;;
       androidApp/*)
