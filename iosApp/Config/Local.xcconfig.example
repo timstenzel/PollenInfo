@@ -1,16 +1,17 @@
-// Per-developer settings for installing on your own iPhone with a free Apple ID ("Personal Team").
+// Per-developer settings for installing on your own iPhone.
 // Copy this file to Local.xcconfig (git-ignored, never committed) and fill in what you need.
 // Without Local.xcconfig, both builds keep the committed identifiers and addresses, and build
 // for the Simulator only.
 
-// Your team ID: Xcode → Settings → Accounts → your Apple ID → Personal Team. Also shown in
-// Keychain Access as the "(XXXXXXXXXX)" of your "Apple Development" certificate.
+// Your team ID: Xcode → Settings → Accounts → your Apple ID → the team. Also shown in Keychain
+// Access as the "(XXXXXXXXXX)" of your "Apple Development" certificate, and for a paid team under
+// developer.apple.com → Account → Membership details.
 DEVELOPMENT_TEAM = ABCDE12345
 
-// A throwaway identifier of your own. A Personal Team install registers the identifier with Apple,
-// so never use the app's final one (ch.stenzel.tim.polleninfo). Without it, the committed placeholder
-// ch.stenzel.tim.testproject is used. Debug appends ".debug".
-BUNDLE_ID_BASE = ch.example.yourname.polleninfo
+// Only with a free Apple ID ("Personal Team"): a throwaway identifier of your own. The app's
+// identifier (ch.stenzel.tim.polleninfo) belongs to the maintainer's paid team, and a Personal Team
+// install registers its identifier with Apple. The maintainer leaves this out. Debug appends ".debug".
+// BUNDLE_ID_BASE = ch.example.yourname.polleninfo
 
 // Debug only: a backend address your iPhone can reach, e.g. the Mac's address in the same Wi-Fi
 // (System Settings → Wi-Fi → Details → IP address) while `./gradlew :server:run` runs.

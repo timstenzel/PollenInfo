@@ -222,21 +222,21 @@ Open [`iosApp/iosApp.xcodeproj`](iosApp) in Xcode and run the `iosApp` scheme on
 Simulator; the build compiles the shared Kotlin code itself. Debug ("PollenInfo (debug)") talks to
 `http://localhost:8080`, Release ("PollenInfo") always to `https://api.polleninfo.ch`.
 
-**On your own iPhone** with a free Apple ID ("Personal Team"):
+**On your own iPhone:**
 
 1. Add your Apple ID in Xcode → Settings → Accounts.
 2. Copy [`iosApp/Config/Local.xcconfig.example`](iosApp/Config/Local.xcconfig.example) to
-   `iosApp/Config/Local.xcconfig` (git-ignored) and set your team ID and a throwaway base identifier
-   — never the app's final `ch.stenzel.tim.polleninfo`, which an install would register with Apple.
-   Without one, the committed placeholder `ch.stenzel.tim.testproject` is used (`Base.xcconfig`;
-   switched to the final identifier once the paid Apple Developer account is ready).
+   `iosApp/Config/Local.xcconfig` (git-ignored) and set your team ID. The app's identifier
+   `ch.stenzel.tim.polleninfo` belongs to the maintainer's paid team; with a free Apple ID
+   ("Personal Team") also set a throwaway base identifier there.
 3. For the debug build against your Mac, set `API_BASE_URL` there to the Mac's address in the same
    Wi-Fi (e.g. `http:/$()/192.168.1.20:8080`) and run `./gradlew :server:run`. Release ignores it.
 4. Connect the iPhone, turn on Developer Mode (Settings → Privacy & Security), pick it as the run
    destination and run. The first time, trust your developer profile under Settings → General →
    VPN & Device Management.
 
-A Personal Team install expires after seven days; run it from Xcode again. The `Info.plist` keys
+A Personal Team install expires after seven days (a paid team's after a year); run it from Xcode
+again. The `Info.plist` keys
 and entitlements the app needs are listed in [`.claude/rules/ios-wrapper.md`](.claude/rules/ios-wrapper.md#ios-wrapper-configuration).
 
 ---
