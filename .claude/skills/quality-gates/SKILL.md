@@ -39,3 +39,5 @@ grep -l 'firebase_crashlytics_collection_enabled' androidApp/build/intermediates
 
 Compiler warnings fail the build: fix them, never suppress one without asking the maintainer. A new
 colour pairing needs an entry in `PaletteContrastTest`.
+
+The task's **Acceptance criteria** are verified, with evidence, by the `verify-acceptance` skill.

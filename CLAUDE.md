@@ -124,7 +124,7 @@ skills when their task comes up. Read the one you need if it has not loaded yet.
 | `.claude/rules/push-and-crash.md` | Firebase, push and Crashlytics on Android |
 | `.claude/rules/ios-wrapper.md` | What the future `iosApp` Xcode project must configure |
 | `.claude/rules/build-and-ci.md` | Gradle wrapper, CI gates, release signing and version |
-| `.claude/skills/` | Procedures: `add-feature-slice`, `add-tab`, `add-migration`, `quality-gates` |
+| `.claude/skills/` | Procedures: `add-feature-slice`, `add-tab`, `add-migration`, `quality-gates`, `verify-acceptance` (evidence per acceptance criterion: tests, screenshots, accessibility tree) |
 
 **Keep these files in step with the code** when a feature changes a rule written in them; put a new
 rule in the narrowest file it applies to.
