@@ -152,7 +152,7 @@ server/src/main/kotlin/ch/stenzel/tim/polleninfo/server/
 | `POST /devices`, `/devices/me/…` | Anonymous device registration, push address, alarms (CRUD) |
 | `POST /users`, `/users/session`, `/users/me/…` | Accounts, sessions, account deletion, diary |
 
-The full contract, with every status code, is in [`CLAUDE.md`](CLAUDE.md#rest-api).
+The full contract, with every status code, is in [`server/CLAUDE.md`](server/CLAUDE.md#rest-api).
 
 ---
 
@@ -220,7 +220,7 @@ adb shell pm grant ch.stenzel.tim.polleninfo.debug android.permission.ACCESS_LOC
 
 The shared code compiles for `iosArm64` and `iosSimulatorArm64`, but the Xcode wrapper does not
 exist yet. The `Info.plist` keys and entitlements it will need are listed in
-[`CLAUDE.md`](CLAUDE.md#ios-wrapper-configuration).
+[`.claude/rules/ios-wrapper.md`](.claude/rules/ios-wrapper.md#ios-wrapper-configuration).
 
 ---
 
@@ -363,7 +363,9 @@ The runbook covers the rest step by step:
 
 ## Further reading
 
-- [`CLAUDE.md`](CLAUDE.md) — the implementation guide: conventions for building features, the full
-  REST API contract, server rules and the invariants to keep.
+- [`CLAUDE.md`](CLAUDE.md) — the implementation guide: core rules, commands, git workflow and where
+  the rest lives: [`composeApp/CLAUDE.md`](composeApp/CLAUDE.md) (app conventions),
+  [`server/CLAUDE.md`](server/CLAUDE.md) (REST API contract, server rules), `.claude/rules/`
+  (path-scoped topics) and `.claude/skills/` (step-by-step procedures).
 - [`deploy/README.md`](deploy/README.md) — the operations runbook.
 - [MeteoSwiss pollen open data documentation](https://opendatadocs.meteoswiss.ch/a-data-groundbased/a7-pollen-stations)

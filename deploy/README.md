@@ -35,7 +35,7 @@ What the image is:
 - Runs as the fixed non-root uid/gid **10001** — production secret files are owned by this uid with
   mode `0400`.
 - `JAVA_OPTS="-Xmx512m -XX:+ExitOnOutOfMemoryError"`; override it with `-e JAVA_OPTS=…`.
-- Listens on `8080`. Configuration comes from the environment (see "Configuration" in `CLAUDE.md`);
+- Listens on `8080`. Configuration comes from the environment (see "Configuration" in `server/CLAUDE.md`);
   the image contains no secrets and no test classes (`server/.dockerignore` admits only
   `build/install/server`).
 
@@ -428,7 +428,7 @@ changed". The script is the one place that maps paths to components:
 | `androidApp/` | | yes | |
 | `composeApp/`, `theme/`, `.github/workflows/android.yml` | | yes | yes |
 | `gradle/`, `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `gradlew`, `gradlew.bat`, `buildSrc/`, `.github/actions/`, `.github/scripts/` | yes | yes | yes |
-| anything else (`*.md`, `.sdd/`, `.github/dependabot.yml`, …) | | | |
+| anything else (`*.md` incl. `composeApp/CLAUDE.md` and `server/CLAUDE.md`, `.sdd/`, `.claude/`, `.github/dependabot.yml`, …) | | | |
 
 ### Server: `.github/workflows/server.yml`
 

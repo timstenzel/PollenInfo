@@ -1,0 +1,95 @@
+---
+paths:
+  - "composeApp/src/**/feature/**"
+---
+
+# Screen behaviour worth knowing
+
+Details live in the ViewModels and their tests; these are the decisions that are easy to break.
+
+- **Home** observes the stored station (station changes only via Settings; the pin icon is
+  decorative). The feeling prompt shows once per Swiss day: logged out, a tap sends
+  `HomeEvent.OpenAccount` and records nothing; logged in, it waits for `today()` (re-asked on every
+  load, refresh and session change) and hides on success or a `SignedOutException`. Dismissal is
+  per phone. The card is **inline** (green `primary` card between the gauge card and the tiles; faces
+  worst left to best right, `Feeling`'s declaration order), so the list end needs only
+  `LocalBottomBarPadding`; a save error shows as a `Banner` inside it. Species are a two-column grid
+  of `SpeciesTile`s, worst first. Loading is `HomeSkeleton` (shimmer) under the real station name;
+  an error is a `StatusCard` with the existing wording and Retry.
+- **All stations** fans out one `/measurements` request per station in parallel (no batch
+  endpoint); a failure is `Unavailable` for that row only. Full-screen `Error` only if the station
+  list fails or **every** station is `Unavailable`. A refresh replaces all rows at once with the
+  round's final result. The map card (with the five-level legend, silent to screen readers) stays
+  fixed above the list; only the list (heading "Stations" + "Refreshed …" as its first item, then
+  one rounded row per station: dot, name, "level · driving type", reserved stale-icon slot,
+  chevron) scrolls and pulls to refresh. Stale rows show a warning icon and "Reading not current"
+  in their line. The selected row is `primaryContainer` with a `primary` edge and expands to the
+  reading pill and a `SpeciesTileGrid`. Loading is `AllStationsSkeleton`, a full-screen error a
+  `StatusCard` with Retry. The overline ("15 stations · MeteoSwiss") shows in every state: the loaded
+  count, or `KNOWN_STATION_COUNT` (15) before that. Selection is `Content.selectedAbbr`; the scroll to it is an event
+  (`ScrollToStation`, list index offset by the heading item). Never touches the stored station.
+- **Map** (`feature/allstations/map/`, border and projection in `core/map/`; pure Kotlin, tested): border `SWISS_BORDER` (Natural Earth
+  1:10m, Douglas–Peucker 0.01°), lakes `SWISS_LAKES` (0.003°; Bodensee and Lago Maggiore omitted on
+  request; landmarks only), equirectangular projection scaled by cos 46.8° — border, lakes, dots
+  and the tab icon all go through the same `project`. Tap = **nearest** dot within `TAP_RADIUS`
+  24 dp (`nearestStation`, ties → alphabetically first). One `clearAndSetSemantics` node, no focus
+  stop per dot. Land `meadowColors.mapLand`, border `primary` at 55 %, 12 dp dots in a 2 dp ring of
+  the card colour; the selected dot is 18 dp in a halo of its colour with a "Name · Level" `primary`
+  tag above it (below it when there is no room, kept inside the map sideways).
+- **Diary** is gated on a session (`SignedOut` fetches nothing). Each load fetches the history and
+  `entries(from, until)` **in parallel**, window computed on the phone with
+  `historyWindow(range, swissToday(clock))`; either failing is `Error` (a chart without the feeling
+  line would read as "no answers"). Station, range and checked types are ViewModel fields, never
+  persisted; the station dropdown never writes the stored station. Feelings share the y-axis via
+  `Feeling.level` (higher is worse). The chart never bridges a missing day; today is never plotted.
+  `DiaryChartGeometry` and `diaryChartDescription` are pure. Layout: intro line, `DropdownPill` +
+  `SegmentedToggle` (wrapping when they don't fit), the chart card titled with
+  `DateWording.dateRange` plus the "Your feeling" legend, then one tick chip per type in its line
+  colour (unmeasured: disabled, dimmed, "Not measured here"), then the disclaimer. The chart keeps
+  feeling words on its right axis (decided with the maintainer, unlike Figma); week ticks are
+  weekdays. Loading is `DiarySkeleton`, the gate a start-aligned neutral `StatusCard` with the four
+  points, an error a `StatusCard` with Retry.
+- **Alarms**: permission gate first; the list loads only on the first `ENABLED` (no backend
+  contact or registration before). `onResume()` reloads quietly. The switch is optimistic (full `PUT`,
+  flip back + `ToggleFailed` event on failure). Limit `MAX_ALARMS` = 10 (backend's limit).
+  Each alarm is an `AlarmCard` worded from `AlarmSummary`'s parts (`typeSummary`, `daysSummary` —
+  spoken for the weekday circles — `speciesSummary`; the minimum tag `alarm_tag_minimum` /
+  `alarm_tag_any`); the card is one focus stop, its switch ("Alarm for …") another. A paused card
+  dims only its fill and type tile (`PAUSED_ALPHA`) — dimming its text would break 4.5:1 — and
+  shows the `alarm_paused_label` overline. The header carries the `alarm_count` chip ("3 of 10")
+  once there are alarms. The gold create button (Material's extended FAB names itself by its icon, so the icon carries `alarm_create`) and the snackbar (inverse colours) float in one
+  column above the tab bar, the button above the snackbar — no `Scaffold`. Gate, empty state and
+  load error are `StatusCard`s (the empty state's button is the screen's one `Accent`); loading is
+  `AlarmsSkeleton`.
+- **`AlarmRepositoryImpl` registers lazily** via one `withDevice { }`: no token → push address →
+  `POST /devices`. A `401` clears the token, registers once and retries once, behind a `Mutex`
+  (a newer stored token is reused). A `404` on a single alarm is `AlarmNotFoundException` — no
+  re-registration. `updateToken` is not a `withDevice` call: without a stored token it does nothing.
+- **Alarm editor**: leaving goes through `onBack()` (discard dialog when `isDirty`), using
+  `NavigationBackHandler` (`navigationevent-compose`). The type is two `TypeCards` (one radio
+  group); an existing alarm's type is locked — neither card selectable, the other one dimmed with a
+  lock. Days are `DayToggles` (one checkbox per circle, spoken by its full name; each circle keeps its size and its `DayLabel` shrinks to fit at a large font size, as on the cards); times are
+  `TimeField`s (`SelectField` opening the Meadow time picker: overline, large hour/minute boxes,
+  24-hour dial, Cancel/OK); an invalid window turns the end field red. A save or delete error sits
+  in the action bar above Save. Loading is `AlarmEditorSkeleton`, a load error a `StatusCard` with
+  Retry. Windows across midnight are out of scope.
+- **Account**: `MeadowTextField`/`PasswordField`s, a request error as a `Banner` (red error icon) under the fields, the no-recovery caution as an icon-less `Banner`, the consent as a raised card with `MeadowCheckbox`; the log-in form opens with a key badge. After a successful login/registration, offer the credentials to `CredentialStore.save`
+  (except a login made with the credential the manager just handed over); `Done` follows whatever
+  happens. In `LOGIN` mode, `offer()` first. `logout()` clears locally **whatever the server
+  answers**. A `401` on an authenticated call → `sessions.clear()` (only if the refused session is
+  still stored). `AndroidCredentialStore` follows the current `ComponentActivity` via
+  `ActivityLifecycleCallbacks` (weakly) and logs exceptions by type only, never with credentials.
+- **Settings** observes the station, the session and the crash-report choice; layout: the green account card (email and "Log out", or "Not logged in" and "Log in"; "Logged in as" is split off `settings_account_logged_in_as` only where the address ends the sentence), then one overline + raised card per group (station, language, privacy, data source, impressum, and "Delete account" in red while logged in), each row an icon tile, title, subtitle (the row's action wording) and a chevron or open-link icon, the deletion note under the impressum card, the version line; the station name falls
+  back to the stored one, never an error. The Privacy section (crash-report switch, whole row
+  `toggleable` with `Role.Switch`) shows only when `CrashReporter.isAvailable`; the switch only writes
+  `CrashReportingPreferences`, never the reporter; a failed write puts the switch back and sends
+  `SettingsEvent.CrashReportsSaveFailed` (snackbar). The MeteoSwiss attribution (`settings_data_source_attribution`) is prescribed
+  per language — **do not rephrase** (French keeps "Source:" without the space). Links go through
+  `LocalUriHandler`.
+- **Onboarding and Change station** share `StationPickerContent`, a block of the screen's scrolling
+  content: `SelectField` dropdown, then the tonal "Use my location", a location failure as a
+  `Banner` below; a shimmer while loading; a failed list is an inline card with Retry in their place
+  (Continue stays disabled, nothing is picked). Change station puts the two on a `surface` card
+  (`inCard`). Onboarding opens with `OnboardingIllustration` (decorative `Canvas`: outline and
+  station dots through `SwissMapProjection`, gold halo on the current pick, grains — dots only once
+  the list has loaded) and its own `OnboardingWashes` via `ScreenFrame(washes = …)`.
