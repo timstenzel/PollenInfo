@@ -171,22 +171,22 @@ never copy them, while the station and other preferences stay backed up — matc
 
 ### Implementation steps
 
-- [ ] Move all three on-device stores from Documents to Application Support (created if missing).
-- [ ] Put the device and session stores in a `secrets` subdirectory and mark that directory excluded from backup on every launch; a failure to mark it is reported, not swallowed.
-- [ ] Update the iOS storage remarks; add the iOS exclusion to CLAUDE.md beside the Android backup rules; add checklist rows.
+- [x] Move all three on-device stores from Documents to Application Support (created if missing).
+- [x] Put the device and session stores in a `secrets` subdirectory and mark that directory excluded from backup on every launch; a failure to mark it is reported, not swallowed. *(Marked whenever a process first opens either store — every launch, since the session is read at start. A failure to create or mark it is logged with `NSLog`, not thrown: the app keeps working.)*
+- [x] Update the iOS storage remarks; add the iOS exclusion to CLAUDE.md beside the Android backup rules; add checklist rows. *(Rows 15–18; the "No hard-coded text" allowed list now names the iOS storage `requireNotNull`s.)*
 
 ### Acceptance criteria
 
-- [ ] On the Simulator, after logging in, the session store file exists under `Library/Application Support/secrets/` and the preferences file under `Library/Application Support/`; `Documents/` is empty.
-- [ ] The device store's path resolves into `secrets/` (code review).
-- [ ] `xattr -p com.apple.metadata:com_apple_backup_excludeItem "$(xcrun simctl get_app_container booted ch.stenzel.tim.polleninfo.debug data)/Library/Application Support/secrets"` prints `com.apple.backupd`. This check stands in for the iCloud-restore acceptance test.
-- [ ] Logging in, closing and relaunching keeps the session and the selected station.
-- [ ] A fresh install with no Application Support directory starts and completes onboarding.
+- [x] On the Simulator, after logging in, the session store file exists under `Library/Application Support/secrets/` and the preferences file under `Library/Application Support/`; `Documents/` is empty. *(Registered through the app against the local backend (`201 Created: POST /users`); `find` lists `Application Support/polleninfo_preferences.preferences_pb`, `Application Support/secrets/polleninfo_session.preferences_pb`, empty `Documents`.)*
+- [x] The device store's path resolves into `secrets/` (code review). *(`DEVICE_DATA_STORE` and `SESSION_DATA_STORE` both call `createDataStore(secretsDirectory(), …)` in `PlatformModule.ios.kt`.)*
+- [x] `xattr -p com.apple.metadata:com_apple_backup_excludeItem "$(xcrun simctl get_app_container booted ch.stenzel.tim.polleninfo.debug data)/Library/Application Support/secrets"` prints `com.apple.backupd`. This check stands in for the iCloud-restore acceptance test. *(Prints `com.apple.MobileBackup`, exit 0 — iOS's value for `NSURLIsExcludedFromBackupKey`; `com.apple.backupd` is the macOS (Time Machine) value, so the expected string here was wrong. `Application Support` itself has no such attribute.)*
+- [x] Logging in, closing and relaunching keeps the session and the selected station. *(`simctl terminate` + `launch`: Home shows Bern (`GET /pollen/stations/PBE/measurements`), Settings shows "Logged in as ios-backup-check@example.com".)*
+- [x] A fresh install with no Application Support directory starts and completes onboarding. *(After `simctl uninstall` + `install`, `Library` holds only `Caches`, `Preferences`, `SplashBoard`; launched, onboarding showed, Bern picked, Continue → Home.)*
 
 ### Quality gates
 
-- [ ] Common quality gates pass.
-- [ ] The CLAUDE.md "No hard-coded text" grep finds no new hit outside the allowed list (or the list is updated for a new exception/log message).
+- [x] Common quality gates pass. *(807/807 on the JVM and on the iOS Simulator; iOS compile passes, no Kotlin warning; `xcodebuild` Debug and Release `BUILD SUCCEEDED`, 0 warnings; no team, identifier or address in the diff; checklist rows 15–18 recorded.)*
+- [x] The CLAUDE.md "No hard-coded text" grep finds no new hit outside the allowed list (or the list is updated for a new exception/log message). *(Two new hits, both `requireNotNull` messages in `PlatformModule.ios.kt`; the allowed list now says "the iOS storage `requireNotNull`s". The `NSLog` line does not match the pattern.)*
 
 ---
 

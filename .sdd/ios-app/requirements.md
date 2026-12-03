@@ -201,7 +201,7 @@ installable on the iOS Simulator and on the maintainer's own iPhone using a free
 
 - The iOS-specific code paths (location, language, version, storage, notification permission) run for the first time in this feature. Fixing defects they reveal is in scope as long as Android behaviour is unchanged; anything that needs a design decision is noted in the checklist and raised with the maintainer instead of being redesigned.
 - A Personal Team install expires after seven days and must then be reinstalled from Xcode; this is a limit of the free Apple ID, not of the app.
-- When the paid account is available, removing two lines from the private settings file makes the builds use the real identifier; nothing in the repository needs to change for that.
+- When the paid account became available (2026-12-03), `Base.xcconfig` switched from the placeholder `ch.stenzel.tim.testproject` back to the real identifier; the maintainer's private settings file then needs only the paid team.
 - Whether the GitHub-hosted macOS runners offer the pinned Xcode version must be checked during implementation; if not, the newest available version that builds without warnings is pinned and the choice recorded.
 - The location prompt text is the one piece of translated text outside the shared translation check; it is reviewed by hand against the project's language style rules.
 - **Accepted limitation** (decided 2026-10-22): iOS words the location prompt in the device language. A language chosen only in PollenInfo's Settings does not change it; the app cannot influence this.

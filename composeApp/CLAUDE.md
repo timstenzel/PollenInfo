@@ -123,7 +123,10 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
   token (`polleninfo_device`, `DEVICE_DATA_STORE`) and the login (`polleninfo_session`,
   `SESSION_DATA_STORE`), both provided by `platformModule`. Exclusion rules:
   `androidApp/src/main/res/xml/data_extraction_rules.xml` and `backup_rules.xml` — they name exactly
-  these two files.
+  these two files. On iOS (`PlatformModule.ios.kt`) all stores live in `Library/Application Support/`
+  (not Documents), these two in its `secrets/` subdirectory, which is marked
+  `NSURLIsExcludedFromBackupKey` on every launch — the **directory**, since DataStore's
+  write-and-rename would drop a flag on the file; a failure is logged (`NSLog`), not thrown.
 - `CrashReportingPreferences.enabled` (key `crash_reports_enabled`, `true` when unset) is an ordinary
   preference in the default DataStore — not a secret, kept in backups.
 - `FeelingPromptPreferences` (Home prompt dismissal) stays on the device under the legacy key
@@ -270,8 +273,9 @@ the compat one (see `libs.versions.toml`).
   `grep -rnE '"[A-Z][a-z]+( [a-z]+)+' composeApp/src/commonMain composeApp/src/androidMain composeApp/src/iosMain --include='*.kt'`
   (ignoring comments and `feature/example`). Allowed hits only: exception messages
   (`HttpStatusException`, `AlarmFailures.kt`, `SessionFailures.kt`, `AlarmApiService` fallback, the
-  activity `error(...)` in `NotificationPermissionController.android.kt`, the iOS Documents
-  `requireNotNull`), log lines (`PollenFirebaseMessagingService`, `AndroidCredentialStore`) and the
+  activity `error(...)` in `NotificationPermissionController.android.kt`, the iOS storage
+  `requireNotNull`s in `PlatformModule.ios.kt`), log lines (`PollenFirebaseMessagingService`,
+  `AndroidCredentialStore`) and the
   lake names in `SwissLakes.kt`.
 
 ## Multiplatform gotchas
