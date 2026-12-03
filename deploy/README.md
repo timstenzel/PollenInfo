@@ -451,7 +451,8 @@ it runs:
    :androidApp:assembleDebug :androidApp:assembleRelease -Ppolleninfo.uploadCrashlyticsMapping=false`
    — the app tests, the translation check, Android Lint and both builds; the release build is
    unsigned and uploads no R8 mapping. Lint covers `:androidApp`, `:composeApp` and `:theme` and
-   fails on any warning (version checks `NewerVersionAvailable` / `GradleDependency` off, no
+   fails on any warning (version checks `NewerVersionAvailable` / `GradleDependency` /
+   `AndroidGradlePluginVersion` off, no
    baseline); when the job fails, the lint report is uploaded as the artifact `lint-report`,
 2. a check of the merged manifests: `usesCleartextTraffic` / `ACCESS_LOCAL_NETWORK` and
    `firebase_crashlytics_collection_enabled` must appear in the **debug** merged manifest only, so a

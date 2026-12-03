@@ -79,7 +79,8 @@ call reports no JDK, export `JAVA_HOME` for that one call).
 - **Lint:** `:androidApp:lintRelease` checks `:androidApp` and, through `checkDependencies`, the
   Android code of `:composeApp` and `:theme` (both apply `com.android.lint`; without it the KMP
   library plugin has no `androidMain` lint and the module is silently skipped). Warnings are errors;
-  only `NewerVersionAvailable` and `GradleDependency` are disabled. **No baseline** — fix a finding,
+  only the version checks `NewerVersionAvailable`, `GradleDependency` and
+  `AndroidGradlePluginVersion` are disabled. **No baseline** — fix a finding,
   or suppress it at the spot with a comment saying why (`@SuppressLint`, `@Suppress` in common code,
   `tools:ignore`).
 
