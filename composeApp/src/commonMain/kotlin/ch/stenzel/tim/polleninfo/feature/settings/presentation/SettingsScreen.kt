@@ -120,7 +120,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /** Names, not wording: the same in every language. */
 private const val DEVELOPER_NAME = "Tim Stenzel"
-private const val DEVELOPER_EMAIL = "developer.mobile.t3s@gmail.com"
+private const val DEVELOPER_EMAIL = "app.dev.t3s@gmail.com"
 private const val CONTACT_URI = "mailto:$DEVELOPER_EMAIL?subject=PollenInfo"
 
 /**
