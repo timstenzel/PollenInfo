@@ -129,7 +129,7 @@ skills when their task comes up. Read the one you need if it has not loaded yet.
 | `.claude/rules/theme-and-colours.md` | Meadow theme, fonts, palettes, `PaletteContrastTest`, severity bar and gauge |
 | `.claude/rules/screens.md` | Per-screen decisions (Home, All stations, map, Diary, Alarms, editor, Account, Settings, Onboarding) |
 | `.claude/rules/push-and-crash.md` | Firebase, push and Crashlytics on Android |
-| `.claude/rules/ios-wrapper.md` | What the future `iosApp` Xcode project must configure |
+| `.claude/rules/ios-wrapper.md` | The `iosApp` Xcode wrapper: `Info.plist` keys, configurations, local settings file, build phases, host, icon, launch screen, privacy manifest, password autofill |
 | `.claude/rules/build-and-ci.md` | Gradle wrapper, CI gates, release signing and version |
 | `.claude/skills/` | Procedures: `add-feature-slice`, `add-tab`, `add-migration`, `quality-gates`, `verify-acceptance` (evidence per acceptance criterion: tests, screenshots, accessibility tree) |
 

@@ -19,7 +19,7 @@ import kotlin.coroutines.resume
  *
  * Checked by hand on the iOS Simulator (`iosApp/CHECKLIST.md`): a simulated position near Zurich
  * suggests Zürich, no position at all ends in the shared timeout, and a station picked meanwhile is
- * kept. It depends on two `Info.plist` keys of the wrapper — see `CLAUDE.md`.
+ * kept. It depends on two `Info.plist` keys of the wrapper — see `.claude/rules/ios-wrapper.md`.
  *
  * `.restricted` is mapped to [CoarseLocationResult.PermissionDenied] like `.denied`, which sends the
  * user to Settings for something they may not be able to change. Knowingly imprecise, and preferred

@@ -11,7 +11,8 @@ targeted tasks over `./gradlew check`.
 | Changed | Run |
 | --- | --- |
 | `composeApp/` or `theme/` | `./gradlew :composeApp:testAndroidHostTest` |
-| anything under `commonMain` | `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` (always — iOS breaks silently otherwise) |
+| anything under `commonMain` | `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` (always — iOS breaks silently otherwise); `./gradlew :composeApp:iosSimulatorArm64Test` when shared logic changed |
+| `iosApp/` or `iosMain` | `xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build` (and `Release`), no new warning |
 | strings (`composeResources/values*`) | `./gradlew :composeApp:checkTranslations` |
 | Android code, resources, manifests (`androidApp/`, `androidMain`, `theme/`) | `./gradlew :androidApp:lintRelease` |
 | `server/` or `deploy/` | `./gradlew :server:test` (needs Docker; without it run only the non-database tests, e.g. `--tests '*PollenRoutesTest'`, and say so) |

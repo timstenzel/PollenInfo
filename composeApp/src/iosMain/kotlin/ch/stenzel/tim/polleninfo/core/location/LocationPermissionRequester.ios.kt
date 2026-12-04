@@ -17,7 +17,7 @@ import platform.darwin.NSObject
  * Checked by hand on the iOS Simulator (`iosApp/CHECKLIST.md`): allowing and denying the prompt
  * both reach the caller, and an already granted permission starts nothing until the user asks. It
  * depends on `NSLocationWhenInUseUsageDescription` in the wrapper's `Info.plist` — without it iOS
- * silently never prompts. See `CLAUDE.md`.
+ * silently never prompts. See `.claude/rules/ios-wrapper.md`.
  */
 @Composable
 actual fun rememberCoarseLocationPermissionRequester(

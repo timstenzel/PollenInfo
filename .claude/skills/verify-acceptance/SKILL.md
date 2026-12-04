@@ -22,7 +22,7 @@ Read the task's `### Acceptance criteria` (and the matching User Acceptance Test
 | Accessibility (labels, roles, focus stops, headings) | **`uiautomator dump`** node attributes (content-desc, clickable, checkable, checked) |
 | Behaviour across a flow (tap → navigate, resume, back) | Screenshots **before and after** each step, with the `adb` steps listed |
 | Server behaviour | A route/store test; for a running stack, the `curl` request and the status/body |
-| iOS | Compiling `:composeApp:compileTestKotlinIosSimulatorArm64`; there is no `iosApp`, so iOS rendering cannot be shown (say so) |
+| iOS | `:composeApp:iosSimulatorArm64Test` for shared logic; for what the iPhone shows, the `iosApp` Debug build on a Simulator (`xcrun simctl io booted screenshot`, looked at with `Read`) and the matching row of `iosApp/CHECKLIST.md` |
 
 Prefer a test whenever one can prove the criterion. A screenshot proves only what is on that
 screen, at that moment.
