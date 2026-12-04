@@ -227,24 +227,24 @@ declaring no tracking.
 
 ### Implementation steps
 
-- [ ] On the Figma "App Icon" page, add an iOS section with Default, Dark and Tinted 1024×1024 frames from the gauge concept, re-fitted to Apple's grid and bound to the file's colour variables.
-- [ ] Ask the maintainer to review in Figma; record the approval (date) before exporting.
-- [ ] Export the three PNGs into the app icon set with dark and tinted appearances and set the app icon name.
-- [ ] Add the launch background colour (`#FBFAF3` light, `#16211A` dark), point the launch screen at it, and give the SwiftUI host view the same background.
-- [ ] Add the privacy manifest: no tracking, no tracking domains, no collected data, UserDefaults reason `CA92.1`.
-- [ ] Note in CLAUDE.md that the iOS icon's source is the Figma page; add checklist rows.
+- [x] On the Figma "App Icon" page, add an iOS section with Default, Dark and Tinted 1024×1024 frames from the gauge concept, re-fitted to Apple's grid and bound to the file's colour variables. *(Section "iOS": the Android foreground's paths, centred and scaled to 80 % of the width; gauge fills bound to `primary/container`, `accent/pollen` and `primary/on`; the two background gradients carry the Android values (Default) and `bg/wash` → `bg/canvas` dark (Dark) as stops, since gradient stops are not bound.)*
+- [x] Ask the maintainer to review in Figma; record the approval (date) before exporting. *(Approved by the maintainer 2026-12-04, before the export.)*
+- [x] Export the three PNGs into the app icon set with dark and tinted appearances and set the app icon name. *(Default and Dark re-encoded without alpha after checking they are fully opaque; `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon` in both target configurations.)*
+- [x] Add the launch background colour (`#FBFAF3` light, `#16211A` dark), point the launch screen at it, and give the SwiftUI host view the same background.
+- [x] Add the privacy manifest: no tracking, no tracking domains, no collected data, UserDefaults reason `CA92.1`. *(Also file timestamps `C617.1`: `nm -u` on the built app shows `stat`/`fstat`/`lstat`, from DataStore on its own files.)*
+- [x] Note in CLAUDE.md that the iOS icon's source is the Figma page; add checklist rows. *(CLAUDE.md: app icon, launch screen and privacy manifest bullets; checklist rows 36–38.)*
 
 ### Acceptance criteria
 
-- [ ] The maintainer's approval of the three frames is recorded before export.
-- [ ] The Simulator home screen shows the gauge icon in default, dark and tinted modes with the matching variant.
-- [ ] A screen recording of launch in light and in dark appearance shows no frame in a colour other than the surface colour before the first screen.
-- [ ] The built app bundle contains the privacy manifest with the declared values.
+- [x] The maintainer's approval of the three frames is recorded before export. *(2026-12-04, asked and answered before the download.)*
+- [x] The Simulator home screen shows the gauge icon in default, dark and tinted modes with the matching variant. *(iPhone 17 / iOS 26.2: Home Screen → Edit → Customize switched to Dark, Tinted and back to Default by XCUITest; each screenshot shows the matching variant.)*
+- [x] A screen recording of launch in light and in dark appearance shows no frame in a colour other than the surface colour before the first screen. *(`simctl io recordVideo` of a cold launch each, sampled every frame: after the system's zoom out of the icon the screen is the surface colour (`FCFBF3` / `16261C`, video compression of `FBFAF3` / `16211A`) and fades into the first screen's background; no white or black frame in either. A Simulator that ran older builds first showed a cached white/black launch screen until it was rebooted.)*
+- [x] The built app bundle contains the privacy manifest with the declared values. *(`plutil -p` on the Release build's `PrivacyInfo.xcprivacy`.)*
 
 ### Quality gates
 
-- [ ] Common quality gates pass (asset catalog compiles without warnings).
-- [ ] `sips -g pixelWidth -g pixelHeight -g hasAlpha` reports 1024 / 1024 / no for the default and dark PNGs, 1024 / 1024 for tinted.
+- [x] Common quality gates pass (asset catalog compiles without warnings). *(JVM and iOS Simulator tests and iOS compile up to date and passing — no Kotlin changed; `xcodebuild` Debug and Release `BUILD SUCCEEDED` with no warning after removing an apostrophe from an `Info.plist` comment; no team, identifier or address in the diff; rows 36–38 recorded.)*
+- [x] `sips -g pixelWidth -g pixelHeight -g hasAlpha` reports 1024 / 1024 / no for the default and dark PNGs, 1024 / 1024 for tinted.
 
 ---
 

@@ -2,12 +2,15 @@ import ComposeApp
 import SwiftUI
 
 /// Hosts the shared Compose app full-screen. Compose pads itself for the safe areas and the
-/// keyboard, so the host ignores them.
+/// keyboard, so the host ignores them. The host's background is the launch screen's colour
+/// (`LaunchBackground` in the asset catalog), so nothing else shows before Compose draws.
 @main
 struct PollenInfoApp: App {
     var body: some Scene {
         WindowGroup {
             ComposeHost()
+                // The launch screen's colour, behind Compose until its first frame is drawn.
+                .background(Color("LaunchBackground"))
                 .ignoresSafeArea()
         }
     }

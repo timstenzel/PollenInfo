@@ -35,8 +35,23 @@ The Xcode wrapper is `iosApp/` (configurations in `iosApp/Config/`, hand-written
   described under Commands), "Stamp Build Number" last (commit count into the built `Info.plist`).
   Both run on every build — Xcode's note about it is expected, not a warning.
 - **Host:** `iosApp/iosApp/PollenInfoApp.swift` shows `MainViewController` full screen and ignores the
-  safe areas — Compose pads itself for them and for the keyboard. Storage on the device: see
+  safe areas — Compose pads itself for them and for the keyboard. Its background is the launch
+  colour, so nothing else shows before Compose draws. Storage on the device: see
   "Persistence on the device".
+- **App icon:** the source is the Figma redesign file, page "App Icon", section "iOS" — three
+  1024×1024 frames (Default, Dark, Tinted) built from the Android icon's gauge. Change it there, then
+  re-export each frame at 1× into `iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/` (`AppIcon.png`,
+  `AppIcon-Dark.png`, `AppIcon-Tinted.png`); Default and Dark must be saved **without an alpha
+  channel** (App Store rule; `sips -g hasAlpha` says `no`), Tinted keeps its transparency. The target
+  setting `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon` is in the project file.
+- **Launch screen:** `UILaunchScreen` → `UIColorName` `LaunchBackground` (asset catalog colour set,
+  `#FBFAF3` / `#16211A` = the theme's `surface`, the colour of the startup gate's empty `Surface`).
+  Change it together with `surfaceLight` / `surfaceDark` in `:theme`. `Info.plist` is preprocessed:
+  no apostrophe in a comment there (the C preprocessor warns about an unterminated character).
+- **Privacy manifest:** `iosApp/iosApp/PrivacyInfo.xcprivacy` — no tracking, no tracking domains, no
+  collected data; required-reason APIs `UserDefaults` (`CA92.1`, the app's own `AppleLanguages`)
+  and file timestamps (`C617.1`, DataStore's `stat` on its own files). Re-check it when a dependency
+  or a platform API is added (`nm -u` on the built `PollenInfo.debug.dylib` lists the calls).
 - Notifications need no key. The backend address comes from the build configuration
   (`API_BASE_URL` in `iosApp/Config/*.xcconfig` → `Info.plist` → `MainViewController(apiBaseUrl)`).
 - **Password autofill:** Associated Domains entitlement `webcredentials:api.polleninfo.ch`

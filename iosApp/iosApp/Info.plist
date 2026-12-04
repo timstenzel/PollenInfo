@@ -53,7 +53,12 @@
 		<false/>
 	</dict>
 	<key>UILaunchScreen</key>
-	<dict/>
+	<dict>
+		<!-- The surface colour of the Meadow theme, light and dark: the startup gate shows an empty
+		     Surface in it, so launch screen and first frame meet without a flash. -->
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
