@@ -54,6 +54,7 @@ import ch.stenzel.tim.polleninfo.feature.example.presentation.ExampleViewModel
 import ch.stenzel.tim.polleninfo.feature.home.presentation.HomeViewModel
 import ch.stenzel.tim.polleninfo.feature.onboarding.presentation.OnboardingViewModel
 import ch.stenzel.tim.polleninfo.feature.settings.presentation.ChangeStationViewModel
+import ch.stenzel.tim.polleninfo.feature.settings.presentation.DeleteAccountViewModel
 import ch.stenzel.tim.polleninfo.feature.settings.presentation.SettingsViewModel
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
@@ -126,6 +127,7 @@ val presentationModule = module {
     // AppInfo and CrashReporter come from platformModule.
     viewModel { SettingsViewModel(get(), get(), get(), get(), get(), get(), get()) }
     viewModel { ChangeStationViewModel(get(), get(), get(), get()) }
+    viewModel { DeleteAccountViewModel(get()) }
 }
 
 /**

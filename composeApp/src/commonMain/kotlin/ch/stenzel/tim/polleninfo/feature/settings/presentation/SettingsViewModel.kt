@@ -9,8 +9,6 @@ import ch.stenzel.tim.polleninfo.core.language.LanguageRepository
 import ch.stenzel.tim.polleninfo.core.preferences.CrashReportingPreferences
 import ch.stenzel.tim.polleninfo.core.preferences.SelectedStationRepository
 import ch.stenzel.tim.polleninfo.core.result.Result
-import ch.stenzel.tim.polleninfo.core.session.domain.model.SignedOutException
-import ch.stenzel.tim.polleninfo.core.session.domain.model.toSessionAppError
 import ch.stenzel.tim.polleninfo.core.session.domain.repository.SessionRepository
 import ch.stenzel.tim.polleninfo.core.station.domain.model.Station
 import ch.stenzel.tim.polleninfo.core.station.domain.repository.StationRepository
@@ -38,7 +36,7 @@ import kotlinx.coroutines.launch
  *
  * The account is **observed** too, from the login stored on the phone — no request: logging in or
  * out anywhere in the app shows here at once. Logging out asks for confirmation first; deleting the
- * account asks for the password, and a wrong one keeps the dialog open with its error.
+ * account is a screen of its own (`DeleteAccountViewModel`).
  *
  * The crash-report switch is **observed** from [CrashReportingPreferences] and only ever written
  * there: `CrashReportingSync` hands every stored value to the platform, so this never calls
@@ -88,7 +86,7 @@ class SettingsViewModel(
                         accountChecked = true,
                         // Logged out elsewhere: there is nothing left to confirm.
                         showLogoutDialog = it.showLogoutDialog && session != null,
-                    ).let { state -> if (session == null) state.withDeleteDialogClosed() else state }
+                    )
                 }
             }
         }
@@ -133,50 +131,6 @@ class SettingsViewModel(
         viewModelScope.launch { sessionRepository.logout() }
     }
 
-    fun onDeleteAccountClicked() {
-        if (_uiState.value.accountEmail == null) return
-        _uiState.update { it.withDeleteDialogClosed().copy(showDeleteDialog = true) }
-    }
-
-    /** Ignored while the deletion runs, which sends the password as it was when confirmed. */
-    fun onDeletePasswordChanged(password: String) {
-        if (_uiState.value.isDeleting) return
-        _uiState.update { it.copy(deletePassword = password, deleteError = null) }
-    }
-
-    fun onDeletePasswordVisibilityToggled() {
-        _uiState.update { it.copy(deletePasswordVisible = !it.deletePasswordVisible) }
-    }
-
-    /** Closes the dialog and forgets the password — unless the deletion is already running. */
-    fun onDeleteDismissed() {
-        if (_uiState.value.isDeleting) return
-        _uiState.update { it.withDeleteDialogClosed() }
-    }
-
-    /**
-     * Deletes the account. On success the session flow shows the signed-out rows and the dialog
-     * closes; a failure — a wrong password, no connection — keeps it open with its error. A backend
-     * that no longer knows the session has signed the phone out, which closes the dialog too.
-     */
-    fun onDeleteConfirmed() {
-        val state = _uiState.value
-        if (!state.showDeleteDialog || !state.canConfirmDelete) return
-        _uiState.update { it.copy(isDeleting = true, deleteError = null) }
-        viewModelScope.launch {
-            when (val result = sessionRepository.deleteAccount(state.deletePassword)) {
-                is Result.Success -> _uiState.update { it.withDeleteDialogClosed() }
-                is Result.Failure -> _uiState.update {
-                    if (result.exception is SignedOutException) {
-                        it.withDeleteDialogClosed()
-                    } else {
-                        it.copy(isDeleting = false, deleteError = result.exception.toSessionAppError())
-                    }
-                }
-            }
-        }
-    }
-
     fun onLanguageRowClicked() {
         _uiState.update { it.copy(showLanguageDialog = true) }
     }
@@ -191,12 +145,7 @@ class SettingsViewModel(
         _uiState.update { it.copy(showLanguageDialog = false) }
         if (!changed) return
         languageRepository.set(language)
-        _uiState.update {
-            it.copy(
-                language = language,
-                languageAppliesOnRestart = it.languageAppliesOnRestart || !languageRepository.appliesImmediately,
-            )
-        }
+        _uiState.update { it.copy(language = language) }
     }
 
     /** Reads the language again whenever the screen resumes — it may have been changed in system settings. */
@@ -205,11 +154,3 @@ class SettingsViewModel(
     }
 }
 
-/** The deletion dialog closed, with nothing of it kept — the password least of all. */
-private fun SettingsUiState.withDeleteDialogClosed() = copy(
-    showDeleteDialog = false,
-    deletePassword = "",
-    deletePasswordVisible = false,
-    isDeleting = false,
-    deleteError = null,
-)

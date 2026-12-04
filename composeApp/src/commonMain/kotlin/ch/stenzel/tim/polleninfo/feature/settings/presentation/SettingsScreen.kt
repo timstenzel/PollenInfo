@@ -51,10 +51,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -65,22 +63,14 @@ import ch.stenzel.tim.polleninfo.core.language.AppLanguage
 import ch.stenzel.tim.polleninfo.core.ui.button.PillButtonStyle
 import ch.stenzel.tim.polleninfo.core.ui.dialog.ConfirmDialog
 import ch.stenzel.tim.polleninfo.core.ui.dialog.DialogTone
-import ch.stenzel.tim.polleninfo.core.ui.error.ErrorContext
-import ch.stenzel.tim.polleninfo.core.ui.error.message
 import ch.stenzel.tim.polleninfo.core.ui.layout.LocalBottomBarPadding
 import ch.stenzel.tim.polleninfo.core.ui.layout.MeadowCard
 import ch.stenzel.tim.polleninfo.core.ui.layout.ScreenHeader
 import ch.stenzel.tim.polleninfo.core.ui.layout.TabScreenFrame
-import ch.stenzel.tim.polleninfo.core.ui.password.PasswordField
 import ch.stenzel.tim.polleninfo.resources.Res
-import ch.stenzel.tim.polleninfo.resources.account_hide_password
-import ch.stenzel.tim.polleninfo.resources.account_password_label
-import ch.stenzel.tim.polleninfo.resources.account_show_password
 import ch.stenzel.tim.polleninfo.resources.common_cancel
 import ch.stenzel.tim.polleninfo.resources.settings_account_delete
 import ch.stenzel.tim.polleninfo.resources.settings_account_delete_action
-import ch.stenzel.tim.polleninfo.resources.settings_account_delete_text
-import ch.stenzel.tim.polleninfo.resources.settings_account_delete_title
 import ch.stenzel.tim.polleninfo.resources.settings_account_deletion_note
 import ch.stenzel.tim.polleninfo.resources.settings_account_log_in
 import ch.stenzel.tim.polleninfo.resources.settings_account_log_in_action
@@ -98,7 +88,6 @@ import ch.stenzel.tim.polleninfo.resources.settings_data_source_disclaimer
 import ch.stenzel.tim.polleninfo.resources.settings_developed_by
 import ch.stenzel.tim.polleninfo.resources.settings_email_action
 import ch.stenzel.tim.polleninfo.resources.settings_language_action
-import ch.stenzel.tim.polleninfo.resources.settings_language_restart_note
 import ch.stenzel.tim.polleninfo.resources.settings_language_system
 import ch.stenzel.tim.polleninfo.resources.settings_meteoswiss_link_action
 import ch.stenzel.tim.polleninfo.resources.settings_meteoswiss_url
@@ -127,7 +116,8 @@ private const val CONTACT_URI = "mailto:$DEVELOPER_EMAIL?subject=PollenInfo"
  * The Settings tab: one scrolling screen of sections — Default station, Account, Language, Privacy
  * (only where the platform reports crashes), Impressum, Data source — and the version line at the
  * bottom. Tapping the default station calls
- * [onChangeStation], "Log in" (while nobody is logged in) [onLogIn].
+ * [onChangeStation], "Log in" (while nobody is logged in) [onLogIn], "Delete account" (while logged in)
+ * [onDeleteAccount].
  *
  * The scroll state is saveable, so it survives a tab switch through `navigateToTab`'s saved state.
  * Its events concern only this screen, so it shows them in its own snackbar, with no lambda from
@@ -137,6 +127,7 @@ private const val CONTACT_URI = "mailto:$DEVELOPER_EMAIL?subject=PollenInfo"
 fun SettingsScreen(
     onChangeStation: () -> Unit,
     onLogIn: () -> Unit,
+    onDeleteAccount: () -> Unit,
     viewModel: SettingsViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -164,7 +155,7 @@ fun SettingsScreen(
         onChangeStation = onChangeStation,
         onLogIn = onLogIn,
         onLogOut = viewModel::onLogoutClicked,
-        onDeleteAccount = viewModel::onDeleteAccountClicked,
+        onDeleteAccount = onDeleteAccount,
         onLanguageRowClicked = viewModel::onLanguageRowClicked,
         onCrashReportsToggled = viewModel::onCrashReportsToggled,
         snackbarHostState = snackbarHostState,
@@ -172,16 +163,6 @@ fun SettingsScreen(
 
     if (uiState.showLogoutDialog) {
         LogoutDialog(onConfirm = viewModel::onLogoutConfirmed, onDismiss = viewModel::onLogoutDismissed)
-    }
-
-    if (uiState.showDeleteDialog) {
-        DeleteAccountDialog(
-            uiState = uiState,
-            onPasswordChange = viewModel::onDeletePasswordChanged,
-            onToggleVisible = viewModel::onDeletePasswordVisibilityToggled,
-            onConfirm = viewModel::onDeleteConfirmed,
-            onDismiss = viewModel::onDeleteDismissed,
-        )
     }
 
     if (uiState.showLanguageDialog) {
@@ -239,7 +220,7 @@ private fun SettingsContent(
                 // Waits for the stored login to be read, so the wrong card never flashes up.
                 if (uiState.accountChecked) AccountCard(uiState.accountEmail, onLogIn, onLogOut)
                 StationSection(uiState.stationName, onChangeStation)
-                LanguageSection(uiState.language, uiState.languageAppliesOnRestart, onLanguageRowClicked)
+                LanguageSection(uiState.language, onLanguageRowClicked)
                 if (uiState.crashReportsAvailable) {
                     PrivacySection(uiState.crashReportsEnabled, onCrashReportsToggled)
                 }
@@ -372,67 +353,10 @@ private fun LogoutDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     )
 }
 
-/**
- * Deleting the account: the warning that the account and every answer go for good, the password
- * asked again, and the confirm button with a progress indicator while it runs. A wrong password —
- * or any other failure — stays in the dialog under the field. Dismissing is ignored while deleting.
- */
+/** The app language, as one row that opens the choice dialog. */
 @Composable
-private fun DeleteAccountDialog(
-    uiState: SettingsUiState,
-    onPasswordChange: (String) -> Unit,
-    onToggleVisible: () -> Unit,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    ConfirmDialog(
-        icon = Icons.Default.Person,
-        tone = DialogTone.Destructive,
-        title = stringResource(Res.string.settings_account_delete_title),
-        text = stringResource(Res.string.settings_account_delete_text),
-        confirmLabel = stringResource(Res.string.settings_account_delete),
-        confirmStyle = PillButtonStyle.Danger,
-        onConfirm = onConfirm,
-        dismissLabel = stringResource(Res.string.common_cancel),
-        onDismiss = onDismiss,
-        confirmEnabled = uiState.canConfirmDelete,
-        confirmBusy = uiState.isDeleting,
-        dismissEnabled = !uiState.isDeleting,
-    ) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            PasswordField(
-                value = uiState.deletePassword,
-                onValueChange = onPasswordChange,
-                label = Res.string.account_password_label,
-                visible = uiState.deletePasswordVisible,
-                onToggleVisible = onToggleVisible,
-                showLabel = Res.string.account_show_password,
-                hideLabel = Res.string.account_hide_password,
-                enabled = !uiState.isDeleting,
-                isError = uiState.deleteError != null,
-            )
-            uiState.deleteError?.let { error ->
-                Text(
-                    text = error.message(ErrorContext.DELETE_ACCOUNT),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-        }
-    }
-}
-
-/**
- * The app language, as one row that opens the choice dialog. Where a change only applies at the next
- * launch (iOS), a note under it says so once the language has been changed.
- */
-@Composable
-private fun LanguageSection(language: AppLanguage, appliesOnRestart: Boolean, onClick: () -> Unit) {
-    SettingsGroup(
-        title = stringResource(Res.string.settings_section_language),
-        note = if (appliesOnRestart) stringResource(Res.string.settings_language_restart_note) else null,
-    ) {
+private fun LanguageSection(language: AppLanguage, onClick: () -> Unit) {
+    SettingsGroup(title = stringResource(Res.string.settings_section_language)) {
         val action = stringResource(Res.string.settings_language_action)
         SettingsRow(
             icon = Icons.Default.Language,

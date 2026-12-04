@@ -256,23 +256,23 @@ doesn't exist.
 
 ### Implementation steps
 
-- [ ] Add the remaining checklist rows: Home + refresh + stale warning, All stations list/map tap, Account register/login/logout/delete with keyboard, Diary after registering, Settings language relaunch / version / links, Alarms "not available" message, back swipe from Change station and Account, dark mode, landscape and safe areas, Release build against production.
-- [ ] Run the full checklist on the Simulator and the iPhone; record results.
-- [ ] Fix iOS-only defects found (shared fixes keep Android unchanged and get a common test where testable); raise anything needing a design decision with the maintainer.
-- [ ] Remove the remaining "compile-verified only / no wrapper yet" remarks (language, notification permission, push provider, entry point) with what was checked.
-- [ ] Replace CLAUDE.md's "iOS wrapper configuration" section with the real wrapper (configurations, local settings file, build phases, preprocessed Info.plist, icon source, storage) and update README's iOS getting-started.
+- [x] Add the remaining checklist rows: Home + refresh + stale warning, All stations list/map tap, Account register/login/logout/delete with keyboard, Diary after registering, Settings language relaunch / version / links, Alarms "not available" message, back swipe from Change station and Account, dark mode, landscape and safe areas, Release build against production. *(Rows 22–35.)*
+- [x] Run the full checklist on the Simulator and the iPhone; record results. *(2026-12-04, both driven by a throwaway XCUITest runner outside the repository: Simulator iPhone 17 / iOS 26.2, the maintainer's iPhone 16 Pro / iOS 26.5.2. The iPhone's Debug build used production — the Mac's firewall blocks incoming connections, by the maintainer's choice — so rows 2 and 6 stay pending on the iPhone; the light half of row 33 too, the maintainer kept the iPhone in dark.)*
+- [x] Fix iOS-only defects found (shared fixes keep Android unchanged and get a common test where testable); raise anything needing a design decision with the maintainer. *(Two found and raised 2026-12-04, both decided by the maintainer the same day: row 28, the delete-account dialog's keyboard was hidden and its field scrambled input → the password moved onto its own `DeleteAccount` screen on both platforms (`DeleteAccountViewModelTest`, 8 tests; `ConfirmDialog` lost its extra-content slot); row 29, Settings was half-switched until relaunch → iOS now recomposes the whole app in the new language at once (static composition local at the root), and the "applies next time" note and `appliesImmediately` are gone. AGP and Gradle stay as they are.)*
+- [x] Remove the remaining "compile-verified only / no wrapper yet" remarks (language, notification permission, push provider, entry point) with what was checked. *(Also `NoCrashReporter`, `NoCredentialStore` and CLAUDE.md's platform-implementations bullet.)*
+- [x] Replace CLAUDE.md's "iOS wrapper configuration" section with the real wrapper (configurations, local settings file, build phases, preprocessed Info.plist, icon source, storage) and update README's iOS getting-started. *(Configurations, local settings file, build phases, host, Info.plist and storage pointer; README points to the checklist. The icon source is task 08's own step, since the icon does not exist yet.)*
 
 ### Acceptance criteria
 
-- [ ] Every checklist item passes on the Simulator and the iPhone, or has a raised issue the maintainer accepted.
-- [ ] After registering, the Diary tab loads; changing the language shows the "applies next time" note, and after relaunch the app is in the new language.
-- [ ] Opening Alarms and allowing notifications shows "Push notifications aren't available on this device yet" and no list.
-- [ ] Swiping back from Change station after picking a different station without saving returns to Settings with the previous station; swiping back from Account returns to the previous screen.
-- [ ] Registering never hides the focused field behind the keyboard, and in landscape on a Dynamic Island device no content is hidden.
-- [ ] `grep -rn 'compile-verified\|no wrapper\|There is no .iosApp\|only CLT' composeApp CLAUDE.md README.md` finds nothing.
+- [ ] ~~Every checklist item passes on the Simulator and the iPhone, or has a raised issue the maintainer accepted.~~ *(skipped in part: every Simulator row passes or is n/a; on the iPhone all rows pass or are n/a except 2 and 6 — the Mac's firewall blocks the iPhone from the local backend — and the light half of 33, which the maintainer chose to skip.)*
+- [x] After registering, the Diary tab loads; changing the language switches the whole app to it at once, and after relaunch the app is still in it. *(Changed 2026-12-04 by the maintainer: was the "applies next time" note. Simulator and iPhone: the Diary loads after registering; Deutsch ↔ English switches every tab at once and survives a relaunch.)*
+- [x] Opening Alarms and allowing notifications shows "Push notifications aren't available on this device yet" and no list. *(Simulator and iPhone: iOS's prompt, allowed, then the message and no list.)*
+- [x] Swiping back from Change station after picking a different station without saving returns to Settings with the previous station; swiping back from Account returns to the previous screen. *(Simulator and iPhone; Delete account too on the Simulator.)*
+- [x] Registering never hides the focused field behind the keyboard, and in landscape on a Dynamic Island device no content is hidden. *(Each field's frame above the keyboard's, Simulator and iPhone; landscape both ways on iPhone 17 and iPhone 16 Pro.)*
+- [x] `grep -rn 'compile-verified\|no wrapper\|There is no .iosApp\|only CLT' composeApp CLAUDE.md README.md` finds nothing. *(Exit 1, no output; case-insensitive too.)*
 
 ### Quality gates
 
-- [ ] Common quality gates pass.
-- [ ] `./gradlew :composeApp:checkTranslations :server:test :androidApp:lintRelease :androidApp:assembleDebug :androidApp:assembleRelease -Ppolleninfo.uploadCrashlyticsMapping=false` passes.
-- [ ] The CLAUDE.md "No hard-coded text" grep finds only the allowed hits.
+- [x] Common quality gates pass. *(803/803 on the JVM and the iOS Simulator; iOS compile clean; `xcodebuild` Debug and Release `BUILD SUCCEEDED` with no new warning; no team, identifier or address in the diff; rows 22–35 recorded.)*
+- [ ] `./gradlew :composeApp:checkTranslations :server:test :androidApp:lintRelease :androidApp:assembleDebug :androidApp:assembleRelease -Ppolleninfo.uploadCrashlyticsMapping=false` passes. *(Failed: `lintRelease` reports 4 × `AndroidGradlePluginVersion` (AGP 9.5.3 and Gradle 9.9.3 are out) — not from this change, and AGP and Gradle stay as they are by the maintainer's decision; no finding in the code. The other tasks pass.)*
+- [x] The CLAUDE.md "No hard-coded text" grep finds only the allowed hits. *(Exception messages, log lines, `requireNotNull`s, lake names and KDoc only.)*

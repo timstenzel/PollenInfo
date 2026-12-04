@@ -9,9 +9,9 @@ interface LanguageRepository {
     /** The language currently chosen. Read synchronously, so a screen can show it from the start. */
     val current: AppLanguage
 
-    /** Chooses [language]. Applies at once when [appliesImmediately], otherwise at the next launch. */
+    /**
+     * Chooses [language], which applies at once: Android re-creates the screen in it, iOS recomposes
+     * the whole app (`MainViewController`).
+     */
     fun set(language: AppLanguage)
-
-    /** `true` on Android, which re-creates the screen in the new language; `false` on iOS. */
-    val appliesImmediately: Boolean
 }

@@ -27,6 +27,16 @@ The Xcode wrapper is `iosApp/` (configurations in `iosApp/Config/`, hand-written
   `BUNDLE_ID_BASE` there instead (a Personal Team install registers its identifier with Apple and
   expires after seven days). Release re-assigns production after the include. Never commit a team, a
   personal identifier or a private address.
+- **Configurations:** `Base.xcconfig` (identifier base, `MARKETING_VERSION`, no team), `Debug.xcconfig`
+  (`.debug` suffix, "PollenInfo (debug)", local backend, `POLLENINFO_LOCAL_NETWORKING` for the
+  `Info.plist` preprocessor), `Release.xcconfig` ("PollenInfo", production). Technical target
+  settings stay in the project file.
+- **Build phases:** "Compile Kotlin" first (`embedAndSignAppleFrameworkForXcode`, finds a JDK as
+  described under Commands), "Stamp Build Number" last (commit count into the built `Info.plist`).
+  Both run on every build — Xcode's note about it is expected, not a warning.
+- **Host:** `iosApp/iosApp/PollenInfoApp.swift` shows `MainViewController` full screen and ignores the
+  safe areas — Compose pads itself for them and for the keyboard. Storage on the device: see
+  "Persistence on the device".
 - Notifications need no key. The backend address comes from the build configuration
   (`API_BASE_URL` in `iosApp/Config/*.xcconfig` → `Info.plist` → `MainViewController(apiBaseUrl)`).
 - **Password autofill:** Associated Domains entitlement `webcredentials:api.polleninfo.ch`

@@ -50,6 +50,13 @@ sealed interface Screen {
     data object ChangeStation : Screen
 
     /**
+     * Deletes the account after asking for the password, opened from Settings. Not a tab, so the
+     * bottom bar is hidden on it.
+     */
+    @Serializable
+    data object DeleteAccount : Screen
+
+    /**
      * Logging in or creating an account, opening in [mode]; reached from the Diary's gate. Not a
      * tab, so the bottom bar is hidden on it.
      */

@@ -140,7 +140,7 @@ installable on the iOS Simulator and on the maintainer's own iPhone using a free
 18. Given the user has no account, when they register on the Account screen, then the keyboard never covers the active field and the diary becomes available.
 19. Given the user is logged in, when they record a feeling and open the diary, then the feeling and the pollen history are shown together.
 20. Given the user is logged in, when they log out or delete their account, then the app behaves as on Android.
-21. Given Settings, when the user changes the language, then a note says it applies on next open; after closing and reopening, the app is in the new language.
+21. Given Settings, when the user changes the language, then the whole app is in the new language at once, and stays in it after closing and reopening. *(Changed 2026-12-04 by the maintainer: was a note saying it applies on next open; the half-switched screen it left behind was replaced by an immediate switch.)*
 22. Given Settings, when the user taps the data source link, then it opens in the browser.
 23. Given the Alarms tab on iPhone, when the user opens it and allows notifications, then a message says that push notifications aren't available on this device yet, and no alarm list appears.
 24. Given the user opened Change station from Settings and picked a different station without saving, when they swipe back, then Settings shows the previous station unchanged.

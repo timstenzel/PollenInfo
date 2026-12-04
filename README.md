@@ -236,8 +236,10 @@ Simulator; the build compiles the shared Kotlin code itself. Debug ("PollenInfo 
    VPN & Device Management.
 
 A Personal Team install expires after seven days (a paid team's after a year); run it from Xcode
-again. The `Info.plist` keys
-and entitlements the app needs are listed in [`.claude/rules/ios-wrapper.md`](.claude/rules/ios-wrapper.md#ios-wrapper-configuration).
+again. The `Info.plist` keys, build configurations and build phases are described in
+[`.claude/rules/ios-wrapper.md`](.claude/rules/ios-wrapper.md#ios-wrapper-configuration). The iPhone-only behaviour no automated test
+reaches is checked by hand with [`iosApp/CHECKLIST.md`](iosApp/CHECKLIST.md), on the Simulator and
+on a real iPhone.
 
 ---
 

@@ -44,7 +44,8 @@ actual val platformModule: Module = module {
     single<CoarseLocationProvider> { IosCoarseLocationProvider() }
     single<PushTokenProvider> { UnavailablePushTokenProvider() }
     single<AppInfo> { IosAppInfo() }
-    single<LanguageRepository> { IosLanguageRepository() }
+    single { IosLanguageRepository() }
+    single<LanguageRepository> { get<IosLanguageRepository>() }
     single<CredentialStore> { NoCredentialStore() }
     single<CrashReporter> { NoCrashReporter() }
 }

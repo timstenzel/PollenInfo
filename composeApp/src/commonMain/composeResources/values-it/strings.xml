@@ -20,7 +20,6 @@
     <string name="settings_section_language">Lingua</string>
     <string name="settings_language_action">Cambiare la lingua</string>
     <string name="settings_language_system">Lingua del sistema</string>
-    <string name="settings_language_restart_note">La nuova lingua sarà applicata alla prossima apertura dell’app.</string>
     <string name="settings_privacy_title">Privacy</string>
     <string name="settings_crash_reports_label">Invia rapporti sugli arresti anomali</string>
     <string name="settings_crash_reports_description">Se l’app si arresta in modo anomalo, un rapporto tecnico viene inviato a Google Firebase affinché lo sviluppatore possa correggere l’errore. Non contiene posizione, stazione, dati dell’account o del diario.</string>
@@ -112,7 +111,6 @@
     <string name="settings_account_log_out_text">Il suo diario resta nel suo account. Acceda di nuovo per vederlo.</string>
     <string name="settings_account_delete">Elimina account</string>
     <string name="settings_account_delete_action">Elimini il suo account e il suo diario</string>
-    <string name="settings_account_delete_title">Eliminare l’account?</string>
     <string name="settings_account_delete_text">Il suo account e tutte le risposte del suo diario verranno eliminati definitivamente. L’operazione non può essere annullata. Inserisca la password per confermare.</string>
     <string name="settings_account_deletion_note">Può anche chiedere l’eliminazione del suo account scrivendo a %1$s.</string>
     <string name="settings_station_not_set">Non impostata</string>
