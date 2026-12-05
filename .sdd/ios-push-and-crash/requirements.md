@@ -253,7 +253,12 @@ developer team; a free Apple ID can no longer sign it.
   The production `NotificationStrings` resolves Compose resources for an explicit language (verify
   in the spike how: a `ResourceEnvironment` for the language if the API allows it, otherwise setting
   the extension process's own `AppleLanguages` before the call). `DateWording` for that language
-  likewise. Android's `PollenFirebaseMessagingService` may keep its current path; moving it onto the
+  likewise. **Decided in task 01 (2026-12-05):** neither works — `ResourceEnvironment`'s constructor
+  is internal, and iOS ignores an extension's own `AppleLanguages`. The app shares a
+  `NotificationWordsSnapshot` (every `notification_`, `species_`, `severity_`, `date_` text of its
+  language) in the App Group on every change and at start; the extension words from it, and from
+  the resources (phone language) for "System default". After an app update the snapshot is the old
+  version's until the app is opened (a text it lacks gives the fallback). Android's `PollenFirebaseMessagingService` may keep its current path; moving it onto the
   same function is welcome if it simplifies, but it is not required.
 - **Exported entry point for the NSE** (`iosMain`), added to `composeApp/objc-entry-points.txt`:
   a Swift-callable function taking `userInfo` as `Map<Any?, *>` (string values only kept), the

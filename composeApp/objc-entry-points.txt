@@ -1,5 +1,7 @@
 // The Kotlin declarations exported to Swift (Kotlin/Native binary option objcExportEntryPointsPath,
-// set in build.gradle.kts). Swift calls only the entry point (iosApp/iosApp/PollenInfoApp.swift);
+// set in build.gradle.kts). Swift calls only the entry points (the app in iosApp/iosApp/PollenInfoApp.swift,
+// the notification extension in iosApp/NotificationService/NotificationService.swift);
 // exporting the whole public API would pull in Compose's and Skiko's types, whose header makes
 // Swift warn. Format: "<function|property|callable> <package.name>", `*` as a wildcard name.
 function ch.stenzel.tim.polleninfo.MainViewController
+function ch.stenzel.tim.polleninfo.wordPushNotification

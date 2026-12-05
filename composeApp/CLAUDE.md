@@ -35,7 +35,7 @@ module. Code moves to `core/<area>` (same `data/`/`domain/` layering) once a sec
 | `history` | `HistoryRange`, `StationHistory`/`HistoryDay`, `GET …/history` |
 | `diary` | `Feeling` (with `level`), `DiaryRepository` (`record`, `today`, `entries`), `swissToday(clock)`, `FeelingPromptPreferences` |
 | `session` | `Session`, `SessionRepository` (register/login/logout/deleteAccount/clear), `AccountApiService`, `SessionStorage`, `toSessionAppError()` |
-| `push` | `PushTokenProvider`, `PushTokenUpdater`, `parseAlarmPayload`, `notificationText`; Android channels + messaging service in `androidMain` |
+| `push` | `PushTokenProvider`, `PushTokenUpdater`, `parseAlarmPayload`, `notificationText`, `wordAlarmNotification` (payload + explicit `AppLanguage` + `NotificationWordsLoader` → text; the iPhone extension's path), `NotificationWordsSnapshot` (all `notification_`/`species_`/`severity_`/`date_` texts of one language, JSON, from `Res.allStringResources`); Android channels + messaging service in `androidMain`; `SharedNotificationLanguage` (App Group) and `ExtensionNotificationWords` in `iosMain` |
 | `preferences` | `SelectedStationRepository`, `NotificationPermissionPreferences`, `CrashReportingPreferences`, `DeviceRegistrationRepository` |
 | `crashreporting` | `CrashReporter` (platform-bound: `FirebaseCrashReporter` / iOS `NoCrashReporter`), `CrashReportingSync` |
 | `stationpicker` | `StationPicker` state holder + `StationPickerContent`, `FindNearestStationUseCase` |
@@ -270,7 +270,13 @@ the compat one (see `libs.versions.toml`).
   languages). Text outside an activity uses `Context.appLanguageContext()`. iOS writes
   `AppleLanguages` in the app's own domain; string resources follow it at once, and
   `MainViewController`'s root provides the language as a **static** composition local, so the
-  whole app recomposes in it immediately (state and back stack kept). Both platforms switch at
+  whole app recomposes in it immediately (state and back stack kept). An app **extension** cannot
+  do this: iOS ignores its own `AppleLanguages`, so its resources follow the phone's language. So
+  `IosLanguageRepository` shares the choice with the notification extension through the App Group
+  (`SharedNotificationLanguage`) — on every change and at start: the language and a
+  `NotificationWordsSnapshot` taken in the app; "System default" shares neither. The extension's
+  `wordPushNotification` (root package, `iosMain`, exported) words from the snapshot, or from the
+  resources (phone language) for "System default" or without a snapshot. Both platforms switch at
   once — there is no "applies next time" note. iOS's own text (the location prompt) keeps the
   device language.
 - **The check** `checkTranslations` fails on missing/extra keys, placeholder mismatch, array length,

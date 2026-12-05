@@ -535,6 +535,57 @@ Rules every workflow in `.github/` follows:
   uploads (Play service account, App Store Connect key) later; the Android release job publishes
   only to this repository and runs without approval.
 
+## iPhone: developer portal setup
+
+Done once, by hand, by the maintainer at [developer.apple.com](https://developer.apple.com/account)
+→ Certificates, Identifiers & Profiles, with the paid team. Push notifications and App Groups need
+**explicit** App IDs, so the iPhone app can no longer be signed with the team's wildcard profile or a
+free Apple ID ("Personal Team"). Debug and Release are separate apps with their own ids, App
+Groups and push environment, so they install side by side and never get each other's pushes.
+
+| What | Debug | Release |
+| --- | --- | --- |
+| App ID (app) | `ch.stenzel.tim.polleninfo.debug` | `ch.stenzel.tim.polleninfo` |
+| App ID (notification extension) | `ch.stenzel.tim.polleninfo.debug.NotificationService` | `ch.stenzel.tim.polleninfo.NotificationService` |
+| App Group (both ids of the column) | `group.ch.stenzel.tim.polleninfo.debug` | `group.ch.stenzel.tim.polleninfo` |
+| APNs environment (`aps-environment`) | `development` (sandbox) | `production` |
+
+1. **App Groups** → Identifiers → "+" → App Groups: register `group.ch.stenzel.tim.polleninfo`
+   (description "PollenInfo") and `group.ch.stenzel.tim.polleninfo.debug` ("PollenInfo debug").
+2. **App IDs** → Identifiers → "+" → App IDs → App, *Explicit* Bundle ID, for each of the four ids
+   above (descriptions e.g. "PollenInfo", "PollenInfo debug", "PollenInfo notifications",
+   "PollenInfo debug notifications"). Capabilities:
+   - the two **app** ids: *Push Notifications* and *App Groups*,
+   - the two **extension** ids: *App Groups* only (an extension does not register for push).
+   Then edit each id → App Groups → *Configure* → tick the group of its column (Debug ids the
+   `.debug` group, Release ids the other one). If the password-autofill entitlement (Associated
+   Domains) is used later, the app ids also need *Associated Domains*.
+3. **APNs key** → Keys → "+" → name "PollenInfo APNs", tick *Apple Push Notifications service
+   (APNs)*, environment *Sandbox & Production*, team-scoped. Download the `.p8` **once** (Apple
+   keeps no copy) and store it with the other secrets of the maintainer, never in the repository.
+   Note its **Key ID** and the **Team ID** (Membership details). The key is used by Apple's push
+   console for the hand checks and is uploaded to Firebase for the backend's pushes (see the
+   Firebase guide once that step exists).
+4. **Profiles:** nothing to create by hand. With `DEVELOPMENT_TEAM` in `iosApp/Config/Local.xcconfig`
+   (see `Local.xcconfig.example`) and "Automatically manage signing", Xcode creates the explicit
+   development profiles for the four ids on the first build for the iPhone, including the
+   entitlements from `iosApp/Config/Entitlements/` (`aps-environment` and the App Group from the
+   build configuration). An App Store / Ad Hoc profile for Release comes with distribution, later.
+5. **Check:** build and run Debug and then Release on the iPhone from Xcode. Both install side by
+   side; `codesign -d --entitlements - <built app>` (and the `.appex` inside `PlugIns/`) shows the
+   expected `aps-environment` and App Group. Record it in `iosApp/CHECKLIST.md` (rows "Local
+   settings, identifiers" and "Side by side, signed").
+
+**Sending a push by hand** (Apple's push console, [icloud.developer.apple.com/dashboard/notifications](https://icloud.developer.apple.com/dashboard/notifications)):
+choose the team and the app's bundle id, environment *Development* for Debug, and paste the
+**device token** of the install (the Debug build reads it only through a temporary log the
+developer adds locally and never commits). Use the payloads of the checklist (`aps` with
+`mutable-content: 1`, the fallback `loc-key`s and the data keys at the top level). On an
+Apple-silicon Mac, the Simulator gets its own device token and receives such pushes too (checked
+2026-12-05 with Xcode 27.0: the iOS 26.2 Simulator did, the iOS 27.0 one got no token); a
+`xcrun simctl push` does **not** run the notification extension, so it only shows the fallback
+text.
+
 ## Android release signing
 
 The release job signs with the maintainer's own keystore (the one Android Studio's signing wizard

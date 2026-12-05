@@ -31,35 +31,35 @@ auth key (used here through Apple's push console, uploaded to Firebase in task 0
 
 ### Implementation steps
 
-- [ ] Write the developer-portal guide (App IDs, extension ids, capabilities, App Groups, APNs key) in the operations runbook; update the local-settings example, the README's getting-started and checklist row 5 for "paid team only, no Personal Team"; ask the maintainer to carry out the portal steps
-- [ ] Confirm first that a `simctl push` with `mutable-content` runs a Notification Service Extension on the current Xcode/Simulator; if it does not, the Simulator checks of this task use a real sandbox push through Apple's push console instead
-- [ ] Shared code: language-explicit wording of an alarm payload (data + app language + clock → title and body), reusing the existing parser and wording, with strings and date words resolved for the given language; tests in the shared test set
-- [ ] Exported iOS entry point for the extension (listed in the entry-points file), callable from Swift without starting the app's dependency graph or UI
-- [ ] App language mirrored into the App Group on every change and once at start ("System default" = no entry); group name from the build configuration
-- [ ] Notification Service Extension target: bundle id and entitlements per configuration, links the shared framework and its resources, reads the language, replaces title and body, keeps the grouping key, delivers the original content on any failure or on timeout
-- [ ] App entitlements per configuration (push environment development/production, App Group); register for remote notifications at launch. For the iPhone check only, read the APNs device token through a temporary Debug-only log that is never committed
-- [ ] Fallback texts (title "PollenInfo", body "New pollen notification") in en/de/fr/it in the wrapper's string catalogue
-- [ ] Privacy manifest: add the App Group defaults reason; re-check the app's and the extension's required-reason APIs
-- [ ] Measure the extension's peak memory on a real iPhone while it words a notification; record it in the checklist; if over the limit, stop and ask the maintainer
-- [ ] New checklist rows (wording per language, system default, fallback, memory, side-by-side install); update `.claude/rules/ios-wrapper.md` and `composeApp/CLAUDE.md`
+- [x] Write the developer-portal guide (App IDs, extension ids, capabilities, App Groups, APNs key) in the operations runbook; update the local-settings example, the README's getting-started and checklist row 5 for "paid team only, no Personal Team"; ask the maintainer to carry out the portal steps
+- [x] Confirm first that a `simctl push` with `mutable-content` runs a Notification Service Extension on the current Xcode/Simulator; if it does not, the Simulator checks of this task use a real sandbox push through Apple's push console instead
+- [x] Shared code: language-explicit wording of an alarm payload (data + app language + clock → title and body), reusing the existing parser and wording, with strings and date words resolved for the given language; tests in the shared test set
+- [x] Exported iOS entry point for the extension (listed in the entry-points file), callable from Swift without starting the app's dependency graph or UI
+- [x] App language mirrored into the App Group on every change and once at start ("System default" = no entry); group name from the build configuration
+- [x] Notification Service Extension target: bundle id and entitlements per configuration, links the shared framework and its resources, reads the language, replaces title and body, keeps the grouping key, delivers the original content on any failure or on timeout
+- [x] App entitlements per configuration (push environment development/production, App Group); register for remote notifications at launch. For the iPhone check only, read the APNs device token through a temporary Debug-only log that is never committed
+- [x] Fallback texts (title "PollenInfo", body "New pollen notification") in en/de/fr/it in the wrapper's string catalogue
+- [x] Privacy manifest: add the App Group defaults reason; re-check the app's and the extension's required-reason APIs
+- [x] Measure the extension's peak memory on a real iPhone while it words a notification; record it in the checklist; if over the limit, stop and ask the maintainer
+- [x] New checklist rows (wording per language, system default, fallback, memory, side-by-side install); update `.claude/rules/ios-wrapper.md` and `composeApp/CLAUDE.md`
 
 ### Acceptance criteria
 
-- [ ] Shared tests show the wording for every payload kind, for an unknown kind or pollen type (generic text), for each of the four app languages and for "System default", with "no current reading" times judged in Swiss time — passing on the JVM and on an iOS Simulator
-- [ ] On the Simulator, with the device in German and the app in English, a pushed levels payload for Zürich (grasses high, birch moderate) shows exactly the title and body the shared English wording test expects for that payload ("Pollen in Zürich" / "Grasses: High · Birch: Moderate")
-- [ ] On the Simulator, with the app on "System default" and the device in French, the same payload shows the French title and body the shared French wording test expects
-- [ ] On the Simulator, with the extension's wording made to fail, the notification shows the fallback title and body in the device language
-- [ ] On a real iPhone, the extension's measured peak memory is recorded in the checklist and is below the extension limit (or the maintainer's decision for fallback B is recorded)
-- [ ] Signed Debug and Release builds install side by side on the iPhone, each with its own App Group
+- [x] Shared tests show the wording for every payload kind, for an unknown kind or pollen type (generic text), for each of the four app languages and for "System default", with "no current reading" times judged in Swiss time — passing on the JVM and on an iOS Simulator
+- [x] On the Simulator, with the device in German and the app in English, a pushed levels payload for Zürich (grasses high, birch moderate) shows exactly the title and body the shared English wording test expects for that payload ("Pollen in Zürich" / "Grasses: High · Birch: Moderate")
+- [x] On the Simulator, with the app on "System default" and the device in French, the same payload shows the French title and body the shared French wording test expects
+- [x] On the Simulator, with the extension's wording made to fail, the notification shows the fallback title and body in the device language
+- [x] On a real iPhone, the extension's measured peak memory is recorded in the checklist and is below the extension limit (or the maintainer's decision for fallback B is recorded)
+- [x] Signed Debug and Release builds install side by side on the iPhone, each with its own App Group
 
 ### Quality gates
 
-- [ ] `./gradlew :composeApp:testAndroidHostTest` passes
-- [ ] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` and `./gradlew :composeApp:iosSimulatorArm64Test` pass
-- [ ] Unsigned `xcodebuild` Debug and Release for the Simulator succeed with no new warning
-- [ ] No Kotlin compiler warning (the build fails on any)
-- [ ] The hard-coded-text grep of the quality-gates skill finds no new hit
-- [ ] No Debug token log is part of the commit (`git diff --cached` shows none)
+- [x] `./gradlew :composeApp:testAndroidHostTest` passes
+- [x] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` and `./gradlew :composeApp:iosSimulatorArm64Test` pass
+- [x] Unsigned `xcodebuild` Debug and Release for the Simulator succeed with no new warning
+- [x] No Kotlin compiler warning (the build fails on any)
+- [x] The hard-coded-text grep of the quality-gates skill finds no new hit
+- [x] No Debug token log is part of the commit (`git diff --cached` shows none)
 
 ## Task [02-alarms-delivered-on-iphone]
 

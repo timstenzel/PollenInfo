@@ -66,7 +66,8 @@ call reports no JDK, export `JAVA_HOME` for that one call).
   over `./gradlew check`.
 - The Xcode build runs Gradle itself (build phase "Compile Kotlin", JDK from `JAVA_HOME`, else
   `/usr/libexec/java_home`, else Android Studio's JBR). Only the declarations listed in
-  `composeApp/objc-entry-points.txt` are exported to Swift (today `MainViewController`); list a new
+  `composeApp/objc-entry-points.txt` are exported to Swift (today `MainViewController` and the
+  notification extension's `wordPushNotification`); list a new
   one there before calling it from Swift — exporting the whole API makes Swift warn on Compose's types.
 - Configuration cache is on; after odd build-script behaviour add `--no-configuration-cache`.
 - Without Docker, non-database server tests pass when run alone (`--tests '*PollenRoutesTest'`);
