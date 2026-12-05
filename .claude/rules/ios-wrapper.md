@@ -53,7 +53,10 @@ The Xcode wrapper is `iosApp/` (configurations in `iosApp/Config/`, hand-written
   `serviceExtensionTimeWillExpire` it delivers the push as it came: the alert's `title-loc-key` /
   `loc-key` `alarm_fallback_title` / `alarm_fallback_body` from `iosApp/iosApp/Localizable.xcstrings`
   (en/de/fr/it, outside `checkTranslations`, reviewed by hand), which iOS words in the **device**
-  language. `xcrun simctl push` does not launch the extension (it shows the fallback); wording checks
+  language. **Badge:** the extension sets it to the app's notifications still in Notification
+  Center (`getDeliveredNotifications`; the app posts none of its own, so all are pollen
+  notifications) plus one — "arrived since the app was last opened" — also on the fallback; if the
+  count is not known before the timeout, the push's own `badge` stays. `xcrun simctl push` does not launch the extension (it shows the fallback); wording checks
   need a real sandbox push (`iosApp/CHECKLIST.md`). Measured peak memory while wording: 4.0 MB on an
   iPhone 16 Pro (iOS 26.5.2, Debug; 161 MB still available to the extension), about 21–23 MB on the
   Simulator.
@@ -63,7 +66,9 @@ The Xcode wrapper is `iosApp/` (configurations in `iosApp/Config/`, hand-written
   note about it is expected, not a warning. The app target also has "Embed Foundation Extensions"
   and depends on the extension.
 - **App delegate** (`AppDelegate` in `PollenInfoApp.swift`, via `@UIApplicationDelegateAdaptor`):
-  `registerForRemoteNotifications()` at every launch.
+  `registerForRemoteNotifications()` at every launch. Whenever the scene becomes active
+  (`scenePhase`, `PollenInfoApp`), `setBadgeCount(0)`; the notifications stay in Notification
+  Center (removing them is out of scope).
 - **Host:** `iosApp/iosApp/PollenInfoApp.swift` shows `MainViewController` full screen and ignores the
   safe areas — Compose pads itself for them and for the keyboard. Its background is the launch
   colour, so nothing else shows before Compose draws. Storage on the device: see

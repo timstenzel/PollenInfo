@@ -18,7 +18,10 @@ paths:
   "token" names (`fcmToken`, `fcm_token`, `PushTokenProvider`) are kept and carry the FID. A *failed*
   task throws (screen offers Retry); `Unavailable` means "platform cannot receive push" (iOS).
 - Channels `daily_report` / `threshold_alert` (= server `PushChannel` ids) are created in
-  `PollenInfoApplication` and again in `MainActivity.onCreate` (renames on language change).
+  `PollenInfoApplication` and again in `MainActivity.onCreate` (renames on language change). Both
+  set `setShowBadge(true)` — the platform default, made explicit as the counterpart of the iPhone's
+  badge (`.claude/rules/ios-wrapper.md`); the launcher's dot or count is the launcher's, and like the
+  importance the setting only applies when a channel is first created.
 - **Every message is data-only** and reaches `PollenFirebaseMessagingService.onMessageReceived`:
   `parseAlarmPayload` (pure) → `notificationText` (pure) → post. Anything not understood becomes
   `AlarmNotificationContent.Generic` — never a list that silently drops a type. Times in

@@ -118,25 +118,25 @@ Debug and Release builds each receive only their own notifications.
 
 ### Implementation steps
 
-- [ ] Extension: badge = delivered PollenInfo notifications + 1
-- [ ] App: badge reset to zero whenever the app becomes active, notifications kept
-- [ ] Android: badge explicitly enabled on both notification channels
-- [ ] Update `.claude/rules/push-and-crash.md`, `.claude/rules/ios-wrapper.md` and the checklist rows (badge count, reset, count after reset, Android dot, side-by-side builds)
+- [x] Extension: badge = delivered PollenInfo notifications + 1
+- [x] App: badge reset to zero whenever the app becomes active, notifications kept
+- [x] Android: badge explicitly enabled on both notification channels
+- [x] Update `.claude/rules/push-and-crash.md`, `.claude/rules/ios-wrapper.md` and the checklist rows (badge count, reset, count after reset, Android dot, side-by-side builds)
 
 ### Acceptance criteria
 
-- [ ] On the signed Simulator build, with the app closed, three pushed notifications show the badge 3
-- [ ] Opening the app removes the badge; the three notifications stay in Notification Center
-- [ ] After the reset, a fourth notification while the three are still there shows the badge 4
-- [ ] On an Android emulator with a dot-showing launcher, a pollen notification of each type shows the dot, and swiping it away removes it; `adb shell dumpsys notification` lists both channels with badges enabled
-- [ ] With Debug and Release installed side by side on the iPhone and an alarm in each, each build shows only its own notification and badge
+- [ ] ~~On the signed Simulator build, with the app closed, three pushed notifications show the badge 3~~ *(skipped: needs real sandbox pushes from the maintainer — `simctl push` skips the extension; the maintainer chose to skip on 2026-12-05; checklist row 46 pending)*
+- [ ] ~~Opening the app removes the badge; the three notifications stay in Notification Center~~ *(skipped: depends on the pushes above; checklist row 47 pending)*
+- [ ] ~~After the reset, a fourth notification while the three are still there shows the badge 4~~ *(skipped: depends on the pushes above; checklist row 48 pending)*
+- [ ] ~~On an Android emulator with a dot-showing launcher, a pollen notification of each type shows the dot, and swiping it away removes it; `adb shell dumpsys notification` lists both channels with badges enabled~~ *(skipped in part: the dump passed — both channels `mShowBadge=true` on a fresh install — but the dot needs a real FCM delivery (the maintainer's `FCM_CREDENTIALS`; Play-Store emulator images allow no injected message); left for task 02's end-to-end run, checklist row 49)*
+- [ ] ~~With Debug and Release installed side by side on the iPhone and an alarm in each, each build shows only its own notification and badge~~ *(skipped: alarms reach the iPhone only after task 02; the maintainer moved it to that run; checklist row 50 pending)*
 
 ### Quality gates
 
-- [ ] `./gradlew :androidApp:lintRelease` passes
-- [ ] `./gradlew :composeApp:testAndroidHostTest` passes
-- [ ] Unsigned `xcodebuild` Debug and Release succeed with no new warning
-- [ ] No Kotlin compiler warning
+- [x] `./gradlew :androidApp:lintRelease` passes
+- [x] `./gradlew :composeApp:testAndroidHostTest` passes
+- [x] Unsigned `xcodebuild` Debug and Release succeed with no new warning
+- [x] No Kotlin compiler warning
 
 ## Task [04-crash-reports-from-iphone]
 
