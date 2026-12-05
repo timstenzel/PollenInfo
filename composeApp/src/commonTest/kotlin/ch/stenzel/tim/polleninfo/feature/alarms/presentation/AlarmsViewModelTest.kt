@@ -10,7 +10,6 @@ import ch.stenzel.tim.polleninfo.core.station.FakeStationRepository
 import ch.stenzel.tim.polleninfo.feature.alarms.FakeAlarmRepository
 import ch.stenzel.tim.polleninfo.feature.alarms.dailyAlarm
 import ch.stenzel.tim.polleninfo.feature.alarms.domain.model.Alarm
-import ch.stenzel.tim.polleninfo.feature.alarms.domain.model.PushUnavailableException
 import ch.stenzel.tim.polleninfo.feature.alarms.thresholdAlarm
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -275,17 +274,6 @@ class AlarmsViewModelTest {
         alarms.gate!!.complete(Unit)
         advanceUntilIdle()
         assertEquals(1, assertIs<AlarmsUiState.Content>(viewModel.uiState.value).alarms.size)
-    }
-
-    @Test
-    fun `PushUnavailable shows Error with the PushUnavailable kind`() = runTest {
-        alarms.result = Result.Failure(PushUnavailableException())
-        val viewModel = viewModel()
-
-        viewModel.onPermissionState(NotificationPermissionState.ENABLED)
-        advanceUntilIdle()
-
-        assertEquals(AlarmsUiState.Error(AppError.PushUnavailable), viewModel.uiState.value)
     }
 
     // --- Refresh ---

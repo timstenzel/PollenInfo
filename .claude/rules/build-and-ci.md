@@ -9,6 +9,12 @@ paths:
 
 # Build, CI and release
 
+- **Swift packages of the iPhone wrapper** (`firebase-ios-sdk`, exact version in
+  `iosApp/iosApp.xcodeproj/project.pbxproj`, `Package.resolved` committed under
+  `project.xcworkspace/xcshareddata/swiftpm/`) are updated **by hand**: Dependabot does not cover
+  them. Raise the version in Xcode (or the project file), run
+  `xcodebuild -project iosApp/iosApp.xcodeproj -resolvePackageDependencies`, commit both files, and
+  build Debug and Release.
 - `gradle-wrapper.jar` is committed (CI validates it); regenerate only with `./gradlew wrapper`.
 - CI: every pull request into `develop`/`main` and every push to `main` runs the gates of the
   components it changed, decided by `.github/scripts/changed-components.sh` (the one path →

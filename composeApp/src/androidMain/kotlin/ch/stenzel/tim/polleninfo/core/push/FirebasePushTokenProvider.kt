@@ -16,14 +16,13 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  * the same id `onRegistered` reports to [PollenFirebaseMessagingService].
  *
  * FCM is the one place the app depends on Google Play services. Without them a task fails, which
- * surfaces as an ordinary error with Retry rather than as "unavailable": push on devices without
- * Play services is out of scope, and telling the two apart would need Play services too.
+ * surfaces as an ordinary error with Retry: push on devices without Play services is out of scope.
  */
 class FirebasePushTokenProvider : PushTokenProvider {
 
-    override suspend fun token(): PushTokenResult {
+    override suspend fun token(): String {
         FirebaseMessaging.getInstance().register().await()
-        return PushTokenResult.Available(FirebaseInstallations.getInstance().id.await())
+        return FirebaseInstallations.getInstance().id.await()
     }
 }
 

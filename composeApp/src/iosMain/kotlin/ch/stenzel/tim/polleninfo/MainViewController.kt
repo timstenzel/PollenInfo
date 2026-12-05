@@ -6,21 +6,56 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.window.ComposeUIViewController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ch.stenzel.tim.polleninfo.core.crashreporting.CrashReportingSync
+import ch.stenzel.tim.polleninfo.core.crashreporting.IosCrashBridge
+import ch.stenzel.tim.polleninfo.core.crashreporting.installKotlinCrashReporting
 import ch.stenzel.tim.polleninfo.core.di.appModules
 import ch.stenzel.tim.polleninfo.core.language.AppLanguage
 import ch.stenzel.tim.polleninfo.core.language.IosLanguageRepository
+import ch.stenzel.tim.polleninfo.core.push.IosPushBridge
+import ch.stenzel.tim.polleninfo.core.push.PushTokenUpdater
+import ch.stenzel.tim.polleninfo.core.push.forwardPushAddressChanges
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.core.context.startKoin
+import org.koin.dsl.module
 
 /**
  * The iOS entry point, hosted by the SwiftUI app in `iosApp/`. [apiBaseUrl] (no trailing slash)
  * comes from the app's `Info.plist`, which takes it from the build configuration (`iosApp/Config/`):
- * the local backend in Debug, production in Release. Checked on the Simulator and the iPhone
- * (`iosApp/CHECKLIST.md`).
+ * the local backend in Debug, production in Release. [pushBridge] is the Swift app's Firebase
+ * Messaging: the push address for the alarms, and its changes, which go to the backend from here on
+ * for the app's lifetime. [crashBridge] is the Swift app's Crashlytics switch: unhandled Kotlin
+ * exceptions are reported as crashes from here on, and the user's choice in Settings is applied now
+ * and after every change, as `PollenInfoApplication` does on Android. Checked on the Simulator and the
+ * iPhone (`iosApp/CHECKLIST.md`).
  */
-fun MainViewController(apiBaseUrl: String) = ComposeUIViewController(
+fun MainViewController(
+    apiBaseUrl: String,
+    pushBridge: IosPushBridge,
+    crashBridge: IosCrashBridge,
+) = ComposeUIViewController(
     configure = {
-        startKoin { modules(appModules(apiBaseUrl)) }
+        installKotlinCrashReporting()
+        val koin = startKoin {
+            modules(
+                appModules(apiBaseUrl) + module {
+                    single<IosPushBridge> { pushBridge }
+                    single<IosCrashBridge> { crashBridge }
+                },
+            )
+        }.koin
+        val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val crashReportingSync = koin.get<CrashReportingSync>()
+        appScope.launch { crashReportingSync.run() }
+        forwardPushAddressChanges(
+            bridge = pushBridge,
+            updater = koin.get<PushTokenUpdater>(),
+            scope = appScope,
+        )
     },
 ) { LanguageRoot { App() } }
 

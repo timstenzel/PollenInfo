@@ -4,7 +4,6 @@ import ch.stenzel.tim.polleninfo.core.measurement.domain.model.PollenSeverity
 import ch.stenzel.tim.polleninfo.core.network.createHttpClient
 import ch.stenzel.tim.polleninfo.core.preferences.FakeDeviceRegistrationRepository
 import ch.stenzel.tim.polleninfo.core.push.FakePushTokenProvider
-import ch.stenzel.tim.polleninfo.core.push.PushTokenResult
 import ch.stenzel.tim.polleninfo.core.result.Result
 import ch.stenzel.tim.polleninfo.feature.alarms.data.mapper.toDomain
 import ch.stenzel.tim.polleninfo.feature.alarms.data.mapper.toInputDto
@@ -17,7 +16,6 @@ import ch.stenzel.tim.polleninfo.feature.alarms.domain.model.AlarmNotFoundExcept
 import ch.stenzel.tim.polleninfo.feature.alarms.domain.model.AlarmSchedule
 import ch.stenzel.tim.polleninfo.feature.alarms.domain.model.AlarmLimitReachedException
 import ch.stenzel.tim.polleninfo.feature.alarms.domain.model.InvalidAlarmException
-import ch.stenzel.tim.polleninfo.feature.alarms.domain.model.PushUnavailableException
 import ch.stenzel.tim.polleninfo.feature.alarms.domain.model.UnknownDeviceException
 import ch.stenzel.tim.polleninfo.feature.alarms.thresholdAlarm
 import io.ktor.client.engine.mock.MockEngine
@@ -284,13 +282,13 @@ class AlarmRepositoryImplTest {
     }
 
     @Test
-    fun `an unavailable push token fails with PushUnavailable and makes no request`() = runTest {
-        pushTokens.result = PushTokenResult.Unavailable
+    fun `a push address that cannot be obtained fails the call and makes no request`() = runTest {
+        pushTokens.failure = IllegalStateException("APNs is not reachable")
         val repository = repository(backend())
 
         val result = repository.alarms()
 
-        assertIs<PushUnavailableException>(assertIs<Result.Failure>(result).exception)
+        assertIs<IllegalStateException>(assertIs<Result.Failure>(result).exception)
         assertTrue(recorded.isEmpty())
         assertEquals(null, registration.stored)
     }

@@ -24,8 +24,9 @@ this is the full sweep):
 ```sh
 # no hard-coded text (allowed hits are listed in composeApp/CLAUDE.md, Localization)
 grep -rnE '"[A-Z][a-z]+( [a-z]+)+' composeApp/src/commonMain composeApp/src/androidMain composeApp/src/iosMain --include='*.kt'
-# Crashlytics: fatal crashes and ANRs only — must find nothing
+# Crashlytics: fatal crashes (and Android's ANRs) only — both must find nothing
 grep -rnE 'setCustomKey|setUserId|recordException|Crashlytics.*\.log\(' composeApp/src androidApp/src
+grep -rnE 'recordError|record\(error|record\(exceptionModel|setCustomValue|setCustomKeysAndValues|setUserID|sendHandledException|logMessage|log\(' iosApp composeApp/src/iosMain --include='*.swift' --include='*.kt' 
 # alarm/ carries no text — must find nothing
 grep -rnE '"[^"]*(Pollen in|No current reading|yesterday|No pollen of)' server/src/main/kotlin/ch/stenzel/tim/polleninfo/server/alarm
 ```

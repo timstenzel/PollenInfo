@@ -2,23 +2,41 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- No tracking, no tracking domains, no collected data: the location never leaves the phone, and
-	     nothing is sent to a third party (no crash reporting or push on iOS yet). -->
+	<!-- No tracking, no tracking domains. The location never leaves the phone. Collected: crash data
+	     (Firebase Crashlytics, Release builds, fatal crashes only, switchable in Settings), not linked
+	     to the user and not used for tracking. What Firebase Messaging collects is declared in the
+	     manifests of its own packages. -->
 	<key>NSPrivacyTracking</key>
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
 	<key>NSPrivacyCollectedDataTypes</key>
-	<array/>
+	<array>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeCrashData</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
 		<dict>
-			<!-- IosLanguageRepository reads and writes the app's own AppleLanguages default. -->
+			<!-- IosLanguageRepository reads and writes the app's own AppleLanguages default (CA92.1)
+			     and mirrors the app language into the App Group shared with the notification
+			     extension (1C8F.1). -->
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>CA92.1</string>
+				<string>1C8F.1</string>
 			</array>
 		</dict>
 		<dict>

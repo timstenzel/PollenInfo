@@ -31,9 +31,6 @@ sealed interface AppError {
     /** The station list arrived empty, so there is nothing to choose from. */
     data object NoStations : AppError
 
-    /** This platform cannot receive push notifications, so alarms cannot work here. */
-    data object PushUnavailable : AppError
-
     /** The device already holds the most alarms the backend allows. */
     data object AlarmLimitReached : AppError
 
