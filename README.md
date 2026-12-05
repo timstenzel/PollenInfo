@@ -178,7 +178,7 @@ The full contract, with every status code, is in [`server/CLAUDE.md`](server/CLA
 - JDK 21 (Android Studio's bundled JBR works)
 - Android SDK (Android Studio)
 - Docker — Docker Desktop, OrbStack or Colima — for the development database and the server tests
-- Full Xcode only if you want to run the iOS tests (there is no iOS app project yet)
+- Full Xcode only for the iPhone app and the iOS tests
 
 ### Run the backend
 
@@ -218,9 +218,28 @@ adb shell pm grant ch.stenzel.tim.polleninfo.debug android.permission.ACCESS_LOC
 
 ### iOS
 
-The shared code compiles for `iosArm64` and `iosSimulatorArm64`, but the Xcode wrapper does not
-exist yet. The `Info.plist` keys and entitlements it will need are listed in
-[`.claude/rules/ios-wrapper.md`](.claude/rules/ios-wrapper.md#ios-wrapper-configuration).
+Open [`iosApp/iosApp.xcodeproj`](iosApp) in Xcode and run the `iosApp` scheme on an iPhone
+Simulator; the build compiles the shared Kotlin code itself. Debug ("PollenInfo (debug)") talks to
+`http://localhost:8080`, Release ("PollenInfo") always to `https://api.polleninfo.ch`.
+
+**On your own iPhone:**
+
+1. Add your Apple ID in Xcode → Settings → Accounts.
+2. Copy [`iosApp/Config/Local.xcconfig.example`](iosApp/Config/Local.xcconfig.example) to
+   `iosApp/Config/Local.xcconfig` (git-ignored) and set your team ID. The app's identifier
+   `ch.stenzel.tim.polleninfo` belongs to the maintainer's paid team; with a free Apple ID
+   ("Personal Team") also set a throwaway base identifier there.
+3. For the debug build against your Mac, set `API_BASE_URL` there to the Mac's address in the same
+   Wi-Fi (e.g. `http:/$()/192.168.1.20:8080`) and run `./gradlew :server:run`. Release ignores it.
+4. Connect the iPhone, turn on Developer Mode (Settings → Privacy & Security), pick it as the run
+   destination and run. The first time, trust your developer profile under Settings → General →
+   VPN & Device Management.
+
+A Personal Team install expires after seven days (a paid team's after a year); run it from Xcode
+again. The `Info.plist` keys, build configurations and build phases are described in
+[`.claude/rules/ios-wrapper.md`](.claude/rules/ios-wrapper.md#ios-wrapper-configuration). The iPhone-only behaviour no automated test
+reaches is checked by hand with [`iosApp/CHECKLIST.md`](iosApp/CHECKLIST.md), on the Simulator and
+on a real iPhone.
 
 ---
 
@@ -248,12 +267,16 @@ exist yet. The `Info.plist` keys and entitlements it will need are listed in
 ## CI
 
 CI is GitHub Actions, one workflow per shipped artifact: the backend's
-[`.github/workflows/server.yml`](.github/workflows/server.yml) (below) and the app's
-[`.github/workflows/android.yml`](.github/workflows/android.yml), whose gate `android-gate` runs the
+[`.github/workflows/server.yml`](.github/workflows/server.yml) (below), the Android app's
+[`.github/workflows/android.yml`](.github/workflows/android.yml), whose gate `android-tests` runs the
 app tests, the translation check, Android Lint, a debug and an unsigned release build, and checks that cleartext,
-local-network access and "crash reports off" exist only in the debug build. Both run on every pull
-request into `develop` or `main` and every push to `main`; `.github/scripts/changed-components.sh`
-decides which gates actually run. A push to `main` that changed the app also builds a **signed**
+local-network access and "crash reports off" exist only in the debug build, and the iPhone app's
+[`.github/workflows/ios.yml`](.github/workflows/ios.yml), whose gate `ios-tests` runs the shared
+tests on an iOS Simulator and builds the Xcode wrapper unsigned in Debug and Release (pinned macOS
+runner and Xcode). All three run on every pull request into `develop` or `main` and every push to
+`main`; `.github/scripts/changed-components.sh` decides which gates actually run, and its self-test
+`changed-components-test.sh` runs first in every workflow. Required checks: `Test, build and
+scan`, `android-tests`, `ios-tests` ([CI](deploy/README.md#ci)). A push to `main` that changed the app also builds a **signed**
 APK and app bundle (version code = commit count) and publishes them with the R8 mapping as a GitHub
 prerelease `android-v<versionName>-<versionCode>` ([signing](deploy/README.md#android-release-signing),
 [cutting a release](deploy/README.md#cutting-a-release)).

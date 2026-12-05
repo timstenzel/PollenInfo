@@ -25,6 +25,7 @@ import ch.stenzel.tim.polleninfo.feature.example.presentation.ExampleScreen
 import ch.stenzel.tim.polleninfo.feature.home.presentation.HomeScreen
 import ch.stenzel.tim.polleninfo.feature.onboarding.presentation.OnboardingScreen
 import ch.stenzel.tim.polleninfo.feature.settings.presentation.ChangeStationScreen
+import ch.stenzel.tim.polleninfo.feature.settings.presentation.DeleteAccountScreen
 import ch.stenzel.tim.polleninfo.feature.settings.presentation.SettingsScreen
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -109,7 +110,7 @@ private fun AppNavHost(
             )
         }
 
-        composable<Screen.Account> { entry ->
+        composable<Screen.Account>(typeMap = Screen.Account.typeMap) { entry ->
             AccountScreen(
                 initialMode = entry.toRoute<Screen.Account>().mode,
                 onDone = { navController.popBackStack() },
@@ -134,11 +135,16 @@ private fun AppNavHost(
             SettingsScreen(
                 onChangeStation = { navController.navigate(Screen.ChangeStation) },
                 onLogIn = { navController.navigate(Screen.Account(AccountMode.LOGIN)) },
+                onDeleteAccount = { navController.navigate(Screen.DeleteAccount) },
             )
         }
 
         composable<Screen.ChangeStation> {
             ChangeStationScreen(onDone = { navController.popBackStack() })
+        }
+
+        composable<Screen.DeleteAccount> {
+            DeleteAccountScreen(onDone = { navController.popBackStack() })
         }
 
         // The reference feature stays registered and unchanged; it is simply no longer the start

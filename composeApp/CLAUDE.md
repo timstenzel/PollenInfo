@@ -65,7 +65,8 @@ get(API_BASE_URL)) }`) so tests point them at a `MockEngine` host.
 | --- | --- |
 | Android release | `https://api.polleninfo.ch` always |
 | Android debug | `http://10.0.2.2:8080`, or Gradle property `polleninfo.apiBaseUrl` (set in `~/.gradle/gradle.properties`, never the project's) |
-| iOS | `http://localhost:8080` in `MainViewController` |
+| iOS debug | `http://localhost:8080` (`iosApp/Config/Debug.xcconfig`), or `API_BASE_URL` in the git-ignored `iosApp/Config/Local.xcconfig` |
+| iOS release | `https://api.polleninfo.ch` always (`iosApp/Config/Release.xcconfig`, assigned after the `Local.xcconfig` include) |
 
 - Cleartext (`usesCleartextTraffic`) and `ACCESS_LOCAL_NETWORK` are declared **only** in
   `androidApp/src/debug/AndroidManifest.xml`. Verify with `grep -l 'usesCleartextTraffic\|ACCESS_LOCAL_NETWORK'
@@ -122,7 +123,10 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
   token (`polleninfo_device`, `DEVICE_DATA_STORE`) and the login (`polleninfo_session`,
   `SESSION_DATA_STORE`), both provided by `platformModule`. Exclusion rules:
   `androidApp/src/main/res/xml/data_extraction_rules.xml` and `backup_rules.xml` — they name exactly
-  these two files.
+  these two files. On iOS (`PlatformModule.ios.kt`) all stores live in `Library/Application Support/`
+  (not Documents), these two in its `secrets/` subdirectory, which is marked
+  `NSURLIsExcludedFromBackupKey` on every launch — the **directory**, since DataStore's
+  write-and-rename would drop a flag on the file; a failure is logged (`NSLog`), not thrown.
 - `CrashReportingPreferences.enabled` (key `crash_reports_enabled`, `true` when unset) is an ordinary
   preference in the default DataStore — not a secret, kept in backups.
 - `FeelingPromptPreferences` (Home prompt dismissal) stays on the device under the legacy key
@@ -148,7 +152,8 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
 - Platform callback APIs are bridged with `suspendCancellableCoroutine` so cancellation reaches the
   platform.
 - Platform implementations (permission controllers, `FirebasePushTokenProvider`, messaging service,
-  channels, `AndroidCredentialStore`) are checked by hand; iOS ones are compile-verified only.
+  channels, `AndroidCredentialStore`) are checked by hand; on iOS, location, language, notification
+  permission, version and storage are checked by hand with `iosApp/CHECKLIST.md`.
 
 ## Location
 
@@ -174,7 +179,7 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
 - **Tabs** are `navigation/TopLevelDestination` (enum in display order: HOME, ALL_STATIONS, DIARY,
   ALARMS, SETTINGS). Icon-only, so the `nav_*` `contentDescription` is the only name. The bar shows
   exactly when `TopLevelDestination.current(isOnRoute)` is non-null; non-tab screens (`Onboarding`,
-  `AlarmEditor`, `ChangeStation`, `Account`, `Example`) hide it.
+  `AlarmEditor`, `ChangeStation`, `Account`, `DeleteAccount`, `Example`) hide it.
 - **Glass bar** (`navigation/GlassNavigationBar` on `core/ui/layout/GlassBar`, shared with the
   non-tab action bar): 36 dp upper corners, `meadowColors.glass` tint, `outline` hairline along the
   top; the current tab sits on a 60×44 `primary` pill. Each tab is a `Role.Tab` `selectable` named
@@ -197,12 +202,13 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
   **Bottom padding rule:** every list end, floating card, FAB and `SnackbarHost` on a tab adds
   `LocalBottomBarPadding`, or it ends up behind the bar.
 - **Non-tab screens have no top bar either.** `ScreenFrame(onBack, actionBar)` (Onboarding, Change
-  station, Alarm editor, Account) draws the same background and washes, a **back button** when
+  station, Alarm editor, Account, Delete account) draws the same background and washes, a **back button** when
   `onBack` is given — a 44 dp glass circle top-left (48 dp target), `common_back` description, doing
   what the old top-bar arrow did; Onboarding has none — and a scrim under the status bar and the
   back button. The optional **action bar** is a `GlassBar` at the bottom holding the screen's main
   button full width (plus any error said about it, directly above): **only** Onboarding (Continue),
-  Change station (Save) and the alarm editor (Save); Account keeps its button in the form. The
+  Change station (Save) and the alarm editor (Save); Account and Delete account keep their button in
+  the form. The
   content draws behind both and is handed padding for the back button's row and the bar's measured
   height (or the safe bottom, keyboard included, without a bar). The overline names where the screen
   belongs (`nav_settings`, `nav_alarms`, `settings_section_account`; Onboarding the untranslated
@@ -211,9 +217,10 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
   `Tonal`, `Outline`, `Text` (least emphasis, e.g. Cancel), `Danger` (red outline, destructive) and
   `Accent` (pollen gold, at most one per screen); `busy` shows the progress spinner in the label.
 - **Confirmation dialogs** are `core/ui/dialog/ConfirmDialog`: centred icon badge (`DialogTone.Neutral`
-  sage, `Destructive` warm with a red icon), serif title (a heading), centred text, optional extra
-  content (the delete-account password field), confirm and a `Text` dismiss stacked full width. Used
-  by discard changes, delete alarm, log out and delete account.
+  sage, `Destructive` warm with a red icon), serif title (a heading), centred text, confirm and a
+  `Text` dismiss stacked full width. Used by discard changes, delete alarm and log out. **No text
+  field in a dialog:** on iOS, a field in a Compose dialog gets a hidden keyboard and scrambled input —
+  typing goes on a screen of its own (the account deletion's password is the `DeleteAccount` screen).
 - **Adding a tab:** a `Screen` object, a `TopLevelDestination` entry (icon + `nav_*` string in all
   four languages), its `composable<Screen.X>`, and update `TopLevelDestinationTest`.
 
@@ -261,15 +268,20 @@ the compat one (see `libs.versions.toml`).
 - **Choosing the language:** Android `AndroidLanguageRepository` over AppCompat per-app locales
   (`MainActivity` is an `AppCompatActivity`; `locales_config.xml` must list exactly `AppLanguage`'s
   languages). Text outside an activity uses `Context.appLanguageContext()`. iOS writes
-  `AppleLanguages` in the app's own domain, applies on next launch.
+  `AppleLanguages` in the app's own domain; string resources follow it at once, and
+  `MainViewController`'s root provides the language as a **static** composition local, so the
+  whole app recomposes in it immediately (state and back stack kept). Both platforms switch at
+  once — there is no "applies next time" note. iOS's own text (the location prompt) keeps the
+  device language.
 - **The check** `checkTranslations` fails on missing/extra keys, placeholder mismatch, array length,
   blank values, or "ß" in `values-de`.
 - **No hard-coded text.** Review with
   `grep -rnE '"[A-Z][a-z]+( [a-z]+)+' composeApp/src/commonMain composeApp/src/androidMain composeApp/src/iosMain --include='*.kt'`
   (ignoring comments and `feature/example`). Allowed hits only: exception messages
   (`HttpStatusException`, `AlarmFailures.kt`, `SessionFailures.kt`, `AlarmApiService` fallback, the
-  activity `error(...)` in `NotificationPermissionController.android.kt`, the iOS Documents
-  `requireNotNull`), log lines (`PollenFirebaseMessagingService`, `AndroidCredentialStore`) and the
+  activity `error(...)` in `NotificationPermissionController.android.kt`, the iOS storage
+  `requireNotNull`s in `PlatformModule.ios.kt`), log lines (`PollenFirebaseMessagingService`,
+  `AndroidCredentialStore`) and the
   lake names in `SwissLakes.kt`.
 
 ## Multiplatform gotchas

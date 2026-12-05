@@ -1,6 +1,9 @@
 package ch.stenzel.tim.polleninfo.navigation
 
+import androidx.navigation.NavType
 import ch.stenzel.tim.polleninfo.feature.account.domain.model.AccountMode
+import kotlin.reflect.KType
+import kotlin.reflect.typeOf
 import kotlinx.serialization.Serializable
 
 sealed interface Screen {
@@ -47,9 +50,21 @@ sealed interface Screen {
     data object ChangeStation : Screen
 
     /**
+     * Deletes the account after asking for the password, opened from Settings. Not a tab, so the
+     * bottom bar is hidden on it.
+     */
+    @Serializable
+    data object DeleteAccount : Screen
+
+    /**
      * Logging in or creating an account, opening in [mode]; reached from the Diary's gate. Not a
      * tab, so the bottom bar is hidden on it.
      */
     @Serializable
-    data class Account(val mode: AccountMode = AccountMode.LOGIN) : Screen
+    data class Account(val mode: AccountMode = AccountMode.LOGIN) : Screen {
+        companion object {
+            /** Registers [mode]'s [AccountModeNavType]; pass it to `composable<Account>`. */
+            val typeMap: Map<KType, NavType<*>> = mapOf(typeOf<AccountMode>() to AccountModeNavType)
+        }
+    }
 }

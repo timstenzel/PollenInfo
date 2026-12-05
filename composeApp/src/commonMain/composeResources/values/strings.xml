@@ -28,7 +28,6 @@
     <string name="settings_language_action">Change the language</string>
     <!-- The other choices are each named in their own language, in code. -->
     <string name="settings_language_system">System default</string>
-    <string name="settings_language_restart_note">The new language applies the next time you open the app.</string>
     <string name="settings_privacy_title">Privacy</string>
     <string name="settings_crash_reports_label">Send crash reports</string>
     <string name="settings_crash_reports_description">If the app crashes, a technical report goes to Google Firebase so the developer can fix it. It contains no location, station, account or diary data.</string>
@@ -140,7 +139,6 @@
     <string name="settings_account_log_out_text">Your diary stays in your account. Log in again to see it.</string>
     <string name="settings_account_delete">Delete account</string>
     <string name="settings_account_delete_action">Delete your account and diary</string>
-    <string name="settings_account_delete_title">Delete account?</string>
     <string name="settings_account_delete_text">Your account and every answer in your diary will be deleted permanently. This can’t be undone. Enter your password to confirm.</string>
     <string name="settings_account_deletion_note">You can also ask for your account to be deleted by writing to %1$s.</string>
     <string name="settings_station_not_set">Not set</string>

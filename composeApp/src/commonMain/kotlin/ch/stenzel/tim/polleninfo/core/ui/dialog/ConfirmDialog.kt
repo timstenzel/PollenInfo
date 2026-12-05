@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,8 +41,11 @@ enum class DialogTone {
 
 /**
  * The Meadow confirmation dialog (Figma "Dialog"): a centred [icon] badge, the serif [title], the
- * centred [text], optional [extraContent] (e.g. a password field), and the confirm and dismiss
- * buttons stacked full width — confirm on top in [confirmStyle], dismiss as a text button.
+ * centred [text], and the confirm and dismiss buttons stacked full width — confirm on top in
+ * [confirmStyle], dismiss as a text button.
+ *
+ * No text field belongs in it: on iOS, a field inside a Compose dialog gets a keyboard hidden behind
+ * the dialog and scrambled input, so typing goes on a screen of its own (e.g. deleting the account).
  *
  * The icon is decorative; the title is announced as a heading.
  */
@@ -59,10 +61,6 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     dismissLabel: String,
     onDismiss: () -> Unit,
-    confirmEnabled: Boolean = true,
-    confirmBusy: Boolean = false,
-    dismissEnabled: Boolean = true,
-    extraContent: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     BasicAlertDialog(onDismissRequest = onDismiss) {
         Surface(
@@ -91,7 +89,6 @@ fun ConfirmDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
-                extraContent?.invoke(this)
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -100,14 +97,11 @@ fun ConfirmDialog(
                     PillButton(
                         onClick = onConfirm,
                         style = confirmStyle,
-                        enabled = confirmEnabled,
-                        busy = confirmBusy,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(confirmLabel) }
                     PillButton(
                         onClick = onDismiss,
                         style = PillButtonStyle.Text,
-                        enabled = dismissEnabled,
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text(dismissLabel) }
                 }

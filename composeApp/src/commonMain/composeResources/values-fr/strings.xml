@@ -23,7 +23,6 @@
     <string name="settings_section_language">Langue</string>
     <string name="settings_language_action">Modifier la langue</string>
     <string name="settings_language_system">Langue du système</string>
-    <string name="settings_language_restart_note">La nouvelle langue s’appliquera à la prochaine ouverture de l’app.</string>
     <string name="settings_privacy_title">Confidentialité</string>
     <string name="settings_crash_reports_label">Envoyer les rapports de plantage</string>
     <string name="settings_crash_reports_description">Si l’app plante, un rapport technique est envoyé à Google Firebase afin que le développeur puisse corriger l’erreur. Il ne contient ni position, ni station, ni données de compte ou de journal.</string>
@@ -115,7 +114,6 @@
     <string name="settings_account_log_out_text">Votre journal reste dans votre compte. Reconnectez-vous pour le consulter.</string>
     <string name="settings_account_delete">Supprimer le compte</string>
     <string name="settings_account_delete_action">Supprimer votre compte et votre journal</string>
-    <string name="settings_account_delete_title">Supprimer le compte ?</string>
     <string name="settings_account_delete_text">Votre compte et toutes les réponses de votre journal seront supprimés définitivement. Cette action est irréversible. Saisissez votre mot de passe pour confirmer.</string>
     <string name="settings_account_deletion_note">Vous pouvez aussi demander la suppression de votre compte par e-mail à %1$s.</string>
     <string name="settings_station_not_set">Non définie</string>

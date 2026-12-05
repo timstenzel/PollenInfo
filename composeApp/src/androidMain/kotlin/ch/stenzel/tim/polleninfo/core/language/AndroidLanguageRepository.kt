@@ -19,6 +19,4 @@ class AndroidLanguageRepository : LanguageRepository {
     override fun set(language: AppLanguage) {
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language.tag ?: ""))
     }
-
-    override val appliesImmediately: Boolean = true
 }
