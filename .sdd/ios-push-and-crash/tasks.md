@@ -1,0 +1,176 @@
+# Tasks: ios-push-and-crash
+
+Requirements: `requirements.md` in this folder. Prerequisites done **by the maintainer, by hand**
+are named at the start of the task that needs them. The implementer first writes the step-by-step
+guide for them into the operations runbook, then stops and asks the maintainer to carry them out
+before verifying anything that depends on them. Steps that need the maintainer's own accounts
+(developer portal, Firebase console, crash console) are confirmed by the maintainer.
+
+Simulator checks that rely on entitlements (App Group, push) use a **signed** build (the
+maintainer's team, or "Sign to Run Locally"); `CODE_SIGNING_ALLOWED=NO` builds drop entitlements and
+serve only as the build gate.
+
+## Task [01-notification-wording-on-iphone]
+
+A visible alert push reaching the iPhone app is reworded on the phone, before it is shown, into the
+same title and body Android produces for the same data — in the language chosen in the app, or the
+phone's language for "System default". If the wording cannot run in time, a short generic fallback
+text in the phone's language is shown instead. This task builds the notification extension, the
+language-explicit wording in shared code, the language sharing between app and extension, and the
+signing they need, and proves on a real iPhone that the shared framework fits the extension's memory
+limit (annex decision A). If it does not fit, stop: the maintainer decides on fallback B (a small
+separate shared module, which then also needs `checkTranslations` and the full Gradle gates) before
+task 02 starts.
+
+Pushes in this task are sent by hand — `xcrun simctl push` on the Simulator, Apple's push console
+(direct APNs with the device token) on the iPhone. No server or Firebase change yet.
+
+**Maintainer prerequisite:** explicit App IDs for app and extension (Debug and Release) with Push
+Notifications and App Groups; App Groups `group.ch.stenzel.tim.polleninfo` and `.debug`; an APNs
+auth key (used here through Apple's push console, uploaded to Firebase in task 02).
+
+### Implementation steps
+
+- [ ] Write the developer-portal guide (App IDs, extension ids, capabilities, App Groups, APNs key) in the operations runbook; update the local-settings example, the README's getting-started and checklist row 5 for "paid team only, no Personal Team"; ask the maintainer to carry out the portal steps
+- [ ] Confirm first that a `simctl push` with `mutable-content` runs a Notification Service Extension on the current Xcode/Simulator; if it does not, the Simulator checks of this task use a real sandbox push through Apple's push console instead
+- [ ] Shared code: language-explicit wording of an alarm payload (data + app language + clock → title and body), reusing the existing parser and wording, with strings and date words resolved for the given language; tests in the shared test set
+- [ ] Exported iOS entry point for the extension (listed in the entry-points file), callable from Swift without starting the app's dependency graph or UI
+- [ ] App language mirrored into the App Group on every change and once at start ("System default" = no entry); group name from the build configuration
+- [ ] Notification Service Extension target: bundle id and entitlements per configuration, links the shared framework and its resources, reads the language, replaces title and body, keeps the grouping key, delivers the original content on any failure or on timeout
+- [ ] App entitlements per configuration (push environment development/production, App Group); register for remote notifications at launch. For the iPhone check only, read the APNs device token through a temporary Debug-only log that is never committed
+- [ ] Fallback texts (title "PollenInfo", body "New pollen notification") in en/de/fr/it in the wrapper's string catalogue
+- [ ] Privacy manifest: add the App Group defaults reason; re-check the app's and the extension's required-reason APIs
+- [ ] Measure the extension's peak memory on a real iPhone while it words a notification; record it in the checklist; if over the limit, stop and ask the maintainer
+- [ ] New checklist rows (wording per language, system default, fallback, memory, side-by-side install); update `.claude/rules/ios-wrapper.md` and `composeApp/CLAUDE.md`
+
+### Acceptance criteria
+
+- [ ] Shared tests show the wording for every payload kind, for an unknown kind or pollen type (generic text), for each of the four app languages and for "System default", with "no current reading" times judged in Swiss time — passing on the JVM and on an iOS Simulator
+- [ ] On the Simulator, with the device in German and the app in English, a pushed levels payload for Zürich (grasses high, birch moderate) shows exactly the title and body the shared English wording test expects for that payload ("Pollen in Zürich" / "Grasses: High · Birch: Moderate")
+- [ ] On the Simulator, with the app on "System default" and the device in French, the same payload shows the French title and body the shared French wording test expects
+- [ ] On the Simulator, with the extension's wording made to fail, the notification shows the fallback title and body in the device language
+- [ ] On a real iPhone, the extension's measured peak memory is recorded in the checklist and is below the extension limit (or the maintainer's decision for fallback B is recorded)
+- [ ] Signed Debug and Release builds install side by side on the iPhone, each with its own App Group
+
+### Quality gates
+
+- [ ] `./gradlew :composeApp:testAndroidHostTest` passes
+- [ ] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` and `./gradlew :composeApp:iosSimulatorArm64Test` pass
+- [ ] Unsigned `xcodebuild` Debug and Release for the Simulator succeed with no new warning
+- [ ] No Kotlin compiler warning (the build fails on any)
+- [ ] The hard-coded-text grep of the quality-gates skill finds no new hit
+- [ ] No Debug token log is part of the commit (`git diff --cached` shows none)
+
+## Task [02-alarms-delivered-on-iphone]
+
+An iPhone user who allows notifications sees the alarm list, creates a daily report or a threshold
+alert, and receives it as a notification worded on the phone (task 01) — also when the app has been
+swiped away. The server adds the iOS block to every push message; the iPhone app registers its push
+address with the backend through Firebase; notifications show as a banner with sound in the
+foreground, are grouped by type and open the app when tapped. Since every platform can now receive
+push, the "Push notifications aren't available on this device yet" state is removed end to end.
+
+**Maintainer prerequisite:** APNs auth key uploaded to Firebase; iOS apps (Debug and Release ids)
+added to the Firebase project; both `GoogleService-Info.plist` files handed over; a local
+`FCM_CREDENTIALS` for the end-to-end run; an Apple-silicon Mac whose Simulator receives real APNs
+pushes.
+
+### Implementation steps
+
+- [ ] Write the Firebase and APNs-key guide in the operations runbook; ask the maintainer to carry it out
+- [ ] Server: every push message gets the iOS block (alert push, priority 10, fallback text keys, mutable content, default sound, grouping key = channel, badge 1), data and Android part unchanged; tests
+- [ ] Wrapper: Firebase Messaging via Swift Package Manager (pinned, resolved file committed, hand-update note in `.claude/rules/build-and-ci.md`); per-configuration Firebase config files committed and copied into the bundle by a build phase
+- [ ] App delegate: Firebase start-up, APNs token to Firebase, address changes to the shared code; foreground banner with sound
+- [ ] Shared iOS code: push bridge interface (exported) and an iOS push-address provider over it; address changes forwarded to the existing push-address updater; the entry point takes the bridge
+- [ ] Remove the push-unavailable state: the "unavailable" push-address result and the iOS provider returning it, the exception, app error, error text and string (all four languages), the Alarms screen and UI-state branch; adjust the existing tests and fakes
+- [ ] Determine whether FCM delivers to the iPhone by installation ID; if not, the iPhone sends a registration token; record the outcome in the push rule file
+- [ ] Rules and docs: "push without text" allows fallback text key names (root `CLAUDE.md`, `server/CLAUDE.md`); "iOS has no push" removed; `.claude/rules/push-and-crash.md` covers push on both platforms (paths widened to `iosApp/**`); `composeApp/CLAUDE.md` bindings; README Alarms row says both platforms
+- [ ] Checklist rows for every criterion below; rewrite row 31; the iPhone production row "pending until the server change is deployed by the maintainer" if not yet deployed
+
+### Acceptance criteria
+
+- [ ] Server tests pin the complete iOS block for both channels (grouping key = channel id) and show the data and Android parts unchanged
+- [ ] No code, string or test refers to the push-unavailable state (a search finds nothing), and the Alarms view-model and repository tests pass without it
+- [ ] On the signed Simulator build, after allowing notifications, the Alarms tab shows the alarm list and the create button; with notifications denied, it offers the system settings, and after allowing there and returning, it shows the list
+- [ ] On the Simulator against the local backend with `FCM_CREDENTIALS`, a daily report due in the next minute arrives worded in the app language while the app is swiped away
+- [ ] On the same setup, a threshold alert whose type has reached its level produces exactly one notification across two scheduler runs on the same day
+- [ ] With the app in the foreground, an arriving notification shows as a banner with sound
+- [ ] Two daily reports and one threshold alert appear in two separate groups in Notification Center, and tapping one opens the app
+- [ ] After the push address changes (reinstall of the app), the backend's device entry carries the new address and the next alarm still arrives; the address kind used (installation ID or registration token) is recorded
+- [ ] On an Android emulator, an alarm due in the next minute still arrives with its usual text (no regression from the iOS block)
+
+### Quality gates
+
+- [ ] `./gradlew :server:test` passes (Docker)
+- [ ] `./gradlew :composeApp:testAndroidHostTest`, `:composeApp:compileTestKotlinIosSimulatorArm64` and `:composeApp:iosSimulatorArm64Test` pass
+- [ ] `./gradlew :composeApp:checkTranslations` passes (string removed in all four languages)
+- [ ] `./gradlew :androidApp:lintRelease` passes
+- [ ] Unsigned `xcodebuild` Debug and Release succeed with no new warning
+- [ ] The "alarm/ carries no text" and hard-coded-text greps find nothing new; no Kotlin compiler warning
+
+## Task [03-unseen-notification-badge]
+
+The app icon shows how many pollen notifications arrived since the app was last opened. On iPhone,
+the extension sets the badge to the number of PollenInfo notifications in Notification Center plus
+one, and opening the app resets it to zero while leaving the notifications in place. On Android the
+launcher's dot or count is switched on explicitly for both notification types. Also checks that the
+Debug and Release builds each receive only their own notifications.
+
+### Implementation steps
+
+- [ ] Extension: badge = delivered PollenInfo notifications + 1
+- [ ] App: badge reset to zero whenever the app becomes active, notifications kept
+- [ ] Android: badge explicitly enabled on both notification channels
+- [ ] Update `.claude/rules/push-and-crash.md`, `.claude/rules/ios-wrapper.md` and the checklist rows (badge count, reset, count after reset, Android dot, side-by-side builds)
+
+### Acceptance criteria
+
+- [ ] On the signed Simulator build, with the app closed, three pushed notifications show the badge 3
+- [ ] Opening the app removes the badge; the three notifications stay in Notification Center
+- [ ] After the reset, a fourth notification while the three are still there shows the badge 4
+- [ ] On an Android emulator with a dot-showing launcher, a pollen notification of each type shows the dot, and swiping it away removes it; `adb shell dumpsys notification` lists both channels with badges enabled
+- [ ] With Debug and Release installed side by side on the iPhone and an alarm in each, each build shows only its own notification and badge
+
+### Quality gates
+
+- [ ] `./gradlew :androidApp:lintRelease` passes
+- [ ] `./gradlew :composeApp:testAndroidHostTest` passes
+- [ ] Unsigned `xcodebuild` Debug and Release succeed with no new warning
+- [ ] No Kotlin compiler warning
+
+## Task [04-crash-reports-from-iphone]
+
+Release builds of the iPhone app report fatal crashes to the same crash console as Android, with
+readable frames for the shared Kotlin code (CrashKiOS) and the Swift code, governed by the existing
+Settings switch, never in Debug, with symbols uploaded per release and switchable off for offline
+builds and CI. As the last task, it also closes the feature: the checklist is complete and no
+document still says the iPhone lacks push or crash reporting.
+
+**Maintainer prerequisite:** Crashlytics enabled for the iOS apps in the Firebase console; the
+maintainer confirms the crash-console checks.
+
+### Implementation steps
+
+- [ ] Wrapper: Firebase Crashlytics via Swift Package Manager; collection disabled in Debug's Info.plist; dSYM debug format in Release
+- [ ] Crash bridge interface (exported) implemented in Swift; iOS crash reporter over it (available); the existing sync started at app start
+- [ ] CrashKiOS (Gradle catalog) in the iOS code: unhandled Kotlin exceptions reported as fatal crashes, nothing else
+- [ ] Build phase "Upload dSYMs" in Release (including the Kotlin framework), skipped by a local switch or on CI
+- [ ] Privacy manifest declares crash data (not linked, no tracking); runbook: App Store privacy label and the manual crash check
+- [ ] Extend the Crashlytics privacy grep to the wrapper and iOS code (quality-gates skill, `.claude/rules/push-and-crash.md`); update `composeApp/CLAUDE.md`, `.claude/rules/ios-wrapper.md`, README and the checklist rows
+- [ ] Final sweep: every checklist row of this feature has a Simulator and iPhone result (or a reason); no rule file, README or checklist still says the iPhone has no push or no crash reporting
+
+### Acceptance criteria
+
+- [ ] The iPhone Release app shows the Settings privacy section with the crash-report switch on by default
+- [ ] A deliberate test crash in shared Kotlin code (local signed Release build, never committed) appears in the crash console with readable Kotlin frames; one in Swift code likewise; the maintainer confirms both carry no custom keys, user id or logs
+- [ ] With the switch off, a crash produces no report, also after another restart; a Debug build never reports
+- [ ] A Release build with the upload switch off succeeds offline; a build with `CI` set uploads nothing
+- [ ] The built app's privacy manifest declares crash data as collected, not linked, not for tracking
+- [ ] `grep -rniE "no push leg|has no push|iOS has none|isn.t available on this device|not available on this device" CLAUDE.md README.md .claude composeApp/CLAUDE.md server/CLAUDE.md deploy/README.md iosApp/CHECKLIST.md` finds nothing outdated, and every feature row in the checklist has its results
+
+### Quality gates
+
+- [ ] All gates of the quality-gates skill's "Gradle files, catalog" row: `:composeApp:testAndroidHostTest`, `:composeApp:compileTestKotlinIosSimulatorArm64`, `:composeApp:iosSimulatorArm64Test`, `:composeApp:checkTranslations`, `:androidApp:lintRelease`, `:server:test`, and `:androidApp:assembleRelease -Ppolleninfo.uploadCrashlyticsMapping=false`
+- [ ] Unsigned `xcodebuild` Debug and Release succeed with no new warning
+- [ ] The extended Crashlytics privacy grep (Android and iOS) finds nothing
+- [ ] No Kotlin compiler warning
