@@ -14,7 +14,7 @@ import ch.stenzel.tim.polleninfo.core.language.LanguageRepository
 import ch.stenzel.tim.polleninfo.core.location.CoarseLocationProvider
 import ch.stenzel.tim.polleninfo.core.location.IosCoarseLocationProvider
 import ch.stenzel.tim.polleninfo.core.push.PushTokenProvider
-import ch.stenzel.tim.polleninfo.core.push.UnavailablePushTokenProvider
+import ch.stenzel.tim.polleninfo.core.push.IosPushTokenProvider
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
@@ -42,7 +42,8 @@ actual val platformModule: Module = module {
     single<DataStore<Preferences>>(DEVICE_DATA_STORE) { createDataStore(secretsDirectory(), DEVICE_DATA_STORE_NAME) }
     single<DataStore<Preferences>>(SESSION_DATA_STORE) { createDataStore(secretsDirectory(), SESSION_DATA_STORE_NAME) }
     single<CoarseLocationProvider> { IosCoarseLocationProvider() }
-    single<PushTokenProvider> { UnavailablePushTokenProvider() }
+    // The bridge comes from the Swift app through MainViewController (its own module).
+    single<PushTokenProvider> { IosPushTokenProvider(get()) }
     single<AppInfo> { IosAppInfo() }
     single { IosLanguageRepository() }
     single<LanguageRepository> { get<IosLanguageRepository>() }

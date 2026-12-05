@@ -564,8 +564,8 @@ Groups and push environment, so they install side by side and never get each oth
    (APNs)*, environment *Sandbox & Production*, team-scoped. Download the `.p8` **once** (Apple
    keeps no copy) and store it with the other secrets of the maintainer, never in the repository.
    Note its **Key ID** and the **Team ID** (Membership details). The key is used by Apple's push
-   console for the hand checks and is uploaded to Firebase for the backend's pushes (see the
-   Firebase guide once that step exists).
+   console for the hand checks and is uploaded to Firebase for the backend's pushes (see
+   "iPhone: Firebase setup").
 4. **Profiles:** nothing to create by hand. With `DEVELOPMENT_TEAM` in `iosApp/Config/Local.xcconfig`
    (see `Local.xcconfig.example`) and "Automatically manage signing", Xcode creates the explicit
    development profiles for the four ids on the first build for the iPhone, including the
@@ -585,6 +585,39 @@ Apple-silicon Mac, the Simulator gets its own device token and receives such pus
 2026-12-05 with Xcode 27.0: the iOS 26.2 Simulator did, the iOS 27.0 one got no token); a
 `xcrun simctl push` does **not** run the notification extension, so it only shows the fallback
 text.
+
+## iPhone: Firebase setup
+
+Done once, by hand, by the maintainer in the [Firebase console](https://console.firebase.google.com/),
+project of `androidApp/google-services.json`, after the developer-portal setup above. The backend
+keeps one sender for both platforms: every FCM message carries the Android part and an `apns` part
+(an alert push whose alert holds only the **names** of the fallback texts), and FCM hands the latter
+to Apple with the project's APNs key.
+
+1. **APNs key → Firebase.** Project settings → Cloud Messaging → *Apple app configuration* → for
+   each iOS app below, *APNs Authentication Key* → Upload the `.p8` from the portal setup with its
+   **Key ID** and the **Team ID**. One key serves both environments (Debug's sandbox and Release's
+   production); no APNs certificates.
+2. **iOS apps.** Project settings → General → *Add app* → iOS, twice:
+   - bundle id `ch.stenzel.tim.polleninfo.debug`, nickname "PollenInfo iOS debug",
+   - bundle id `ch.stenzel.tim.polleninfo`, nickname "PollenInfo iOS".
+   Leave the App Store ID empty. Skip the console's SDK and code steps: the project already adds the
+   SDK (Swift Package Manager) and starts it.
+3. **Config files.** Download each app's `GoogleService-Info.plist` and put it at
+   `iosApp/Config/Firebase/Debug/GoogleService-Info.plist` and
+   `iosApp/Config/Firebase/Release/GoogleService-Info.plist` (committed: they identify the apps, they
+   are not secrets; the build phase "Copy Firebase Config" copies the configuration's file into the
+   app). Check `BUNDLE_ID` in each file matches its folder. Re-download after changing an app.
+4. **Local end-to-end check.** The backend needs a service-account key to send through FCM
+   (Project settings → Service accounts → *Generate new private key*, the same kind production uses,
+   see "First start"). Keep it outside the repository and start the backend with it:
+   `FCM_CREDENTIALS=<path to the key> ./gradlew :server:run`. Without it, pushes are only logged.
+   A signed Debug build on an Apple-silicon Mac's Simulator (iOS 26.2 receives real APNs pushes,
+   see above) or on the iPhone then gets alarms from the local backend; the checks are the rows
+   "Alarms on iPhone" in `iosApp/CHECKLIST.md`.
+
+The push address of an iPhone is its **Firebase Installation ID**, as on Android
+(`FirebaseMessagingInstallationIdEnabled` in the app's `Info.plist`); the backend sends it as `fid`.
 
 ## Android release signing
 

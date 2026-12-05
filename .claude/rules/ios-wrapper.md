@@ -19,6 +19,8 @@ The Xcode wrapper is `iosApp/` (configurations in `iosApp/Config/`, hand-written
 | `CFBundleDevelopmentRegion` | `en` | English fallback |
 | `CFBundleShortVersionString` / `CFBundleVersion` | e.g. `1.0.0` / `1` (whole number) | `IosAppInfo` (version line hidden otherwise) |
 | `APP_GROUP` | `$(APP_GROUP)` (app and extension) | `IosLanguageRepository` (mirror), `NotificationService` (reads the language) |
+| `FirebaseMessagingInstallationIdEnabled` | `true` (app) | FCM addresses the app by its Firebase Installation ID, as on Android |
+| `FirebaseAppDelegateProxyEnabled` | `false` (app) | No swizzling: the app delegate hands the APNs token to Firebase itself |
 
 - **Own iPhone:** both configurations end with `#include? "Local.xcconfig"` (git-ignored;
   `Local.xcconfig.example` documents it): `DEVELOPMENT_TEAM` and, Debug only, an `API_BASE_URL` the
@@ -63,10 +65,18 @@ The Xcode wrapper is `iosApp/` (configurations in `iosApp/Config/`, hand-written
 - **Build phases:** "Compile Kotlin" first (`embedAndSignAppleFrameworkForXcode`, finds a JDK as
   described under Commands), "Stamp Build Number" last (commit count into the built `Info.plist`) —
   in both targets, so the extension carries the app's build number. All run on every build — Xcode's
-  note about it is expected, not a warning. The app target also has "Embed Foundation Extensions"
-  and depends on the extension.
+  note about it is expected, not a warning. The app target also has "Copy Firebase Config" (copies
+  `iosApp/Config/Firebase/$(CONFIGURATION)/GoogleService-Info.plist` into the bundle under that
+  name; fails the build if it is missing) and "Embed Foundation Extensions", and depends on the
+  extension.
+- **Swift packages:** `firebase-ios-sdk` (exact version, `FirebaseMessaging` and
+  `FirebaseInstallations`, app target only), `Package.resolved` committed; updated by hand
+  (`.claude/rules/build-and-ci.md`). Push details: `.claude/rules/push-and-crash.md`, "iPhone".
 - **App delegate** (`AppDelegate` in `PollenInfoApp.swift`, via `@UIApplicationDelegateAdaptor`):
-  `registerForRemoteNotifications()` at every launch. Whenever the scene becomes active
+  `FirebaseApp.configure()`, the Messaging delegate (`PushBridge.swift`, which implements the
+  shared `IosPushBridge` and is passed to `MainViewController`), `registerForRemoteNotifications()`
+  at every launch with the APNs token (or the failure) handed to `PushBridge`, and
+  `UNUserNotificationCenterDelegate.willPresent` → banner, list, sound. Whenever the scene becomes active
   (`scenePhase`, `PollenInfoApp`), `setBadgeCount(0)`; the notifications stay in Notification
   Center (removing them is out of scope).
 - **Host:** `iosApp/iosApp/PollenInfoApp.swift` shows `MainViewController` full screen and ignores the
@@ -89,9 +99,13 @@ The Xcode wrapper is `iosApp/` (configurations in `iosApp/Config/`, hand-written
   extension has its own `iosApp/NotificationService/PrivacyInfo.xcprivacy` with the same reasons (it
   links the whole framework, so `stat` is in its binary too). Re-check both when a dependency or a
   platform API is added (`nm -u` on the built `PollenInfo.debug.dylib` and
-  `PlugIns/NotificationService.appex/NotificationService.debug.dylib` lists the calls).
-- Notifications need no `Info.plist` key. The backend address comes from the build configuration
-  (`API_BASE_URL` in `iosApp/Config/*.xcconfig` → `Info.plist` → `MainViewController(apiBaseUrl)`).
+  `PlugIns/NotificationService.appex/NotificationService.debug.dylib` lists the calls). The Firebase
+  packages ship their own manifests in their resource bundles (`Firebase_*.bundle`,
+  `GoogleUtilities_*.bundle`), which cover their calls (e.g. `NSURLCreationDateKey`, `C617.1` in
+  `GoogleUtilities-Network`) and declare what Messaging collects (Device ID, diagnostics) — the
+  App Store privacy label must include it.
+- Notifications need no `Info.plist` key of their own (only Firebase's two above). The backend address comes from the build configuration
+  (`API_BASE_URL` in `iosApp/Config/*.xcconfig` → `Info.plist` → `MainViewController(apiBaseUrl, pushBridge)`).
 - **Password autofill:** Associated Domains entitlement `webcredentials:api.polleninfo.ch`
   (`?mode=developer` while testing) and `https://api.polleninfo.ch/.well-known/apple-app-site-association`
   serving `{"webcredentials":{"apps":["<TEAM_ID>.<bundle id>"]}}` as `application/json` — a Caddy

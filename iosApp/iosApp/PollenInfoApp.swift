@@ -1,4 +1,6 @@
 import ComposeApp
+import FirebaseCore
+import FirebaseMessaging
 import SwiftUI
 import UserNotifications
 
@@ -16,7 +18,7 @@ struct PollenInfoApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ComposeHost()
+            ComposeHost(pushBridge: appDelegate.pushBridge)
                 // The launch screen's colour, behind Compose until its first frame is drawn.
                 .background(Color("LaunchBackground"))
                 .ignoresSafeArea()
@@ -29,22 +31,50 @@ struct PollenInfoApp: App {
     }
 }
 
-/// Registers with APNs at every launch, so the phone can receive alarm pushes once notifications are
-/// allowed (iOS keeps the registration across launches; asking again is cheap and picks up a changed
-/// device token). The notification prompt itself is the shared code's (Alarms tab).
-final class AppDelegate: NSObject, UIApplicationDelegate {
+/// Starts Firebase (this configuration's `GoogleService-Info.plist`, copied in by the build phase
+/// "Copy Firebase Config") and registers with APNs at every launch, so the phone can receive alarm
+/// pushes once notifications are allowed (iOS keeps the registration across launches; asking again
+/// is cheap and picks up a changed device token). The APNs token goes to Firebase through
+/// [pushBridge], which gives the shared code the push address. The notification prompt itself is
+/// the shared code's (Alarms tab).
+///
+/// A notification arriving while the app is open shows as a banner with sound, like one arriving
+/// while it is closed. Tapping one opens the app (no deep link).
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    let pushBridge = PushBridge()
+
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        FirebaseApp.configure()
+        Messaging.messaging().delegate = pushBridge
+        UNUserNotificationCenter.current().delegate = self
         application.registerForRemoteNotifications()
         return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        pushBridge.apnsTokenReceived(deviceToken)
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        pushBridge.apnsRegistrationFailed(error)
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
     }
 }
 
 private struct ComposeHost: UIViewControllerRepresentable {
+    let pushBridge: PushBridge
+
     func makeUIViewController(context: Context) -> UIViewController {
-        MainViewControllerKt.MainViewController(apiBaseUrl: apiBaseUrl())
+        MainViewControllerKt.MainViewController(apiBaseUrl: apiBaseUrl(), pushBridge: pushBridge)
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}

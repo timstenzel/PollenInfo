@@ -9,18 +9,33 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.stenzel.tim.polleninfo.core.di.appModules
 import ch.stenzel.tim.polleninfo.core.language.AppLanguage
 import ch.stenzel.tim.polleninfo.core.language.IosLanguageRepository
+import ch.stenzel.tim.polleninfo.core.push.IosPushBridge
+import ch.stenzel.tim.polleninfo.core.push.PushTokenUpdater
+import ch.stenzel.tim.polleninfo.core.push.forwardPushAddressChanges
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.koin.compose.koinInject
 import org.koin.core.context.startKoin
+import org.koin.dsl.module
 
 /**
  * The iOS entry point, hosted by the SwiftUI app in `iosApp/`. [apiBaseUrl] (no trailing slash)
  * comes from the app's `Info.plist`, which takes it from the build configuration (`iosApp/Config/`):
- * the local backend in Debug, production in Release. Checked on the Simulator and the iPhone
- * (`iosApp/CHECKLIST.md`).
+ * the local backend in Debug, production in Release. [pushBridge] is the Swift app's Firebase
+ * Messaging: the push address for the alarms, and its changes, which go to the backend from here on
+ * for the app's lifetime. Checked on the Simulator and the iPhone (`iosApp/CHECKLIST.md`).
  */
-fun MainViewController(apiBaseUrl: String) = ComposeUIViewController(
+fun MainViewController(apiBaseUrl: String, pushBridge: IosPushBridge) = ComposeUIViewController(
     configure = {
-        startKoin { modules(appModules(apiBaseUrl)) }
+        val koin = startKoin {
+            modules(appModules(apiBaseUrl) + module { single<IosPushBridge> { pushBridge } })
+        }.koin
+        forwardPushAddressChanges(
+            bridge = pushBridge,
+            updater = koin.get<PushTokenUpdater>(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        )
     },
 ) { LanguageRoot { App() } }
 

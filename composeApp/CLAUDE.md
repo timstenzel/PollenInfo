@@ -35,7 +35,7 @@ module. Code moves to `core/<area>` (same `data/`/`domain/` layering) once a sec
 | `history` | `HistoryRange`, `StationHistory`/`HistoryDay`, `GET …/history` |
 | `diary` | `Feeling` (with `level`), `DiaryRepository` (`record`, `today`, `entries`), `swissToday(clock)`, `FeelingPromptPreferences` |
 | `session` | `Session`, `SessionRepository` (register/login/logout/deleteAccount/clear), `AccountApiService`, `SessionStorage`, `toSessionAppError()` |
-| `push` | `PushTokenProvider`, `PushTokenUpdater`, `parseAlarmPayload`, `notificationText`, `wordAlarmNotification` (payload + explicit `AppLanguage` + `NotificationWordsLoader` → text; the iPhone extension's path), `NotificationWordsSnapshot` (all `notification_`/`species_`/`severity_`/`date_` texts of one language, JSON, from `Res.allStringResources`); Android channels + messaging service in `androidMain`; `SharedNotificationLanguage` (App Group) and `ExtensionNotificationWords` in `iosMain` |
+| `push` | `PushTokenProvider`, `PushTokenUpdater`, `parseAlarmPayload`, `notificationText`, `wordAlarmNotification` (payload + explicit `AppLanguage` + `NotificationWordsLoader` → text; the iPhone extension's path), `NotificationWordsSnapshot` (all `notification_`/`species_`/`severity_`/`date_` texts of one language, JSON, from `Res.allStringResources`); Android channels + messaging service in `androidMain`; `SharedNotificationLanguage` (App Group), `ExtensionNotificationWords`, `IosPushBridge` (Swift's Firebase Messaging), `IosPushTokenProvider` and `forwardPushAddressChanges` in `iosMain` |
 | `preferences` | `SelectedStationRepository`, `NotificationPermissionPreferences`, `CrashReportingPreferences`, `DeviceRegistrationRepository` |
 | `crashreporting` | `CrashReporter` (platform-bound: `FirebaseCrashReporter` / iOS `NoCrashReporter`), `CrashReportingSync` |
 | `stationpicker` | `StationPicker` state holder + `StationPickerContent`, `FindNearestStationUseCase` |
@@ -153,7 +153,11 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
   platform.
 - Platform implementations (permission controllers, `FirebasePushTokenProvider`, messaging service,
   channels, `AndroidCredentialStore`) are checked by hand; on iOS, location, language, notification
-  permission, version and storage are checked by hand with `iosApp/CHECKLIST.md`.
+  permission, push address, version and storage are checked by hand with `iosApp/CHECKLIST.md`.
+- A Swift-implemented collaborator is a Kotlin interface in `iosMain` taken by
+  `MainViewController` and bound in Koin by a module built there (`IosPushBridge`, which
+  `platformModule`'s `IosPushTokenProvider` gets); callbacks, no `suspend`, across the boundary. Its
+  members are listed by name in `objc-entry-points.txt` (see root `CLAUDE.md`, Commands).
 
 ## Location
 

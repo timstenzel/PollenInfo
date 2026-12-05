@@ -8,9 +8,7 @@ import ch.stenzel.tim.polleninfo.feature.alarms.domain.model.AlarmDraft
  * This device's alarms on the backend.
  *
  * The device registers itself the first time any call needs it, so callers never see a
- * registration step. A call fails with
- * [PushUnavailableException][ch.stenzel.tim.polleninfo.feature.alarms.domain.model.PushUnavailableException]
- * on a platform without push.
+ * registration step.
  */
 interface AlarmRepository {
 

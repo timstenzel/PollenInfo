@@ -77,36 +77,36 @@ pushes.
 
 ### Implementation steps
 
-- [ ] Write the Firebase and APNs-key guide in the operations runbook; ask the maintainer to carry it out
-- [ ] Server: every push message gets the iOS block (alert push, priority 10, fallback text keys, mutable content, default sound, grouping key = channel, badge 1), data and Android part unchanged; tests
-- [ ] Wrapper: Firebase Messaging via Swift Package Manager (pinned, resolved file committed, hand-update note in `.claude/rules/build-and-ci.md`); per-configuration Firebase config files committed and copied into the bundle by a build phase
-- [ ] App delegate: Firebase start-up, APNs token to Firebase, address changes to the shared code; foreground banner with sound
-- [ ] Shared iOS code: push bridge interface (exported) and an iOS push-address provider over it; address changes forwarded to the existing push-address updater; the entry point takes the bridge
-- [ ] Remove the push-unavailable state: the "unavailable" push-address result and the iOS provider returning it, the exception, app error, error text and string (all four languages), the Alarms screen and UI-state branch; adjust the existing tests and fakes
-- [ ] Determine whether FCM delivers to the iPhone by installation ID; if not, the iPhone sends a registration token; record the outcome in the push rule file
-- [ ] Rules and docs: "push without text" allows fallback text key names (root `CLAUDE.md`, `server/CLAUDE.md`); "iOS has no push" removed; `.claude/rules/push-and-crash.md` covers push on both platforms (paths widened to `iosApp/**`); `composeApp/CLAUDE.md` bindings; README Alarms row says both platforms
-- [ ] Checklist rows for every criterion below; rewrite row 31; the iPhone production row "pending until the server change is deployed by the maintainer" if not yet deployed
+- [x] Write the Firebase and APNs-key guide in the operations runbook; ask the maintainer to carry it out
+- [x] Server: every push message gets the iOS block (alert push, priority 10, fallback text keys, mutable content, default sound, grouping key = channel, badge 1), data and Android part unchanged; tests
+- [x] Wrapper: Firebase Messaging via Swift Package Manager (pinned, resolved file committed, hand-update note in `.claude/rules/build-and-ci.md`); per-configuration Firebase config files committed and copied into the bundle by a build phase
+- [x] App delegate: Firebase start-up, APNs token to Firebase, address changes to the shared code; foreground banner with sound
+- [x] Shared iOS code: push bridge interface (exported) and an iOS push-address provider over it; address changes forwarded to the existing push-address updater; the entry point takes the bridge
+- [x] Remove the push-unavailable state: the "unavailable" push-address result and the iOS provider returning it, the exception, app error, error text and string (all four languages), the Alarms screen and UI-state branch; adjust the existing tests and fakes
+- [ ] ~~Determine whether FCM delivers to the iPhone by installation ID; if not, the iPhone sends a registration token; record the outcome in the push rule file~~ *(skipped in part: the iPhone sends its Firebase Installation ID — Firebase iOS 13.2 supports FID registration and deprecates the token APIs; recorded in `.claude/rules/push-and-crash.md`. Delivery by `fid` is confirmed only in the end-to-end run the maintainer skipped on 2026-12-05 — checklist row 56 pending)*
+- [x] Rules and docs: "push without text" allows fallback text key names (root `CLAUDE.md`, `server/CLAUDE.md`); "iOS has no push" removed; `.claude/rules/push-and-crash.md` covers push on both platforms (paths widened to `iosApp/**`); `composeApp/CLAUDE.md` bindings; README Alarms row says both platforms
+- [x] Checklist rows for every criterion below; rewrite row 31; the iPhone production row "pending until the server change is deployed by the maintainer" if not yet deployed
 
 ### Acceptance criteria
 
-- [ ] Server tests pin the complete iOS block for both channels (grouping key = channel id) and show the data and Android parts unchanged
-- [ ] No code, string or test refers to the push-unavailable state (a search finds nothing), and the Alarms view-model and repository tests pass without it
-- [ ] On the signed Simulator build, after allowing notifications, the Alarms tab shows the alarm list and the create button; with notifications denied, it offers the system settings, and after allowing there and returning, it shows the list
-- [ ] On the Simulator against the local backend with `FCM_CREDENTIALS`, a daily report due in the next minute arrives worded in the app language while the app is swiped away
-- [ ] On the same setup, a threshold alert whose type has reached its level produces exactly one notification across two scheduler runs on the same day
-- [ ] With the app in the foreground, an arriving notification shows as a banner with sound
-- [ ] Two daily reports and one threshold alert appear in two separate groups in Notification Center, and tapping one opens the app
-- [ ] After the push address changes (reinstall of the app), the backend's device entry carries the new address and the next alarm still arrives; the address kind used (installation ID or registration token) is recorded
-- [ ] On an Android emulator, an alarm due in the next minute still arrives with its usual text (no regression from the iOS block)
+- [x] Server tests pin the complete iOS block for both channels (grouping key = channel id) and show the data and Android parts unchanged
+- [x] No code, string or test refers to the push-unavailable state (a search finds nothing), and the Alarms view-model and repository tests pass without it
+- [ ] ~~On the signed Simulator build, after allowing notifications, the Alarms tab shows the alarm list and the create button; with notifications denied, it offers the system settings, and after allowing there and returning, it shows the list~~ *(skipped: the end-to-end run needs the backend started by the maintainer with their `FCM_CREDENTIALS`; the maintainer chose to skip it on 2026-12-05 — checklist row 31, 51 pending)*
+- [ ] ~~On the Simulator against the local backend with `FCM_CREDENTIALS`, a daily report due in the next minute arrives worded in the app language while the app is swiped away~~ *(skipped: the end-to-end run needs the backend started by the maintainer with their `FCM_CREDENTIALS`; the maintainer chose to skip it on 2026-12-05 — checklist row 52 pending)*
+- [ ] ~~On the same setup, a threshold alert whose type has reached its level produces exactly one notification across two scheduler runs on the same day~~ *(skipped: the end-to-end run needs the backend started by the maintainer with their `FCM_CREDENTIALS`; the maintainer chose to skip it on 2026-12-05 — checklist row 53 pending)*
+- [ ] ~~With the app in the foreground, an arriving notification shows as a banner with sound~~ *(skipped: the end-to-end run needs the backend started by the maintainer with their `FCM_CREDENTIALS`; the maintainer chose to skip it on 2026-12-05 — checklist row 54 pending)*
+- [ ] ~~Two daily reports and one threshold alert appear in two separate groups in Notification Center, and tapping one opens the app~~ *(skipped: the end-to-end run needs the backend started by the maintainer with their `FCM_CREDENTIALS`; the maintainer chose to skip it on 2026-12-05 — checklist row 55 pending)*
+- [ ] ~~After the push address changes (reinstall of the app), the backend's device entry carries the new address and the next alarm still arrives; the address kind used (installation ID or registration token) is recorded~~ *(skipped: the end-to-end run needs the backend started by the maintainer with their `FCM_CREDENTIALS`; the maintainer chose to skip it on 2026-12-05 — checklist row 56 pending)*
+- [ ] ~~On an Android emulator, an alarm due in the next minute still arrives with its usual text (no regression from the iOS block)~~ *(skipped: the end-to-end run needs the backend started by the maintainer with their `FCM_CREDENTIALS`; the maintainer chose to skip it on 2026-12-05 — checklist row 57 pending)*
 
 ### Quality gates
 
-- [ ] `./gradlew :server:test` passes (Docker)
-- [ ] `./gradlew :composeApp:testAndroidHostTest`, `:composeApp:compileTestKotlinIosSimulatorArm64` and `:composeApp:iosSimulatorArm64Test` pass
-- [ ] `./gradlew :composeApp:checkTranslations` passes (string removed in all four languages)
-- [ ] `./gradlew :androidApp:lintRelease` passes
-- [ ] Unsigned `xcodebuild` Debug and Release succeed with no new warning
-- [ ] The "alarm/ carries no text" and hard-coded-text greps find nothing new; no Kotlin compiler warning
+- [x] `./gradlew :server:test` passes (Docker)
+- [x] `./gradlew :composeApp:testAndroidHostTest`, `:composeApp:compileTestKotlinIosSimulatorArm64` and `:composeApp:iosSimulatorArm64Test` pass
+- [x] `./gradlew :composeApp:checkTranslations` passes (string removed in all four languages)
+- [x] `./gradlew :androidApp:lintRelease` passes
+- [x] Unsigned `xcodebuild` Debug and Release succeed with no new warning
+- [x] The "alarm/ carries no text" and hard-coded-text greps find nothing new; no Kotlin compiler warning
 
 ## Task [03-unseen-notification-badge]
 

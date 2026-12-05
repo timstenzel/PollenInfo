@@ -34,7 +34,7 @@ The app has five tabs:
 | **Home** | The current reading of your station: the worst severity as a large word in a half-circle gauge, which pollen type drives it, and a tile per pollen type (level, concentration, bar), how old the reading is (with a clear warning once it is three hours old or more), pull-to-refresh, and once a day the question *"How do you feel today?"* |
 | **All stations** | All 15 Swiss stations at a glance: a map of Switzerland with one coloured dot per station and a list that fills in station by station. Tap a dot or a row to see that station's full reading. |
 | **Diary** | Your answers to *"How do you feel today?"* drawn against the daily pollen levels of a station you choose, over the last week, month or year — one line per pollen type, filterable. Needs an account. |
-| **Alarms** | Up to ten alarms per install, each either a **daily report** (e.g. "at 08:00, Mon–Fri") or a **threshold alert** (e.g. "between 07:00 and 21:00, when birch or grasses reach High"). Delivered as push notifications on Android. |
+| **Alarms** | Up to ten alarms per install, each either a **daily report** (e.g. "at 08:00, Mon–Fri") or a **threshold alert** (e.g. "between 07:00 and 21:00, when birch or grasses reach High"). Delivered as push notifications on Android and iPhone. |
 | **Settings** | Default station, account (log in, log out, delete), language, Impressum, data-source attribution and version. |
 
 And throughout:
@@ -77,7 +77,7 @@ flowchart LR
     app -- "REST / JSON" --> caddy --> server
     server --> db
     server -- "on demand,<br/>cached" --> meteo
-    server -- "FCM HTTP v1<br/>(data-only)" --> fcm -- push --> app
+    server -- "FCM HTTP v1<br/>(data, no text)" --> fcm -- "push (APNs on iPhone)" --> app
 ```
 
 ### The backend owns all upstream contact
@@ -97,8 +97,9 @@ what the server computed.
   needs it — a daily report due that minute or a threshold window that is open — through the same
   cache. Missed minutes are caught up for two minutes after a restart, never longer; each pollen
   type alerts at most once per alarm per Swiss day.
-- **"What happened", not text.** Pushes are data-only FCM messages (kind, station, levels); the
-  Android app words them in the user's language.
+- **"What happened", not text.** Pushes are FCM messages carrying data (kind, station, levels); the
+  app words them in the user's language — Android's messaging service, the iPhone's notification
+  extension. The iPhone part names only the fallback text shown if the wording cannot run.
 
 ### Modules
 

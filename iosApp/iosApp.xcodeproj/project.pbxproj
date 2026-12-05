@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		AB0000000000000000000001 /* NotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000005 /* NotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AB0000000000000000000002 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = AF0000000000000000000001 /* FirebaseMessaging */; };
+		AB0000000000000000000003 /* FirebaseInstallations in Frameworks */ = {isa = PBXBuildFile; productRef = AF0000000000000000000002 /* FirebaseInstallations */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -52,7 +54,7 @@
 			);
 			target = A50000000000000000000001 /* iosApp */;
 		};
-		A20000000000000000000002 /* Exceptions for "NotificationService" folder in "NotificationService" target */ = {
+		A20000000000000000000002 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
@@ -77,7 +79,11 @@
 		A30000000000000000000002 /* NotificationService */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				A20000000000000000000002 /* Exceptions for "NotificationService" folder in "NotificationService" target */,
+				A20000000000000000000002 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
 			);
 			path = NotificationService;
 			sourceTree = "<group>";
@@ -89,6 +95,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AB0000000000000000000002 /* FirebaseMessaging in Frameworks */,
+				AB0000000000000000000003 /* FirebaseInstallations in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -152,6 +160,7 @@
 				A40000000000000000000001 /* Sources */,
 				A40000000000000000000002 /* Frameworks */,
 				A40000000000000000000003 /* Resources */,
+				A40000000000000000000007 /* Copy Firebase Config */,
 				A40000000000000000000006 /* Embed Foundation Extensions */,
 				A40000000000000000000005 /* Stamp Build Number */,
 			);
@@ -164,6 +173,10 @@
 				A30000000000000000000001 /* iosApp */,
 			);
 			name = iosApp;
+			packageProductDependencies = (
+				AF0000000000000000000001 /* FirebaseMessaging */,
+				AF0000000000000000000002 /* FirebaseInstallations */,
+			);
 			productName = PollenInfo;
 			productReference = A10000000000000000000001 /* PollenInfo.app */;
 			productType = "com.apple.product-type.application";
@@ -220,6 +233,9 @@
 			);
 			mainGroup = A60000000000000000000001;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				AE0000000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A60000000000000000000003 /* Products */;
 			projectDirPath = "";
@@ -287,6 +303,26 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "# Writes the commit count into the built Info.plist as CFBundleVersion, like Android's\n# versionCode (androidApp/build.gradle.kts). Without git history (e.g. a git archive export)\n# the build number is 1. Runs on every build, so a new commit always shows.\nset -e\ncount=\"$(git -C \"$SRCROOT\" rev-list --count HEAD 2>/dev/null || true)\"\ncase \"$count\" in\n  ''|*[!0-9]*|0) count=1 ;;\nesac\n/usr/libexec/PlistBuddy -c \"Set :CFBundleVersion $count\" \"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\n";
+		};
+		A40000000000000000000007 /* Copy Firebase Config */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Config/Firebase/$(CONFIGURATION)/GoogleService-Info.plist",
+			);
+			name = "Copy Firebase Config";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GoogleService-Info.plist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Copies this configuration's Firebase file (iosApp/Config/Firebase/<configuration>/) into the app\n# bundle under the fixed name FirebaseApp.configure() reads, so Debug and Release reach their own\n# Firebase app. Fails the build if the file is missing.\nset -e\nsource=\"$SRCROOT/Config/Firebase/$CONFIGURATION/GoogleService-Info.plist\"\nif [ ! -f \"$source\" ]; then\n  echo \"error: $source is missing (see deploy/README.md, iPhone: Firebase setup).\"\n  exit 1\nfi\ncp \"$source\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/GoogleService-Info.plist\"\n";
 		};
 		A40000000000000000000014 /* Compile Kotlin */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -554,6 +590,30 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		AE0000000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = exactVersion;
+				version = 13.2.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		AF0000000000000000000001 /* FirebaseMessaging */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AE0000000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseMessaging;
+		};
+		AF0000000000000000000002 /* FirebaseInstallations */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AE0000000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseInstallations;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = A70000000000000000000001 /* Project object */;
 }

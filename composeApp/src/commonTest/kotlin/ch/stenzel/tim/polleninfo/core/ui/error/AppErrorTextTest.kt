@@ -34,7 +34,6 @@ class AppErrorTextTest {
         AppError.NoStationSelected,
         AppError.NoReadings,
         AppError.NoStations,
-        AppError.PushUnavailable,
         AppError.AlarmLimitReached,
         AppError.InvalidAlarm,
         AppError.EmailTaken,

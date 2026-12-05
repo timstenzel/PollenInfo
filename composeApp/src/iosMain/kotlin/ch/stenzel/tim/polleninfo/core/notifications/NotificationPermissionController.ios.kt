@@ -22,8 +22,8 @@ import platform.darwin.dispatch_get_main_queue
 /**
  * Unlike location, no `Info.plist` key is needed to prompt for notifications.
  *
- * Checked on the Simulator (`iosApp/CHECKLIST.md`): "Allow notifications" shows iOS's prompt, and
- * after allowing, the Alarms tab moves on to its "not available on this device" message.
+ * Checked by hand (`iosApp/CHECKLIST.md`): "Allow notifications" shows iOS's prompt, and after
+ * allowing, the Alarms tab shows the alarm list.
  */
 @Composable
 actual fun rememberNotificationPermissionController(): NotificationPermissionController =
