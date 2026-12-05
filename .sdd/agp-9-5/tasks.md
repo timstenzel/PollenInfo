@@ -36,30 +36,30 @@ Move the project's Gradle wrapper from 9.8.2 to the latest stable 9.9.3, regener
 
 ### Implementation steps
 
-- [ ] Fetch the published checksum from `https://services.gradle.org/distributions/gradle-9.9.3-bin.zip.sha256` (on 2026-12-05: `4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b`)
-- [ ] Run `./gradlew wrapper --gradle-version 9.9.3 --gradle-distribution-sha256-sum <checksum>`, then `./gradlew wrapper` once more so the jar and scripts come from 9.9.3
-- [ ] Check that `gradle/wrapper/gradle-wrapper.properties` keeps the bin distribution, `distributionSha256Sum`, `validateDistributionUrl=true` and the existing `networkTimeout`/`retries`/`retryBackOffMs` settings
-- [ ] Fix whatever Gradle 9.9.3 forces: new deprecations or build-script changes
-- [ ] Update any stale Gradle 9.8 mention in the instruction files
-- [ ] For the handover, list as manual reviewer checks: the project syncs in the current Android Studio release, and all required CI checks (including wrapper validation) are green on the pull request
+- [x] Fetch the published checksum from `https://services.gradle.org/distributions/gradle-9.9.3-bin.zip.sha256` (on 2026-12-05: `4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b`) *(fetched: identical)*
+- [x] Run `./gradlew wrapper --gradle-version 9.9.3 --gradle-distribution-sha256-sum <checksum>`, then `./gradlew wrapper` once more so the jar and scripts come from 9.9.3
+- [x] Check that `gradle/wrapper/gradle-wrapper.properties` keeps the bin distribution, `distributionSha256Sum`, `validateDistributionUrl=true` and the existing `networkTimeout`/`retries`/`retryBackOffMs` settings *(only `distributionUrl` and `distributionSha256Sum` changed; `gradlew`/`gradlew.bat` came out unchanged)*
+- [x] Fix whatever Gradle 9.9.3 forces: new deprecations or build-script changes *(nothing forced)*
+- [x] Update any stale Gradle 9.8 mention in the instruction files *(none found)*
+- [x] For the handover, list as manual reviewer checks: the project syncs in the current Android Studio release, and all required CI checks (including wrapper validation) are green on the pull request
 
 ### Acceptance criteria
 
-- [ ] `./gradlew --version` reports Gradle 9.9.3
-- [ ] `gradle-wrapper.properties` points at `gradle-9.9.3-bin.zip`, its `distributionSha256Sum` equals the published `.sha256` file, and `validateDistributionUrl=true`
-- [ ] The sha256 of `gradle/wrapper/gradle-wrapper.jar` equals the wrapper-jar checksum Gradle publishes for 9.9.3 (`https://services.gradle.org/distributions/gradle-9.9.3-wrapper.jar.sha256`)
-- [ ] `./gradlew help --warning-mode all --no-configuration-cache` prints no deprecation other than KGP's `KotlinNativeBundleArtifactsTypes`
-- [ ] `./gradlew :androidApp:assembleRelease` (with network, mapping upload on) succeeds and runs `uploadCrashlyticsMappingFileRelease`
-- [ ] The debug APK installs and starts on an emulator without crashing and shows the Home screen (evidence: screenshot or accessibility tree)
-- [ ] `grep -rn '9\.8\.2' CLAUDE.md README.md composeApp/CLAUDE.md server/CLAUDE.md .claude deploy/README.md gradle/wrapper` finds nothing
+- [x] `./gradlew --version` reports Gradle 9.9.3 *("Gradle 9.9.3", revision 0dd6ee0b)*
+- [x] `gradle-wrapper.properties` points at `gradle-9.9.3-bin.zip`, its `distributionSha256Sum` equals the published `.sha256` file, and `validateDistributionUrl=true` *(sum `4f2135b7…1e4b` = published file)*
+- [x] The sha256 of `gradle/wrapper/gradle-wrapper.jar` equals the wrapper-jar checksum Gradle publishes for 9.9.3 (`https://services.gradle.org/distributions/gradle-9.9.3-wrapper.jar.sha256`) *(both `621008af…cdaf8`)*
+- [x] `./gradlew help --warning-mode all --no-configuration-cache` prints no deprecation other than KGP's `KotlinNativeBundleArtifactsTypes` *(fresh daemon: exactly that one; Gradle prints a deprecation once per daemon, so check with a fresh one)*
+- [x] `./gradlew :androidApp:assembleRelease` (with network, mapping upload on) succeeds and runs `uploadCrashlyticsMappingFileRelease` *(task executed, BUILD SUCCESSFUL)*
+- [x] The debug APK installs and starts on an emulator without crashing and shows the Home screen (evidence: screenshot or accessibility tree) *(Medium_Phone_37 against the local backend: installed, process running, no app entry in `logcat -b crash`; Home shows Basel, "None", data from 09:00 — `captures/agp-9-5/02-gradle-9-9-3/debug-start.png`/`.xml`)*
+- [x] `grep -rn '9\.8\.2' CLAUDE.md README.md composeApp/CLAUDE.md server/CLAUDE.md .claude deploy/README.md gradle/wrapper` finds nothing *(exit 1, no output)*
 
 ### Quality gates
 
-- [ ] `./gradlew :composeApp:testAndroidHostTest :server:test` passes (server database tests need Docker)
-- [ ] `./gradlew :composeApp:iosSimulatorArm64Test` passes
-- [ ] `./gradlew :composeApp:checkTranslations` passes
-- [ ] `./gradlew :androidApp:lintRelease` passes
-- [ ] `./gradlew :androidApp:assembleDebug` succeeds
-- [ ] The unsigned Debug and Release iOS Simulator `xcodebuild`s succeed with no new warning
-- [ ] The Gradle commands above, run with `--warning-mode all`, print no Kotlin compiler warning and no deprecation other than KGP's `KotlinNativeBundleArtifactsTypes`
-- [ ] A second `./gradlew help` prints "Reusing configuration cache"
+- [x] `./gradlew :composeApp:testAndroidHostTest :server:test` passes (server database tests need Docker) *(`--rerun`, Docker up; app 804 + server 513 tests, 0 failures)*
+- [x] `./gradlew :composeApp:iosSimulatorArm64Test` passes *(`--rerun`; 804 tests, 0 failures)*
+- [x] `./gradlew :composeApp:checkTranslations` passes
+- [x] `./gradlew :androidApp:lintRelease` passes
+- [x] `./gradlew :androidApp:assembleDebug` succeeds
+- [x] The unsigned Debug and Release iOS Simulator `xcodebuild`s succeed with no new warning *(both BUILD SUCCEEDED; only Xcode's own `appintentsmetadataprocessor` note, as in task 01)*
+- [x] The Gradle commands above, run with `--warning-mode all`, print no Kotlin compiler warning and no deprecation other than KGP's `KotlinNativeBundleArtifactsTypes` *(no `w:` line; only that deprecation)*
+- [x] A second `./gradlew help` prints "Reusing configuration cache" *("Reusing configuration cache." / "Configuration cache entry reused.")*
