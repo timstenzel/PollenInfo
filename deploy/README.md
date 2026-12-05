@@ -504,7 +504,8 @@ image update cannot change the build unnoticed):
    the Xcode wrapper unsigned for the Simulator, catching broken project, configuration, Info.plist,
    asset or build-phase files (the build runs Gradle itself through its "Compile Kotlin" phase).
 
-Nothing is signed or published (no paid Apple Developer account yet; TestFlight comes later).
+Nothing is signed or published (TestFlight comes later). The build phase "Upload dSYMs" skips
+itself (`CI` is set, and the builds are unsigned), so the workflow needs no Firebase access.
 
 **Xcode version** (chosen 2026-10-22): development uses Xcode 27.0, but GitHub offers it only on the
 preview image `xcode-27`; the newest stable combination, `macos-26` with Xcode 26.6 (the image's
@@ -618,6 +619,70 @@ to Apple with the project's APNs key.
 
 The push address of an iPhone is its **Firebase Installation ID**, as on Android
 (`FirebaseMessagingInstallationIdEnabled` in the app's `Info.plist`); the backend sends it as `fid`.
+
+## iPhone: crash reporting
+
+Release builds of the iPhone app report fatal crashes to the same Firebase project as Android
+(Crashlytics through Swift Package Manager; unhandled Kotlin exceptions through CrashKiOS). Rules:
+`.claude/rules/push-and-crash.md`, "Crash reporting".
+
+**Console setup** (once, by the maintainer, after "iPhone: Firebase setup"): Firebase console →
+*Crashlytics* (Release & Monitor) → choose the app `ch.stenzel.tim.polleninfo` in the app picker
+→ *Enable Crashlytics*. The page then waits for the first report; it appears after the manual check
+below. The Debug app (`….debug`) needs no setup — it never reports. No new config file and no
+secret: the `GoogleService-Info.plist` files already serve Crashlytics.
+
+**Symbol upload.** Every Release build runs the build phase "Upload dSYMs", which sends the app's
+dSYM — with the shared Kotlin code's debug information, linked in statically — to Crashlytics, so
+both Swift and Kotlin frames are readable; the build log ends the phase with "Successfully uploaded
+Crashlytics build event and symbols". A crash whose build's dSYM never arrived shows as
+*unprocessed* ("missing dSYM") in the console. The upload needs network — offline it fails the
+build — and is skipped:
+
+- offline or for a quick build: `POLLENINFO_UPLOAD_DSYMS = NO` in `iosApp/Config/Local.xcconfig`
+  (git-ignored; never in a committed file), or on the command line
+  (`xcodebuild … POLLENINFO_UPLOAD_DSYMS=NO build`) — that build's crashes stay unsymbolicated,
+- whenever `CI` is set (GitHub Actions sets it), and for unsigned builds (`CODE_SIGNING_ALLOWED=NO`,
+  which never reach a phone) — CI needs no Firebase access.
+
+To symbolicate such a build later, upload its dSYM by hand:
+`<derived data>/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols -gsp
+iosApp/Config/Firebase/Release/GoogleService-Info.plist -p ios <path to PollenInfo.app.dSYM>`.
+
+**App Store privacy label** (App Store Connect → the app → App Privacy), with the first release
+that contains it, matching `PrivacyInfo.xcprivacy`:
+
+- *Crash Data*: collected, **not linked** to the user's identity, **not used for tracking**,
+  purpose *App Functionality*.
+- *Device ID* and *Other Diagnostic Data* from Firebase Messaging (the Installation ID, see the
+  Firebase packages' own manifests): not linked, not for tracking, *App Functionality*.
+- The privacy policy names Firebase Crashlytics for iOS too, as for Android (see "Before a public
+  Play release").
+
+**Manual check** before a release that touches it. The app has no test-crash button by design; the
+crashes live in a scratch change that never leaves the machine.
+
+1. On a scratch branch, add a crash in the shared Kotlin code, for example
+   `error("Crashlytics check Kotlin")` in a click handler (e.g. the Settings version line), and one
+   in Swift, for example a `fatalError("Crashlytics check Swift")` behind a temporary button or a
+   second tap target in `PollenInfoApp.swift`. Commit it locally.
+2. Build and run **Release** on the iPhone (or the Simulator) from Xcode with network, so the dSYM
+   is uploaded (the "Upload dSYMs" phase in the build log ends with "Successfully uploaded
+   Crashlytics build event and symbols"). Stop the debugger
+   (Xcode catches the crash otherwise), then launch the app from the home screen.
+3. Settings shows the *Privacy* section with "Send crash reports" on. Trigger the Kotlin crash,
+   reopen the app (reports are sent at the next launch). Within a few minutes the Crashlytics
+   console shows the crash for `ch.stenzel.tim.polleninfo` with the Kotlin exception and readable
+   Kotlin function names and line numbers. Repeat with the Swift crash: readable Swift frames.
+4. Open each report's *Keys*, *Logs* and *Data* tabs: no custom keys, no logs, no user id — only
+   the device, the iOS and app version and the installation.
+5. Opt-out: switch "Send crash reports" off, trigger a crash, reopen, terminate, reopen again:
+   nothing new appears. Switch it on again, crash, reopen: reported again.
+6. Build and run **Debug** of the same change, leave the switch on, crash, reopen: nothing appears
+   for `ch.stenzel.tim.polleninfo.debug`.
+7. Offline build: with `POLLENINFO_UPLOAD_DSYMS = NO` and the network off, a Release build
+   succeeds; with `CI=1 xcodebuild …` (network on) the build log says the upload was skipped.
+8. Delete the scratch branch; nothing of it is pushed. Record the results in `iosApp/CHECKLIST.md`.
 
 ## Android release signing
 

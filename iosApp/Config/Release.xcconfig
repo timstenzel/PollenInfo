@@ -9,8 +9,12 @@ APP_GROUP = group.$(BUNDLE_ID_BASE)
 APS_ENVIRONMENT = production
 PRODUCT_DISPLAY_NAME = PollenInfo
 
-// Optional, git-ignored per-developer settings (signing team, throwaway identifier); see
-// Local.xcconfig.example.
+// The build phase "Upload dSYMs" sends this build's symbols to Crashlytics (needs network).
+// Local.xcconfig may set NO for offline or quick builds; their crashes stay unsymbolicated.
+POLLENINFO_UPLOAD_DSYMS = YES
+
+// Optional, git-ignored per-developer settings (signing team, throwaway identifier, the dSYM
+// upload switch); see Local.xcconfig.example.
 #include? "Local.xcconfig"
 
 // Always production, even when Local.xcconfig sets an address: it comes after the include.

@@ -10,6 +10,7 @@
 		AB0000000000000000000001 /* NotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000005 /* NotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		AB0000000000000000000002 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = AF0000000000000000000001 /* FirebaseMessaging */; };
 		AB0000000000000000000003 /* FirebaseInstallations in Frameworks */ = {isa = PBXBuildFile; productRef = AF0000000000000000000002 /* FirebaseInstallations */; };
+		AB0000000000000000000004 /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = AF0000000000000000000003 /* FirebaseCrashlytics */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -97,6 +98,7 @@
 			files = (
 				AB0000000000000000000002 /* FirebaseMessaging in Frameworks */,
 				AB0000000000000000000003 /* FirebaseInstallations in Frameworks */,
+				AB0000000000000000000004 /* FirebaseCrashlytics in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -163,6 +165,7 @@
 				A40000000000000000000007 /* Copy Firebase Config */,
 				A40000000000000000000006 /* Embed Foundation Extensions */,
 				A40000000000000000000005 /* Stamp Build Number */,
+				A40000000000000000000008 /* Upload dSYMs */,
 			);
 			buildRules = (
 			);
@@ -176,6 +179,7 @@
 			packageProductDependencies = (
 				AF0000000000000000000001 /* FirebaseMessaging */,
 				AF0000000000000000000002 /* FirebaseInstallations */,
+				AF0000000000000000000003 /* FirebaseCrashlytics */,
 			);
 			productName = PollenInfo;
 			productReference = A10000000000000000000001 /* PollenInfo.app */;
@@ -323,6 +327,30 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "# Copies this configuration's Firebase file (iosApp/Config/Firebase/<configuration>/) into the app\n# bundle under the fixed name FirebaseApp.configure() reads, so Debug and Release reach their own\n# Firebase app. Fails the build if the file is missing.\nset -e\nsource=\"$SRCROOT/Config/Firebase/$CONFIGURATION/GoogleService-Info.plist\"\nif [ ! -f \"$source\" ]; then\n  echo \"error: $source is missing (see deploy/README.md, iPhone: Firebase setup).\"\n  exit 1\nfi\ncp \"$source\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/GoogleService-Info.plist\"\n";
+		};
+		A40000000000000000000008 /* Upload dSYMs */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}",
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${PRODUCT_NAME}",
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Info.plist",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GoogleService-Info.plist",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+			);
+			name = "Upload dSYMs";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Release only: uploads the app's dSYM (Swift and, linked in statically, the shared Kotlin code)\n# to Crashlytics, so crash reports show readable frames. Needs network. Skipped when\n# POLLENINFO_UPLOAD_DSYMS = NO (Local.xcconfig or the command line; offline or quick builds), when CI\n# is set, and for unsigned builds (CODE_SIGNING_ALLOWED=NO), which never reach a phone.\n# See deploy/README.md, iPhone: crash reporting.\nset -e\nif [ \"$CONFIGURATION\" != \"Release\" ]; then\n  exit 0\nfi\nif [ \"${POLLENINFO_UPLOAD_DSYMS:-YES}\" = \"NO\" ]; then\n  echo \"Upload dSYMs: skipped (POLLENINFO_UPLOAD_DSYMS = NO)\"\n  exit 0\nfi\nif [ -n \"${CI:-}\" ]; then\n  echo \"Upload dSYMs: skipped (CI)\"\n  exit 0\nfi\nif [ \"${CODE_SIGNING_ALLOWED:-YES}\" = \"NO\" ]; then\n  echo \"Upload dSYMs: skipped (unsigned build)\"\n  exit 0\nfi\n# upload-symbols in the foreground (Crashlytics' run script uploads in a detached background job,\n# which does not survive a command-line build, and hides its errors).\nupload=\"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols\"\nif [ ! -x \"$upload\" ]; then\n  echo \"error: Crashlytics upload-symbols not found at $upload\"\n  exit 1\nfi\nif ! \"$upload\" --build-phase; then\n  echo \"error: Uploading the dSYM to Crashlytics failed. Offline? Build with POLLENINFO_UPLOAD_DSYMS=NO (see deploy/README.md, iPhone: crash reporting).\"\n  exit 1\nfi\n";
 		};
 		A40000000000000000000014 /* Compile Kotlin */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -612,6 +640,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = AE0000000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseInstallations;
+		};
+		AF0000000000000000000003 /* FirebaseCrashlytics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AE0000000000000000000001 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCrashlytics;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

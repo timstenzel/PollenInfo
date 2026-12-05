@@ -68,7 +68,7 @@ call reports no JDK, export `JAVA_HOME` for that one call).
 - The Xcode build runs Gradle itself (build phase "Compile Kotlin", JDK from `JAVA_HOME`, else
   `/usr/libexec/java_home`, else Android Studio's JBR). Only the declarations listed in
   `composeApp/objc-entry-points.txt` are exported to Swift (today `MainViewController`, the notification extension's `wordPushNotification`, and the members
-  of `IosPushBridge`); list a new one there before calling it from Swift — exporting the whole API
+  of `IosPushBridge` and `IosCrashBridge`); list a new one there before calling it from Swift — exporting the whole API
   makes Swift warn on Compose's types. **An interface Swift implements needs its members listed by
   name**: a type reached only through a signature is exported as an *empty* protocol, Swift still
   compiles, and Kotlin's first call into the Swift object crashes (`EXC_BAD_ACCESS` at 0). A `*`

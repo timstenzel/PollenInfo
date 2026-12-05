@@ -9,7 +9,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * change, so switching it off in Settings is off at once. The preference is the single source of
  * truth; nothing else calls [CrashReporter.setEnabled].
  *
- * Started once per process by `PollenInfoApplication`, on a scope that lives as long as the process.
+ * Started once per process — by `PollenInfoApplication` on Android, by `MainViewController` on iOS —
+ * on a scope that lives as long as the process.
  * A failure to read the preference is swallowed — the reporter then keeps the value it persisted at
  * the last launch, which is still the user's last choice.
  */

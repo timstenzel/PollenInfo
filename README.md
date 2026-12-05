@@ -165,6 +165,7 @@ The full contract, with every status code, is in [`server/CLAUDE.md`](server/CLA
 | App UI | Compose Multiplatform 1.12, Material 3 with the own "Meadow" theme (no dynamic colour); bundled fonts Fraunces and Plus Jakarta Sans (SIL Open Font License) |
 | App plumbing | Ktor Client, Koin, kotlinx.serialization, kotlinx-datetime, DataStore, Navigation Compose |
 | Android | AGP 9.5, minSdk 26, targetSdk 37, Firebase Cloud Messaging, Firebase Crashlytics (release builds only), Credential Manager |
+| iPhone | SwiftUI host, Firebase Messaging and Crashlytics (Swift Package Manager; release builds only report), CrashKiOS for Kotlin crashes, a notification service extension |
 | Server | Ktor 3.6 on Netty, Exposed, HikariCP, Flyway, Bouncy Castle (Argon2id), Logback |
 | Database | PostgreSQL 18 |
 | Infrastructure | Docker Compose, Caddy, GitHub Actions, GHCR, Trivy, Dependabot |
@@ -236,6 +237,12 @@ Simulator; the build compiles the shared Kotlin code itself. Debug ("PollenInfo 
 4. Connect the iPhone, turn on Developer Mode (Settings → Privacy & Security), pick it as the run
    destination and run. The first time, trust your developer profile under Settings → General →
    VPN & Device Management.
+
+A Release build reports fatal crashes — Swift and shared Kotlin code — to Firebase Crashlytics
+(Debug builds never do; Settings → Privacy switches it off) and uploads its dSYM so the stack traces
+are readable. That upload needs network access; for an offline or quick Release set
+`POLLENINFO_UPLOAD_DSYMS = NO` in `Local.xcconfig`. CI and unsigned builds skip it. Setup and the
+manual check: [`deploy/README.md`](deploy/README.md#iphone-crash-reporting).
 
 A development install expires after a year; run it from Xcode again. The `Info.plist` keys, build configurations and build phases are described in
 [`.claude/rules/ios-wrapper.md`](.claude/rules/ios-wrapper.md#ios-wrapper-configuration). The iPhone-only behaviour no automated test

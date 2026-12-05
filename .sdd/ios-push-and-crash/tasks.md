@@ -151,26 +151,26 @@ maintainer confirms the crash-console checks.
 
 ### Implementation steps
 
-- [ ] Wrapper: Firebase Crashlytics via Swift Package Manager; collection disabled in Debug's Info.plist; dSYM debug format in Release
-- [ ] Crash bridge interface (exported) implemented in Swift; iOS crash reporter over it (available); the existing sync started at app start
-- [ ] CrashKiOS (Gradle catalog) in the iOS code: unhandled Kotlin exceptions reported as fatal crashes, nothing else
-- [ ] Build phase "Upload dSYMs" in Release (including the Kotlin framework), skipped by a local switch or on CI
-- [ ] Privacy manifest declares crash data (not linked, no tracking); runbook: App Store privacy label and the manual crash check
-- [ ] Extend the Crashlytics privacy grep to the wrapper and iOS code (quality-gates skill, `.claude/rules/push-and-crash.md`); update `composeApp/CLAUDE.md`, `.claude/rules/ios-wrapper.md`, README and the checklist rows
-- [ ] Final sweep: every checklist row of this feature has a Simulator and iPhone result (or a reason); no rule file, README or checklist still says the iPhone has no push or no crash reporting
+- [x] Wrapper: Firebase Crashlytics via Swift Package Manager; collection disabled in Debug's Info.plist; dSYM debug format in Release
+- [x] Crash bridge interface (exported) implemented in Swift; iOS crash reporter over it (available); the existing sync started at app start
+- [x] CrashKiOS (Gradle catalog) in the iOS code: unhandled Kotlin exceptions reported as fatal crashes, nothing else
+- [x] Build phase "Upload dSYMs" in Release (including the Kotlin framework), skipped by a local switch or on CI
+- [x] Privacy manifest declares crash data (not linked, no tracking); runbook: App Store privacy label and the manual crash check
+- [x] Extend the Crashlytics privacy grep to the wrapper and iOS code (quality-gates skill, `.claude/rules/push-and-crash.md`); update `composeApp/CLAUDE.md`, `.claude/rules/ios-wrapper.md`, README and the checklist rows
+- [x] Final sweep: every checklist row of this feature has a Simulator and iPhone result (or a reason); no rule file, README or checklist still says the iPhone has no push or no crash reporting
 
 ### Acceptance criteria
 
-- [ ] The iPhone Release app shows the Settings privacy section with the crash-report switch on by default
-- [ ] A deliberate test crash in shared Kotlin code (local signed Release build, never committed) appears in the crash console with readable Kotlin frames; one in Swift code likewise; the maintainer confirms both carry no custom keys, user id or logs
-- [ ] With the switch off, a crash produces no report, also after another restart; a Debug build never reports
-- [ ] A Release build with the upload switch off succeeds offline; a build with `CI` set uploads nothing
-- [ ] The built app's privacy manifest declares crash data as collected, not linked, not for tracking
-- [ ] `grep -rniE "no push leg|has no push|iOS has none|isn.t available on this device|not available on this device" CLAUDE.md README.md .claude composeApp/CLAUDE.md server/CLAUDE.md deploy/README.md iosApp/CHECKLIST.md` finds nothing outdated, and every feature row in the checklist has its results
+- [x] The iPhone Release app shows the Settings privacy section with the crash-report switch on by default
+- [ ] ~~A deliberate test crash in shared Kotlin code (local signed Release build, never committed) appears in the crash console with readable Kotlin frames; one in Swift code likewise; the maintainer confirms both carry no custom keys, user id or logs~~ *(skipped in part: both crashes appear readable — `MainViewController.kt:53` and `scratchSwiftCrash(_:)` at `PollenInfoApp.swift:109`, confirmed by the maintainer on 2026-12-05 with console screenshots; the explicit check of the issues' Keys, Logs and Data tabs is still the maintainer's — checklist row 62)*
+- [x] With the switch off, a crash produces no report, also after another restart; a Debug build never reports
+- [ ] ~~A Release build with the upload switch off succeeds offline; a build with `CI` set uploads nothing~~ *(skipped in part: with the switch off a signed Release build succeeds and skips the upload, with `CI=1` it skips ("skipped (CI)"), unsigned builds skip too — but the Mac could not be taken offline: that cuts off the assistant's own session; left to `deploy/README.md`, "iPhone: crash reporting", step 7, checklist row 65)*
+- [x] The built app's privacy manifest declares crash data as collected, not linked, not for tracking
+- [ ] ~~`grep -rniE "no push leg|has no push|iOS has none|isn.t available on this device|not available on this device" CLAUDE.md README.md .claude composeApp/CLAUDE.md server/CLAUDE.md deploy/README.md iosApp/CHECKLIST.md` finds nothing outdated, and every feature row in the checklist has its results~~ *(skipped in part: the grep finds nothing; every row of this feature has a result or a reason, but rows 31 and 46–58 (end-to-end push run, skipped by the maintainer on 2026-12-05) and the iPhone column of rows 59–63 still await their runs)*
 
 ### Quality gates
 
-- [ ] All gates of the quality-gates skill's "Gradle files, catalog" row: `:composeApp:testAndroidHostTest`, `:composeApp:compileTestKotlinIosSimulatorArm64`, `:composeApp:iosSimulatorArm64Test`, `:composeApp:checkTranslations`, `:androidApp:lintRelease`, `:server:test`, and `:androidApp:assembleRelease -Ppolleninfo.uploadCrashlyticsMapping=false`
-- [ ] Unsigned `xcodebuild` Debug and Release succeed with no new warning
-- [ ] The extended Crashlytics privacy grep (Android and iOS) finds nothing
-- [ ] No Kotlin compiler warning
+- [x] All gates of the quality-gates skill's "Gradle files, catalog" row: `:composeApp:testAndroidHostTest`, `:composeApp:compileTestKotlinIosSimulatorArm64`, `:composeApp:iosSimulatorArm64Test`, `:composeApp:checkTranslations`, `:androidApp:lintRelease`, `:server:test`, and `:androidApp:assembleRelease -Ppolleninfo.uploadCrashlyticsMapping=false`
+- [x] Unsigned `xcodebuild` Debug and Release succeed with no new warning
+- [x] The extended Crashlytics privacy grep (Android and iOS) finds nothing
+- [x] No Kotlin compiler warning

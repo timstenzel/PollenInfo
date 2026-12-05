@@ -18,7 +18,7 @@ struct PollenInfoApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ComposeHost(pushBridge: appDelegate.pushBridge)
+            ComposeHost(pushBridge: appDelegate.pushBridge, crashBridge: appDelegate.crashBridge)
                 // The launch screen's colour, behind Compose until its first frame is drawn.
                 .background(Color("LaunchBackground"))
                 .ignoresSafeArea()
@@ -32,7 +32,8 @@ struct PollenInfoApp: App {
 }
 
 /// Starts Firebase (this configuration's `GoogleService-Info.plist`, copied in by the build phase
-/// "Copy Firebase Config") and registers with APNs at every launch, so the phone can receive alarm
+/// "Copy Firebase Config"), which also starts Crashlytics (fatal crashes of Release builds, switched
+/// by the shared code through [crashBridge]), and registers with APNs at every launch, so the phone can receive alarm
 /// pushes once notifications are allowed (iOS keeps the registration across launches; asking again
 /// is cheap and picks up a changed device token). The APNs token goes to Firebase through
 /// [pushBridge], which gives the shared code the push address. The notification prompt itself is
@@ -42,6 +43,7 @@ struct PollenInfoApp: App {
 /// while it is closed. Tapping one opens the app (no deep link).
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     let pushBridge = PushBridge()
+    let crashBridge = CrashBridge()
 
     func application(
         _ application: UIApplication,
@@ -72,9 +74,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
 private struct ComposeHost: UIViewControllerRepresentable {
     let pushBridge: PushBridge
+    let crashBridge: CrashBridge
 
     func makeUIViewController(context: Context) -> UIViewController {
-        MainViewControllerKt.MainViewController(apiBaseUrl: apiBaseUrl(), pushBridge: pushBridge)
+        MainViewControllerKt.MainViewController(
+            apiBaseUrl: apiBaseUrl(),
+            pushBridge: pushBridge,
+            crashBridge: crashBridge
+        )
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}

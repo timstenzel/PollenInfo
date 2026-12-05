@@ -9,3 +9,4 @@ function ch.stenzel.tim.polleninfo.wordPushNotification
 // empty protocol, and Kotlin's calls into the Swift object then crash.
 function ch.stenzel.tim.polleninfo.core.push.IosPushBridge.requestAddress
 function ch.stenzel.tim.polleninfo.core.push.IosPushBridge.setOnAddressChanged
+function ch.stenzel.tim.polleninfo.core.crashreporting.IosCrashBridge.setCollectionEnabled

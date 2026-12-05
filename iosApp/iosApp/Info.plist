@@ -34,6 +34,10 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+#if POLLENINFO_DEBUG_BUILD
+	<key>FirebaseCrashlyticsCollectionEnabled</key>
+	<false/>
+#endif
 	<key>FirebaseAppDelegateProxyEnabled</key>
 	<false/>
 	<key>FirebaseMessagingInstallationIdEnabled</key>

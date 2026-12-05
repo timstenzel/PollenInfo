@@ -17,3 +17,8 @@ DEVELOPMENT_TEAM = ABCDE12345
 // Release ignores it and always uses https://api.polleninfo.ch.
 // In xcconfig `//` starts a comment, hence `$()` between the slashes.
 // API_BASE_URL = http:/$()/192.168.1.20:8080
+
+// Release only: switch off the Crashlytics symbol upload (build phase "Upload dSYMs") for an
+// offline or quick build. Crashes of such a build stay unsymbolicated. CI and unsigned builds skip
+// the upload anyway.
+// POLLENINFO_UPLOAD_DSYMS = NO

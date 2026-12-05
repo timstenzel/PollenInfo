@@ -6,6 +6,7 @@ paths:
   - "composeApp/src/**/core/crashreporting/**"
   - "server/src/**/alarm/push/**"
   - "iosApp/**"
+  - "composeApp/src/iosMain/**"
 ---
 
 # Firebase and push (Android and iPhone)
@@ -66,15 +67,20 @@ paths:
 - **Testing by hand:** a signed build against `:server:run` with `FCM_CREDENTIALS`; the Simulator of
   an Apple-silicon Mac receives real APNs pushes (iOS 26.2; `xcrun simctl push` skips the extension).
 
-# Crash reporting (Android)
+# Crash reporting (Android and iPhone)
 
-- **Firebase Crashlytics, release builds only**, same Firebase project and `google-services.json`;
-  no new secret. Library in `:composeApp`'s `androidMain` (BoM version), Gradle plugin in
-  `:androidApp`. iOS has none yet (needs the native SDK, dSYM upload and a Kotlin bridge).
-- **Fatal crashes and ANRs only.** No `recordException`, no custom keys, no logs, no user id —
-  nothing that could carry a location, station, account, email, diary or token. Check:
+- **Firebase Crashlytics, release builds only**, same Firebase project on both platforms; no new
+  secret. Android: library in `:composeApp`'s `androidMain` (BoM version), Gradle plugin in
+  `:androidApp`. iPhone: see "Crash reporting on iPhone" below.
+- **Fatal crashes only (and ANRs on Android).** No handled exceptions, no custom keys, no logs, no
+  user id — nothing that could carry a location, station, account, email, diary or token. Checks,
+  both must find nothing:
   `grep -rnE 'setCustomKey|setUserId|recordException|Crashlytics.*\.log\(' composeApp/src androidApp/src`
-  finds nothing. Crashlytics identifies the install by the FID (the same one push uses).
+  and `grep -rnE 'recordError|record\(error|record\(exceptionModel|setCustomValue|setCustomKeysAndValues|setUserID|sendHandledException|logMessage|log\(' iosApp composeApp/src/iosMain --include='*.swift' --include='*.kt'`.
+  Crashlytics identifies the install by the FID (the same one push uses).
+
+## Crash reporting on Android
+
 - **Debug builds never report:** `firebase_crashlytics_collection_enabled=false` in
   `androidApp/src/debug/AndroidManifest.xml`. Verify with `grep -l 'firebase_crashlytics_collection_enabled'
   androidApp/build/intermediates/merged_manifest/*/process*MainManifest/AndroidManifest.xml` — only debug matches.
@@ -90,3 +96,40 @@ paths:
   debug manifest flag, so it must never pass `true` in a debug build.
 - No NDK plugin (no native code of our own). Manual end-to-end check and the release disclosures
   (Data safety, privacy policy): `deploy/README.md`, "Crash reporting manual check".
+
+## Crash reporting on iPhone
+
+- **SDK:** product `FirebaseCrashlytics` of the wrapper's `firebase-ios-sdk` package (app target
+  only), started by `FirebaseApp.configure()`. **Kotlin crashes:** CrashKiOS
+  (`co.touchlab.crashkios:crashlytics`, Gradle catalog, `iosMain`): `installKotlinCrashReporting()`
+  (`enableCrashlytics()` + `setCrashlyticsUnhandledExceptionHook()`, nothing else) runs first in
+  `MainViewController`'s `configure`, so an unhandled Kotlin exception is recorded as a fatal
+  crash (`kotlin.<Exception>`, its message, Kotlin frames) before the app terminates; it is sent at
+  the next launch. The static framework leaves CrashKiOS's Crashlytics symbols to the app's link.
+- **Notification extension:** it links the same framework but no Firebase, and never starts crash
+  reporting. CrashKiOS's interop forces one reference to `FIRCLSExceptionRecordNSException`, which
+  `iosApp/NotificationService/CrashlyticsLinkStub.swift` satisfies with an empty, never-called
+  definition. Extension crashes are not reported.
+- **Switch:** `IosCrashBridge` (`iosMain/core/crashreporting`, its member in
+  `objc-entry-points.txt`, taken by `MainViewController(apiBaseUrl, pushBridge, crashBridge)`) is
+  implemented by `iosApp/iosApp/CrashBridge.swift`; `IosCrashReporter` (`isAvailable = true`, so
+  Settings shows the Privacy section) passes `CrashReportingSync`'s values to it. The sync runs on
+  the app-lifetime scope started in `MainViewController`. Crashlytics persists the value (its own
+  `Application Support/com.crashlytics/CLSUserDefaults.plist`, `com.crashlytics.data_collection`:
+  1 on, 2 off). **While off, unsent reports are deleted** (`deleteUnsentReports()`): Crashlytics
+  still writes a crash to disk with collection off and would send it once collection is switched
+  on again.
+- **Debug builds never report:** `FirebaseCrashlyticsCollectionEnabled` = `false` in the Debug
+  `Info.plist` (`POLLENINFO_DEBUG_BUILD`), and `CrashBridge` always passes `false` under `#if DEBUG`
+  — a runtime call overrides the `Info.plist` value, as on Android.
+- **Readable traces:** Release has `DEBUG_INFORMATION_FORMAT = dwarf-with-dsym`; the app's dSYM
+  holds the Kotlin line tables too (static framework). Build phase "Upload dSYMs" (app target,
+  last) runs `upload-symbols --build-phase` from the package checkout **in the foreground** in
+  Release only — Crashlytics' own `run` script uploads in a detached background job that did not
+  survive command-line builds (2026-12-05: crashes stayed "missing dSYM") and hides its errors; a
+  failed upload fails the build; skipped with `POLLENINFO_UPLOAD_DSYMS = NO`
+  (`Local.xcconfig` or the command line), when `CI` is set, and for unsigned builds. The unsigned
+  gate builds therefore upload nothing.
+- **Privacy:** `PrivacyInfo.xcprivacy` declares Crash Data (not linked, no tracking, App
+  Functionality); App Store privacy label and manual check: `deploy/README.md`, "iPhone: crash
+  reporting".
