@@ -6,6 +6,7 @@ import ch.stenzel.tim.polleninfo.core.result.Result
 import ch.stenzel.tim.polleninfo.core.session.domain.model.SignedOutException
 import ch.stenzel.tim.polleninfo.core.session.domain.model.toSessionAppError
 import ch.stenzel.tim.polleninfo.core.session.domain.repository.SessionRepository
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Deleting the account, opened from Settings: the password is asked again, and a wrong one — or any
@@ -58,7 +60,10 @@ class DeleteAccountViewModel(
         if (!state.canDelete) return
         _uiState.update { it.copy(isDeleting = true, error = null) }
         viewModelScope.launch {
-            when (val result = sessionRepository.deleteAccount(state.password)) {
+            // Not cancellable: leaving the screen mid-request must not stop the repository between
+            // the server deleting the account and the phone forgetting its session.
+            val result = withContext(NonCancellable) { sessionRepository.deleteAccount(state.password) }
+            when (result) {
                 is Result.Success -> finish()
                 is Result.Failure ->
                     if (result.exception is SignedOutException) {

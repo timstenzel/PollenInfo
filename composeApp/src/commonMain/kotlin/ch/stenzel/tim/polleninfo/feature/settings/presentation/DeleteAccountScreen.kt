@@ -22,6 +22,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import ch.stenzel.tim.polleninfo.core.ui.button.PillButton
 import ch.stenzel.tim.polleninfo.core.ui.button.PillButtonStyle
 import ch.stenzel.tim.polleninfo.core.ui.error.ErrorContext
@@ -62,6 +65,13 @@ fun DeleteAccountScreen(
         }
     }
 
+    // While the deletion runs, the system back (Android back, iOS swipe) is swallowed like the
+    // screen's own back button; otherwise it pops the screen as usual.
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = uiState.isDeleting,
+        onBackCompleted = {},
+    )
     ScreenFrame(onBack = { if (!uiState.isDeleting) onDone() }) { contentPadding ->
         Column(
             Modifier

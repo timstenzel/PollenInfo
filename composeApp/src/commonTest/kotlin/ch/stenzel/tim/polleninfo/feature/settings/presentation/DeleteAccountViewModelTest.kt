@@ -1,5 +1,6 @@
 package ch.stenzel.tim.polleninfo.feature.settings.presentation
 
+import androidx.lifecycle.viewModelScope
 import ch.stenzel.tim.polleninfo.core.result.AppError
 import ch.stenzel.tim.polleninfo.core.result.Result
 import ch.stenzel.tim.polleninfo.core.session.FakeSessionRepository
@@ -9,6 +10,7 @@ import ch.stenzel.tim.polleninfo.core.session.testSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -94,6 +96,24 @@ class DeleteAccountViewModelTest {
         gate.complete(Unit)
         advanceUntilIdle()
         assertEquals(listOf("correct horse"), sessions.deletions)
+    }
+
+    @Test
+    fun `a started deletion finishes even when the screen is left while it runs`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        sessions.deleteGate = gate
+        val (viewModel, _) = viewModelWithEvents()
+        viewModel.onPasswordChanged("correct horse")
+        viewModel.onDeleteConfirmed()
+        advanceUntilIdle()
+
+        // Leaving the screen clears the view model, which cancels its scope.
+        viewModel.viewModelScope.cancel()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        // The deletion ran to its end, so the session it ended is not left on the phone.
+        assertNull(sessions.current)
     }
 
     @Test
