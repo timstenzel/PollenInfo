@@ -4,31 +4,31 @@ Move the whole project — Android app, shared KMP library, theme library and li
 
 ### Implementation steps
 
-- [ ] Record the baseline on AGP 9.4.1: the deprecations printed by `./gradlew help --warning-mode all --no-configuration-cache`, and the output of `./gradlew -q :androidApp:printVersion`
-- [ ] Raise the `agp` version in the version catalog from 9.4.1 to 9.5.3 (the application, KMP library and lint plugins all follow it)
-- [ ] Fix whatever AGP 9.5.3 forces: build-script/DSL changes, new deprecations, new lint findings (fix, or suppress at the spot with a reason comment; never suppress a Kotlin warning without asking the maintainer)
-- [ ] In `CLAUDE.md`, drop AGP 9.4's `Configuration.setVisible` from the accepted plugin deprecations, leaving only KGP 2.4's `KotlinNativeBundleArtifactsTypes`
-- [ ] In `README.md`, change the tech-stack entry from AGP 9.4 to AGP 9.5
-- [ ] Update any other stale AGP 9.4 mention in the instruction files
+- [x] Record the baseline on AGP 9.4.1: the deprecations printed by `./gradlew help --warning-mode all --no-configuration-cache`, and the output of `./gradlew -q :androidApp:printVersion` *(AGP's `Configuration.setVisible(boolean)` and KGP's `KotlinNativeBundleArtifactsTypes`; `versionName=1.0.0`, `versionCode=99`)*
+- [x] Raise the `agp` version in the version catalog from 9.4.1 to 9.5.3 (the application, KMP library and lint plugins all follow it)
+- [x] Fix whatever AGP 9.5.3 forces: build-script/DSL changes, new deprecations, new lint findings (fix, or suppress at the spot with a reason comment; never suppress a Kotlin warning without asking the maintainer) *(nothing forced: no DSL change, no new deprecation, no lint finding)*
+- [x] In `CLAUDE.md`, drop AGP 9.4's `Configuration.setVisible` from the accepted plugin deprecations, leaving only KGP 2.4's `KotlinNativeBundleArtifactsTypes`
+- [x] In `README.md`, change the tech-stack entry from AGP 9.4 to AGP 9.5
+- [x] Update any other stale AGP 9.4 mention in the instruction files *(none besides `CLAUDE.md` and `README.md`)*
 
 ### Acceptance criteria
 
-- [ ] `./gradlew help --warning-mode all --no-configuration-cache` prints no `Configuration.setVisible` deprecation; the only deprecation printed, if any, is KGP's `KotlinNativeBundleArtifactsTypes`
-- [ ] The version catalog declares `agp = "9.5.3"`
-- [ ] The debug APK and the release APK (built with `-Ppolleninfo.uploadCrashlyticsMapping=false`) install and start on an emulator without crashing and show the Home screen (evidence: screenshot or accessibility tree)
-- [ ] `./gradlew -q :androidApp:printVersion` prints the same version name and code as the baseline
-- [ ] `grep -rnE 'AGP 9\.4|9\.4\.1|setVisible' CLAUDE.md README.md composeApp/CLAUDE.md server/CLAUDE.md .claude deploy/README.md` finds nothing
+- [x] `./gradlew help --warning-mode all --no-configuration-cache` prints no `Configuration.setVisible` deprecation; the only deprecation printed, if any, is KGP's `KotlinNativeBundleArtifactsTypes` *(output: one deprecation, `KotlinNativeBundleArtifactsTypes`; BUILD SUCCESSFUL)*
+- [x] The version catalog declares `agp = "9.5.3"` *(`gradle/libs.versions.toml:3`)*
+- [ ] ~~The debug APK and the release APK (built with `-Ppolleninfo.uploadCrashlyticsMapping=false`) install and start on an emulator without crashing and show the Home screen (evidence: screenshot or accessibility tree)~~ *(skipped in part: debug APK verified on Medium_Phone_37 — installed, process running, no app crash in `logcat -b crash`, Home shows Basel with a reading (`captures/agp-9-5/01-agp-9-5-3/debug-start.png`/`.xml`); the release APK is built unsigned and the secret-guard hook blocks signing it with any keystore, so installing and starting it needs a manual check)*
+- [x] `./gradlew -q :androidApp:printVersion` prints the same version name and code as the baseline *(`versionName=1.0.0`, `versionCode=99`)*
+- [x] `grep -rnE 'AGP 9\.4|9\.4\.1|setVisible' CLAUDE.md README.md composeApp/CLAUDE.md server/CLAUDE.md .claude deploy/README.md` finds nothing *(exit 1, no output)*
 
 ### Quality gates
 
-- [ ] `./gradlew :composeApp:testAndroidHostTest :server:test` passes (server database tests need Docker)
-- [ ] `./gradlew :composeApp:iosSimulatorArm64Test` passes
-- [ ] `./gradlew :composeApp:checkTranslations` passes
-- [ ] `./gradlew :androidApp:lintRelease` passes with no baseline and no new suppression without a reason comment
-- [ ] `./gradlew :androidApp:assembleDebug` and `./gradlew :androidApp:assembleRelease -Ppolleninfo.uploadCrashlyticsMapping=false` succeed
-- [ ] The unsigned Debug and Release iOS Simulator `xcodebuild`s succeed with no new warning
-- [ ] The Gradle commands above, run with `--warning-mode all`, print no Kotlin compiler warning and no deprecation other than KGP's `KotlinNativeBundleArtifactsTypes`
-- [ ] Both debug-only merged-manifest `grep -l` commands of the `quality-gates` skill list only debug manifests
+- [x] `./gradlew :composeApp:testAndroidHostTest :server:test` passes (server database tests need Docker) *(Docker up; app 804 + server 513 tests, 0 failures; server rerun with `--rerun`)*
+- [x] `./gradlew :composeApp:iosSimulatorArm64Test` passes *(804 tests, 0 failures)*
+- [x] `./gradlew :composeApp:checkTranslations` passes
+- [x] `./gradlew :androidApp:lintRelease` passes with no baseline and no new suppression without a reason comment *(no suppression added)*
+- [x] `./gradlew :androidApp:assembleDebug` and `./gradlew :androidApp:assembleRelease -Ppolleninfo.uploadCrashlyticsMapping=false` succeed
+- [x] The unsigned Debug and Release iOS Simulator `xcodebuild`s succeed with no new warning *(both BUILD SUCCEEDED; only Xcode's own `appintentsmetadataprocessor` note, unrelated to Gradle)*
+- [x] The Gradle commands above, run with `--warning-mode all`, print no Kotlin compiler warning and no deprecation other than KGP's `KotlinNativeBundleArtifactsTypes` *(no `w:` line, no deprecation in any run)*
+- [x] Both debug-only merged-manifest `grep -l` commands of the `quality-gates` skill list only debug manifests *(each lists only `merged_manifest/debug/…`)*
 
 ## Task [02-gradle-9-9-3]
 

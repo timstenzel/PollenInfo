@@ -76,8 +76,7 @@ call reports no JDK, export `JAVA_HOME` for that one call).
   of `:composeApp` — all targets, iOS included — `:theme`, `:androidApp` and `:server`; locally and
   in CI). Fix the warning; never suppress one without asking the maintainer. K2 does not report
   unused variables (an IDE-only check), so those don't fail it. No new Gradle deprecation either:
-  the only accepted ones come from plugins — AGP 9.4's `Configuration.setVisible` and KGP 2.4's
-  `KotlinNativeBundleArtifactsTypes`.
+  the only accepted one comes from a plugin — KGP 2.4's `KotlinNativeBundleArtifactsTypes`.
 - A release build uploads its R8 mapping to Crashlytics (`uploadCrashlyticsMappingFileRelease`,
   needs network). Gradle property `polleninfo.uploadCrashlyticsMapping` (default `true`) switches it
   off for offline/quick builds — their crashes stay obfuscated. Never set it in the project's
