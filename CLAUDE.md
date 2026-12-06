@@ -22,8 +22,9 @@ holds the rules for every task; the rules for one area live beside it (see
   (`HISTORICAL_TTL`), same stale rule; the scheduler does not use it.
 - **The diary lives in the account on the backend**; the phone keeps no copy and no offline queue.
   Readings, All stations and alarms need no account; alarms belong to the anonymous install.
-- **Push sends what happened, not text**: data-only FCM messages, worded on the device. iOS has no
-  push leg.
+- **Push sends what happened, not text**: FCM messages carry data only, worded on the device —
+  Android's messaging service, the iPhone's notification extension. The one exception is the iOS
+  block's fallback text **key names** (`title-loc-key`, `loc-key`), never wording.
 
 ### Modules
 
@@ -66,8 +67,12 @@ call reports no JDK, export `JAVA_HOME` for that one call).
   over `./gradlew check`.
 - The Xcode build runs Gradle itself (build phase "Compile Kotlin", JDK from `JAVA_HOME`, else
   `/usr/libexec/java_home`, else Android Studio's JBR). Only the declarations listed in
-  `composeApp/objc-entry-points.txt` are exported to Swift (today `MainViewController`); list a new
-  one there before calling it from Swift — exporting the whole API makes Swift warn on Compose's types.
+  `composeApp/objc-entry-points.txt` are exported to Swift (today `MainViewController`, the notification extension's `wordPushNotification`, and the members
+  of `IosPushBridge` and `IosCrashBridge`); list a new one there before calling it from Swift — exporting the whole API
+  makes Swift warn on Compose's types. **An interface Swift implements needs its members listed by
+  name**: a type reached only through a signature is exported as an *empty* protocol, Swift still
+  compiles, and Kotlin's first call into the Swift object crashes (`EXC_BAD_ACCESS` at 0). A `*`
+  wildcard on its members pulls in `equals`/`hashCode`/`toString` as requirements.
 - Configuration cache is on; after odd build-script behaviour add `--no-configuration-cache`.
 - Without Docker, non-database server tests pass when run alone (`--tests '*PollenRoutesTest'`);
   database tests fail with "The database tests need Docker". Inspect the dev DB:

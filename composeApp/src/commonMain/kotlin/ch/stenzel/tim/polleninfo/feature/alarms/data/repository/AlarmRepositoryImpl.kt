@@ -2,7 +2,6 @@ package ch.stenzel.tim.polleninfo.feature.alarms.data.repository
 
 import ch.stenzel.tim.polleninfo.core.preferences.DeviceRegistrationRepository
 import ch.stenzel.tim.polleninfo.core.push.PushTokenProvider
-import ch.stenzel.tim.polleninfo.core.push.PushTokenResult
 import ch.stenzel.tim.polleninfo.core.push.PushTokenUpdater
 import ch.stenzel.tim.polleninfo.core.result.Result
 import ch.stenzel.tim.polleninfo.core.result.safeCall
@@ -12,7 +11,6 @@ import ch.stenzel.tim.polleninfo.feature.alarms.data.remote.AlarmApiService
 import ch.stenzel.tim.polleninfo.feature.alarms.domain.model.Alarm
 import ch.stenzel.tim.polleninfo.feature.alarms.domain.model.AlarmDraft
 import ch.stenzel.tim.polleninfo.feature.alarms.domain.model.AlarmNotFoundException
-import ch.stenzel.tim.polleninfo.feature.alarms.domain.model.PushUnavailableException
 import ch.stenzel.tim.polleninfo.feature.alarms.domain.model.UnknownDeviceException
 import ch.stenzel.tim.polleninfo.feature.alarms.domain.repository.AlarmRepository
 import kotlinx.coroutines.flow.first
@@ -101,10 +99,7 @@ class AlarmRepositoryImpl(
 
     /** Must be called holding [registrationLock]. */
     private suspend fun register(): String {
-        val token = when (val result = pushTokens.token()) {
-            is PushTokenResult.Available -> result.token
-            PushTokenResult.Unavailable -> throw PushUnavailableException()
-        }
+        val token = pushTokens.token()
         val deviceToken = api.registerDevice(token).deviceToken
         // A token that was not stored is lost: fail this call rather than carry on with it, and the
         // next call registers again.

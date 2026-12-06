@@ -34,6 +34,9 @@ firebaseBom = "35.1.0"
 googleServices = "4.5.0"
 # The Crashlytics Gradle plugin: uploads the R8 mapping of every release build.
 firebaseCrashlyticsPlugin = "3.0.8"
+# CrashKiOS: unhandled Kotlin exceptions on iOS as Crashlytics crashes with readable Kotlin frames.
+# Links against the Crashlytics SDK the iPhone wrapper adds through Swift Package Manager.
+crashkios = "0.10.1"
 googleAuth = "1.54.0"
 bouncycastle = "1.86"
 # Built for slf4j 2.0, which is what Ktor brings.
@@ -127,6 +130,8 @@ firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 firebase-installations = { module = "com.google.firebase:firebase-installations" }
 # Firebase Crashlytics (android only) — fatal crashes and ANRs of release builds
 firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
+# Firebase Crashlytics (iOS) — the Kotlin side; the SDK itself is the wrapper's Swift package
+crashkios-crashlytics = { module = "co.touchlab.crashkios:crashlytics", version.ref = "crashkios" }
 
 # Test
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }

@@ -26,10 +26,7 @@ sealed interface AlarmsUiState {
         val limitReached: Boolean get() = alarms.size >= MAX_ALARMS
     }
 
-    /**
-     * The list could not be loaded. [AppError.PushUnavailable] means it never can be on this device,
-     * so the screen explains that instead of offering a retry.
-     */
+    /** The list could not be loaded; the screen offers a retry. */
     data class Error(val error: AppError) : AlarmsUiState
 }
 

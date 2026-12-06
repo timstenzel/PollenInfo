@@ -5,7 +5,7 @@ package ch.stenzel.tim.polleninfo.core.crashreporting
  *
  * Only [CrashReportingSync] calls [setEnabled] — it passes on every value of the stored choice, which
  * is the single source of truth. Settings reads [isAvailable] alone, to hide the switch on a platform
- * that reports nothing (iOS for now).
+ * that reports nothing (both Android and iOS report today).
  */
 interface CrashReporter {
 

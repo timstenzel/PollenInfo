@@ -235,10 +235,15 @@ Passwords only from files (trimmed), never variables; `DatabaseConfig.toString` 
   current reading — an outage must never produce a false alert. Qualifying types go into one
   `ALERT`. **At most once per type per alarm per Swiss day** via `NotificationLog`, recorded only on
   `Sent`; climbing further doesn't re-notify.
-- `PushSender` → `Sent` | `Unregistered` | `Failed`, never throws. `FcmPushSender`: FCM HTTP v1,
-  **data-only**, `android.priority HIGH`, all values strings; address in `fid` if it's 22 base64url
-  chars, else legacy `token`. `404 UNREGISTERED` / `400 INVALID_ARGUMENT` → `Unregistered` →
-  `DeviceStore.clearFcmToken(deviceId, token)` (conditional on the token still matching). Access
+- `PushSender` → `Sent` | `Unregistered` | `Failed`, never throws. `FcmPushSender`: FCM HTTP v1, one
+  message for both platforms: `data` (all values strings), `android.priority HIGH`, and an `apns`
+  block (FCM ignores each platform's block on the other) — headers `apns-push-type: alert`,
+  `apns-priority: 10`; `aps` with `alert` `{title-loc-key: alarm_fallback_title, loc-key:
+  alarm_fallback_body}` (**key names** of the iPhone app's fallback texts, never wording),
+  `mutable-content: 1` (the notification extension words it), `sound: default`, `thread-id` =
+  `PushChannel.id` (grouping), `badge: 1` (the extension counts); no `apns-expiration`. Address in
+  `fid` if it's 22 base64url chars, else legacy `token` (both platforms send a FID).
+  `404 UNREGISTERED` / `400 INVALID_ARGUMENT` → `Unregistered` → `DeviceStore.clearFcmToken(deviceId, token)` (conditional on the token still matching). Access
   token is an injected `suspend () -> String`.
 - Payload contract with `parseAlarmPayload`: `kind` (`report`, `no_pollen`, `not_reported`,
   `no_current_reading`, `unavailable`, `alert`), `channel`, `stationAbbr`, `stationName`, `alarmId`,

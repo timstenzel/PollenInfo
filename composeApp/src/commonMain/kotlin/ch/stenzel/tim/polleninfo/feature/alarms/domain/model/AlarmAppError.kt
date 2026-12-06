@@ -10,7 +10,6 @@ import ch.stenzel.tim.polleninfo.core.result.toAppError
  * [AppError.Unknown].
  */
 fun Throwable.toAlarmAppError(): AppError = when (this) {
-    is PushUnavailableException -> AppError.PushUnavailable
     is InvalidAlarmException -> AppError.InvalidAlarm
     is AlarmLimitReachedException -> AppError.AlarmLimitReached
     is AlarmNotFoundException -> AppError.NotFound

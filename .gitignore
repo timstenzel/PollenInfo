@@ -75,3 +75,13 @@ androidApp/release/
 
 # Per-developer iPhone signing and backend settings (iosApp/Config/Local.xcconfig.example documents them).
 iosApp/Config/Local.xcconfig
+
+# The Swift package versions of the iPhone wrapper are pinned in this one file (committed, updated
+# by hand, see .claude/rules/build-and-ci.md); everything else in the workspace stays ignored.
+!iosApp/iosApp.xcodeproj/project.xcworkspace/
+iosApp/iosApp.xcodeproj/project.xcworkspace/*
+!iosApp/iosApp.xcodeproj/project.xcworkspace/xcshareddata/
+iosApp/iosApp.xcodeproj/project.xcworkspace/xcshareddata/*
+!iosApp/iosApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+iosApp/iosApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/*
+!iosApp/iosApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved

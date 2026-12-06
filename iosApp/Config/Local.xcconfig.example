@@ -1,4 +1,4 @@
-// Per-developer settings for installing on your own iPhone.
+// Per-developer settings for installing on an iPhone with the maintainer's paid team.
 // Copy this file to Local.xcconfig (git-ignored, never committed) and fill in what you need.
 // Without Local.xcconfig, both builds keep the committed identifiers and addresses, and build
 // for the Simulator only.
@@ -8,13 +8,17 @@
 // developer.apple.com → Account → Membership details.
 DEVELOPMENT_TEAM = ABCDE12345
 
-// Only with a free Apple ID ("Personal Team"): a throwaway identifier of your own. The app's
-// identifier (ch.stenzel.tim.polleninfo) belongs to the maintainer's paid team, and a Personal Team
-// install registers its identifier with Apple. The maintainer leaves this out. Debug appends ".debug".
-// BUNDLE_ID_BASE = ch.example.yourname.polleninfo
+// The maintainer's paid team only: push notifications and App Groups need the explicit App IDs
+// registered to it (deploy/README.md, "iPhone: developer portal setup"). A free Apple ID
+// ("Personal Team") cannot sign the app any more.
 
 // Debug only: a backend address your iPhone can reach, e.g. the Mac's address in the same Wi-Fi
 // (System Settings → Wi-Fi → Details → IP address) while `./gradlew :server:run` runs.
 // Release ignores it and always uses https://api.polleninfo.ch.
 // In xcconfig `//` starts a comment, hence `$()` between the slashes.
 // API_BASE_URL = http:/$()/192.168.1.20:8080
+
+// Release only: switch off the Crashlytics symbol upload (build phase "Upload dSYMs") for an
+// offline or quick build. Crashes of such a build stay unsymbolicated. CI and unsigned builds skip
+// the upload anyway.
+// POLLENINFO_UPLOAD_DSYMS = NO

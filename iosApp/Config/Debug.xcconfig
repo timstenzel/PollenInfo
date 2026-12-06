@@ -1,14 +1,21 @@
 #include "Base.xcconfig"
 
-PRODUCT_BUNDLE_IDENTIFIER = $(BUNDLE_ID_BASE).debug
+// The app's identifier; the notification extension appends ".NotificationService" to it.
+APP_BUNDLE_IDENTIFIER = $(BUNDLE_ID_BASE).debug
+PRODUCT_BUNDLE_IDENTIFIER = $(APP_BUNDLE_IDENTIFIER)
+// Shared by the app and its notification extension (the app language); its own per build.
+APP_GROUP = group.$(BUNDLE_ID_BASE).debug
+// APNs sandbox: pushes for this build go through Apple's development environment.
+APS_ENVIRONMENT = development
 PRODUCT_DISPLAY_NAME = PollenInfo (debug)
 
 // The local backend (`./gradlew :server:run`); the Simulator shares the Mac's network.
 // In xcconfig `//` starts a comment, hence `$()` between the slashes.
 API_BASE_URL = http:/$()/localhost:8080
 
-// Lets Info.plist allow plain HTTP to local hosts (NSAllowsLocalNetworking) in Debug only.
-INFOPLIST_PREPROCESSOR_DEFINITIONS = POLLENINFO_LOCAL_NETWORKING=1
+// Lets Info.plist allow plain HTTP to local hosts (NSAllowsLocalNetworking) and turn Crashlytics'
+// collection off (FirebaseCrashlyticsCollectionEnabled), in Debug only.
+INFOPLIST_PREPROCESSOR_DEFINITIONS = POLLENINFO_LOCAL_NETWORKING=1 POLLENINFO_DEBUG_BUILD=1
 
 // Optional, git-ignored per-developer settings (signing team, throwaway identifier, a backend
 // address the iPhone can reach); see Local.xcconfig.example. Last, so it overrides the above.
