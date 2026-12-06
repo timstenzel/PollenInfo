@@ -1,14 +1,16 @@
 [versions]
 kotlin = "2.4.21"
-agp = "9.4.1"
-composeMultiplatform = "1.12.1"
+agp = "9.5.3"
+composeMultiplatform = "1.12.2"
 # Compose Multiplatform's Material 3 and icons are published on their own version lines.
 composeMaterial3 = "1.9.0"
 composeMaterialIcons = "1.7.3"
 navigationEvent = "1.1.0"
+# The glass bars' blur. 2.0.1 is built against Compose 1.12.1 / Kotlin 2.4.20 / lifecycle 2.11.0.
+haze = "2.0.1"
 ktor = "3.6.0"
 koin = "4.2.2"
-serialization = "1.11.0"
+serialization = "1.12.0"
 coroutines = "1.11.0"
 # Strict, so it wins over the `0.8.0-0.6.x-compat` artifact Ktor 3.6 asks for (`ktor-openapi-schema`,
 # which names the old types only as strings): the app uses `kotlin.time.Instant` / `Clock`, and the
@@ -17,21 +19,24 @@ datetime = { strictly = "0.8.0" }
 lifecycle = "2.11.0"
 # 2.x by decision: Navigation 3 is a different library generation.
 navigationCompose = "2.9.2"
-datastore = "1.2.1"
+datastore = "1.3.0"
 androidxActivity = "1.13.0"
 androidxCore = "1.19.1"
 androidxAppcompat = "1.8.0"
 androidxCredentials = "1.6.0"
-exposed = "1.5.1"
+exposed = "1.6.0"
 postgresql = "42.7.14"
 hikari = "7.1.0"
 # flyway-core and flyway-database-postgresql must stay on one version.
-flyway = "13.10.0"
+flyway = "13.11.1"
 testcontainers = "2.0.5"
-firebaseBom = "35.0.0"
+firebaseBom = "35.1.0"
 googleServices = "4.5.0"
 # The Crashlytics Gradle plugin: uploads the R8 mapping of every release build.
 firebaseCrashlyticsPlugin = "3.0.8"
+# CrashKiOS: unhandled Kotlin exceptions on iOS as Crashlytics crashes with readable Kotlin frames.
+# Links against the Crashlytics SDK the iPhone wrapper adds through Swift Package Manager.
+crashkios = "0.10.1"
 googleAuth = "1.54.0"
 bouncycastle = "1.86"
 # Built for slf4j 2.0, which is what Ktor brings.
@@ -87,6 +92,9 @@ lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecyc
 
 # Navigation (KMP)
 navigationevent-compose = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version.ref = "navigationEvent" }
+haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
+# Since Haze 2.0 the blur effect is its own artifact.
+haze-blur = { module = "dev.chrisbanes.haze:haze-blur", version.ref = "haze" }
 navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
 
 # DataStore (KMP) — persisted user selections
@@ -122,6 +130,8 @@ firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 firebase-installations = { module = "com.google.firebase:firebase-installations" }
 # Firebase Crashlytics (android only) — fatal crashes and ANRs of release builds
 firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
+# Firebase Crashlytics (iOS) — the Kotlin side; the SDK itself is the wrapper's Swift package
+crashkios-crashlytics = { module = "co.touchlab.crashkios:crashlytics", version.ref = "crashkios" }
 
 # Test
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
@@ -137,5 +147,6 @@ composeCompiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "k
 kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 androidKotlinMultiplatformLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+androidLint = { id = "com.android.lint", version.ref = "agp" }
 googleServices = { id = "com.google.gms.google-services", version.ref = "googleServices" }
 firebaseCrashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebaseCrashlyticsPlugin" }

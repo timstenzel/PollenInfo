@@ -20,8 +20,10 @@ import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 
 /**
- * Untested by construction: there is no iOS app wrapper in this project, so this is compile-verified
- * only. Unlike location, no `Info.plist` key is needed to prompt for notifications.
+ * Unlike location, no `Info.plist` key is needed to prompt for notifications.
+ *
+ * Checked by hand (`iosApp/CHECKLIST.md`): "Allow notifications" shows iOS's prompt, and after
+ * allowing, the Alarms tab shows the alarm list.
  */
 @Composable
 actual fun rememberNotificationPermissionController(): NotificationPermissionController =

@@ -19,7 +19,8 @@ expect val platformModule: Module
 
 /**
  * The qualifier of the DataStore that holds only the device token, in a file of its own
- * ([DEVICE_DATA_STORE_NAME]) so Android's backup rules can exclude it and nothing else.
+ * ([DEVICE_DATA_STORE_NAME]) so Android's backup rules can exclude it and nothing else (on iOS it
+ * lives in a directory excluded from backup).
  */
 val DEVICE_DATA_STORE = named("deviceDataStore")
 
@@ -28,7 +29,8 @@ const val DEVICE_DATA_STORE_NAME = "polleninfo_device"
 
 /**
  * The qualifier of the DataStore that holds only the login (session token and email), in a file of
- * its own ([SESSION_DATA_STORE_NAME]) so Android's backup rules can exclude it.
+ * its own ([SESSION_DATA_STORE_NAME]) so Android's backup rules can exclude it (on iOS it lives in a
+ * directory excluded from backup).
  */
 val SESSION_DATA_STORE = named("sessionDataStore")
 

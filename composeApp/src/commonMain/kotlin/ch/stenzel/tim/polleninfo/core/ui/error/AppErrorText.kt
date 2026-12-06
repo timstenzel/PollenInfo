@@ -21,7 +21,6 @@ import ch.stenzel.tim.polleninfo.resources.error_no_readings
 import ch.stenzel.tim.polleninfo.resources.error_no_station_selected
 import ch.stenzel.tim.polleninfo.resources.error_no_stations
 import ch.stenzel.tim.polleninfo.resources.error_not_found
-import ch.stenzel.tim.polleninfo.resources.error_push_unavailable
 import ch.stenzel.tim.polleninfo.resources.error_server_unavailable
 import ch.stenzel.tim.polleninfo.resources.error_signed_out
 import ch.stenzel.tim.polleninfo.resources.error_too_many_attempts
@@ -65,7 +64,6 @@ fun AppError.text(context: ErrorContext): ErrorText {
         AppError.NoStationSelected -> Res.string.error_no_station_selected
         AppError.NoReadings -> Res.string.error_no_readings
         AppError.NoStations -> Res.string.error_no_stations
-        AppError.PushUnavailable -> Res.string.error_push_unavailable
         AppError.AlarmLimitReached -> Res.string.error_alarm_limit_reached
         AppError.InvalidAlarm -> Res.string.error_invalid_alarm
         AppError.EmailTaken -> Res.string.error_email_taken

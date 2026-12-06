@@ -1,0 +1,26 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "alarm_fallback_body" : {
+      "comment" : "Body of a pollen alarm the phone could not word in time (the push's loc-key). iOS words it in the phone's language.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Neue Pollen-Benachrichtigung" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "New pollen notification" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nouvelle notification pollinique" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Nuova notifica sui pollini" } }
+      }
+    },
+    "alarm_fallback_title" : {
+      "comment" : "Title of a pollen alarm the phone could not word in time (the push's title-loc-key). The app's name, not translated.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "PollenInfo" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "PollenInfo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "PollenInfo" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "PollenInfo" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

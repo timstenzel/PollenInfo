@@ -35,7 +35,7 @@ What the image is:
 - Runs as the fixed non-root uid/gid **10001** — production secret files are owned by this uid with
   mode `0400`.
 - `JAVA_OPTS="-Xmx512m -XX:+ExitOnOutOfMemoryError"`; override it with `-e JAVA_OPTS=…`.
-- Listens on `8080`. Configuration comes from the environment (see "Configuration" in `CLAUDE.md`);
+- Listens on `8080`. Configuration comes from the environment (see "Configuration" in `server/CLAUDE.md`);
   the image contains no secrets and no test classes (`server/.dockerignore` admits only
   `build/install/server`).
 
@@ -371,32 +371,361 @@ c down                                        # stop; add -v to drop the databas
 A browser does not trust Caddy's local CA unless it is imported; the HSTS header then pins
 `localhost` to HTTPS in that browser, so prefer `curl`.
 
-## CI: `.github/workflows/server.yml`
+## Repository setup
 
-Runs on pull requests and on pushes to `main` that touch `server/`, `gradle/`, the root Gradle
-files, `deploy/`, `.github/actions/` or the workflow itself:
+A one-time checklist, applied by hand in the GitHub repository settings, in this order. The git
+rules it enforces are in `CLAUDE.md`, "Git workflow": features are squashed into `develop`, releases
+are merged from `develop` into `main` with a merge commit, nothing else lands on either branch.
+
+1. **Back-merge `main` into `develop` — before any ruleset.** `main` is ahead of `develop` by
+   commits `develop` does not contain; a squash merge carries no history, so without this the first
+   release pull request would carry them again. Once the ruleset on `develop` exists, a direct push
+   is refused, so this must come first:
+
+   ```bash
+   git fetch origin
+   git switch develop
+   git pull --ff-only origin develop
+   git merge origin/main
+   git push origin develop
+   ```
+
+2. **Ruleset `develop`** (Settings → Rules → Rulesets → New branch ruleset, target branch
+   `develop`, enforcement active):
+   - Restrict deletions: on.
+   - Block force pushes: on.
+   - Require a pull request before merging: on, **0** required approvals; allowed merge methods:
+     **Squash** only.
+   - Require status checks to pass: on, with the checks `Test, build and scan`, `android-tests` and
+     `ios-tests`; "Require branches to be up to date before merging": **off**.
+3. **Ruleset `main`** (target branch `main`): the same as `develop` — deletions restricted, force
+   pushes blocked, pull request required with 0 approvals, the same three required checks, branches
+   up to date off — but allowed merge methods: **Merge** only.
+4. **Automatically delete head branches:** Settings → General → Pull Requests → on.
+5. **Environment `android-release`** (Settings → Environments → New environment):
+   - Deployment branches and tags: **Selected branches**, only `main`.
+   - Required reviewers: **none** (the job publishes nothing outward; see the secrets rule below).
+   - Environment secrets, as described in "Android release signing" below:
+     `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+     `ANDROID_KEY_PASSWORD`.
+
+A skipped gate (its component did not change) reports success, so a documentation-only pull request
+is not blocked by the required checks.
+
+## CI
+
+Three workflows, `.github/workflows/server.yml` (backend), `.github/workflows/android.yml` (Android
+app) and `.github/workflows/ios.yml` (iPhone app). All run on **every** pull request into `develop`
+or `main` and on every push to `main`, without a path filter, so their gates always report and can
+be required checks. In each, a first job, `changes`, runs the self-test
+`.github/scripts/changed-components-test.sh` (below) and then `.github/scripts/changed-components.sh`
+on the change: for a pull request everything since its base,
+for a push to `main` everything since the previous tip (a release pull request is therefore checked
+for everything changed since the last release). An unknown or all-zero base counts as "everything
+changed". The script is the one place that maps paths to components:
+
+| Paths | server | android | ios |
+| --- | --- | --- | --- |
+| `server/`, `deploy/`, `.github/workflows/server.yml` | yes | | |
+| `androidApp/`, `.github/workflows/android.yml` | | yes | |
+| `iosApp/`, `.github/workflows/ios.yml` | | | yes |
+| `composeApp/`, `theme/` | | yes | yes |
+| `gradle/`, `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `gradlew`, `gradlew.bat`, `buildSrc/`, `.github/actions/`, `.github/scripts/` | yes | yes | yes |
+| anything else (`*.md` incl. `composeApp/CLAUDE.md` and `server/CLAUDE.md`, `.sdd/`, `.claude/`, `.github/dependabot.yml`, …) | | | |
+
+**The mapping's self-test**, `.github/scripts/changed-components-test.sh`, builds a throwaway git
+repository in a temporary directory (fixed throwaway identity, no commit signing, no hooks), commits
+one change per case and compares the script's output with the expected components: one case per
+row above, documentation-only changes, mixed changes, and an empty, all-zero or unresolvable base.
+It stops at the first mismatch, printing expected and actual. It runs first in every workflow's
+`changes` job, so a broken mapping fails every pipeline instead of silently skipping a gate; and
+since `.github/scripts/` maps to every component, a change to either script runs every gate. Run it
+locally with `.github/scripts/changed-components-test.sh` (plain bash 3.2, so macOS's `/bin/bash`
+works).
+
+### Server: `.github/workflows/server.yml`
+
+When `server` is false, the gate `Test, build and scan` is skipped — GitHub counts a skipped job as
+passed — and nothing is published. Otherwise the gate runs:
 
 1. `./gradlew :server:test :server:installDist` (the database tests use Testcontainers on the
    runner's Docker),
 2. `docker build`,
 3. a Trivy scan that fails the run on any **critical** vulnerability with a fix available,
-4. on `main` only, a separate job pushes the scanned image as
+4. on `main` only, a separate job (after a gate that ran and passed) pushes the scanned image as
    `ghcr.io/timstenzel/polleninfo-server:<commit sha>` and `:latest`. The package stays private.
+
+### Android: `.github/workflows/android.yml`
+
+When `android` is false, the gate `android-tests` (Linux) is skipped and counts as passed. Otherwise
+it runs:
+
+1. `./gradlew :composeApp:testAndroidHostTest :composeApp:checkTranslations :androidApp:lintRelease
+   :androidApp:assembleDebug :androidApp:assembleRelease -Ppolleninfo.uploadCrashlyticsMapping=false`
+   — the app tests, the translation check, Android Lint and both builds; the release build is
+   unsigned and uploads no R8 mapping. Lint covers `:androidApp`, `:composeApp` and `:theme` and
+   fails on any warning (version checks `NewerVersionAvailable` / `GradleDependency` /
+   `AndroidGradlePluginVersion` off, no
+   baseline); when the job fails, the lint report is uploaded as the artifact `lint-report`,
+2. a check of the merged manifests: `usesCleartextTraffic` / `ACCESS_LOCAL_NETWORK` and
+   `firebase_crashlytics_collection_enabled` must appear in the **debug** merged manifest only, so a
+   release can never talk to a server unencrypted or ship with crash reporting switched off.
+
+On a push to `main` (a merged release) that changed the app, the job `Android release` runs after
+`android-tests` passed, in the environment `android-release` (the only place the signing secrets
+exist):
+
+1. checks out the full history (the version code is the commit count), writes the keystore from
+   `ANDROID_KEYSTORE_BASE64` into the runner's temporary directory and fails with an error naming
+   the secret if any of the four is missing or empty,
+2. `./gradlew :androidApp:assembleRelease :androidApp:bundleRelease` — signed, with the R8 mapping
+   uploaded to Crashlytics,
+3. reads `versionName` / `versionCode` from `./gradlew -q :androidApp:printVersion`,
+4. creates a GitHub **prerelease** tagged `android-v<versionName>-<versionCode>` on the pushed commit,
+   with generated notes and the files `polleninfo-<versionName>-<versionCode>.apk`, `….aab` and
+   `mapping.txt`. A build that came out unsigned fails the job before anything is published.
+
+It is the only job with `contents: write`. A release that changed only the backend creates no Android
+release.
+
+Concurrency group `android-<ref>`; a newer push cancels a running pull request run, never a run on
+`main`.
+
+### iOS: `.github/workflows/ios.yml`
+
+When `ios` is false, the gate `ios-tests` is skipped and counts as passed. Otherwise it runs on the
+macOS runner image `macos-26` with **Xcode 26.6** selected by `xcode-select` (both fixed, so a runner
+image update cannot change the build unnoticed):
+
+1. `./gradlew :composeApp:iosSimulatorArm64Test` — the whole shared test suite (`commonTest`) on an
+   iOS Simulator, so code or tests that fail only on iOS fail the pull request,
+2. `xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug -destination
+   'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build`, and the same for `Release` —
+   the Xcode wrapper unsigned for the Simulator, catching broken project, configuration, Info.plist,
+   asset or build-phase files (the build runs Gradle itself through its "Compile Kotlin" phase).
+
+Nothing is signed or published (TestFlight comes later). The build phase "Upload dSYMs" skips
+itself (`CI` is set, and the builds are unsigned), so the workflow needs no Firebase access.
+
+**Xcode version** (chosen 2026-10-22): development uses Xcode 27.0, but GitHub offers it only on the
+preview image `xcode-27`; the newest stable combination, `macos-26` with Xcode 26.6 (the image's
+default), is pinned instead. The project's format (`objectVersion` 77) opens in both. To raise it,
+check the image's README (`actions/runner-images`, `images/macos/`) for the installed Xcode
+versions, change `runs-on` and `XCODE_APP` in `ios.yml` together, and record the choice here.
+
+Concurrency group `ios-<ref>`, as for Android.
 
 Rules every workflow in `.github/` follows:
 
-- **One workflow per shipped artifact**, each with its own `paths` filter. The app pipelines will be
-  `android.yml` (AAB → Play internal testing) and `ios.yml` (TestFlight), triggered by a release tag
-  (`android-v…` / `ios-v…`; the server's would be `server-v…`) or by hand (`workflow_dispatch`),
-  never on every push.
+- **One workflow per shipped artifact**, always triggered; which gates run is decided by
+  `.github/scripts/changed-components.sh`, never by a `paths` filter. Pull requests into
+  `develop` and `main` run the gates; a push to `main` (a merged release) runs them again before
+  anything is published. No release-tag triggers, no `workflow_dispatch`.
 - **Shared setup** through the composite action `.github/actions/setup-jvm` (JDK 21, Gradle with
   caching and wrapper validation). `gradle/wrapper/gradle-wrapper.jar` is committed for it.
 - **Least privilege.** The workflow default is `permissions: contents: read`; only a job that
-  publishes gets more (`packages: write` for the server's publish job).
+  publishes gets more (`packages: write` for the server's publish job, `contents: write` for the
+  Android release job).
 - **Every action is pinned by its full commit SHA**, with the version in a trailing comment.
   Dependabot (`.github/dependabot.yml`) updates the pins, the Gradle catalog and the image's base
   weekly.
 - **No repository-wide secrets.** The server pipeline needs only the workflow's own
-  `GITHUB_TOKEN`. Store credentials (Play service account, App Store Connect key) go into
-  **GitHub Environments with required reviewers**, so only an approved run of the job that uploads
-  can read them.
+  `GITHUB_TOKEN`. Every other credential is a secret of a **GitHub Environment whose deployment
+  branches are limited to `main`**, so no pull request or feature branch can read it (the signing
+  key: `android-release`). **Required reviewers only for jobs that publish outward** — store
+  uploads (Play service account, App Store Connect key) later; the Android release job publishes
+  only to this repository and runs without approval.
+
+## iPhone: developer portal setup
+
+Done once, by hand, by the maintainer at [developer.apple.com](https://developer.apple.com/account)
+→ Certificates, Identifiers & Profiles, with the paid team. Push notifications and App Groups need
+**explicit** App IDs, so the iPhone app can no longer be signed with the team's wildcard profile or a
+free Apple ID ("Personal Team"). Debug and Release are separate apps with their own ids, App
+Groups and push environment, so they install side by side and never get each other's pushes.
+
+| What | Debug | Release |
+| --- | --- | --- |
+| App ID (app) | `ch.stenzel.tim.polleninfo.debug` | `ch.stenzel.tim.polleninfo` |
+| App ID (notification extension) | `ch.stenzel.tim.polleninfo.debug.NotificationService` | `ch.stenzel.tim.polleninfo.NotificationService` |
+| App Group (both ids of the column) | `group.ch.stenzel.tim.polleninfo.debug` | `group.ch.stenzel.tim.polleninfo` |
+| APNs environment (`aps-environment`) | `development` (sandbox) | `production` |
+
+1. **App Groups** → Identifiers → "+" → App Groups: register `group.ch.stenzel.tim.polleninfo`
+   (description "PollenInfo") and `group.ch.stenzel.tim.polleninfo.debug` ("PollenInfo debug").
+2. **App IDs** → Identifiers → "+" → App IDs → App, *Explicit* Bundle ID, for each of the four ids
+   above (descriptions e.g. "PollenInfo", "PollenInfo debug", "PollenInfo notifications",
+   "PollenInfo debug notifications"). Capabilities:
+   - the two **app** ids: *Push Notifications* and *App Groups*,
+   - the two **extension** ids: *App Groups* only (an extension does not register for push).
+   Then edit each id → App Groups → *Configure* → tick the group of its column (Debug ids the
+   `.debug` group, Release ids the other one). If the password-autofill entitlement (Associated
+   Domains) is used later, the app ids also need *Associated Domains*.
+3. **APNs key** → Keys → "+" → name "PollenInfo APNs", tick *Apple Push Notifications service
+   (APNs)*, environment *Sandbox & Production*, team-scoped. Download the `.p8` **once** (Apple
+   keeps no copy) and store it with the other secrets of the maintainer, never in the repository.
+   Note its **Key ID** and the **Team ID** (Membership details). The key is used by Apple's push
+   console for the hand checks and is uploaded to Firebase for the backend's pushes (see
+   "iPhone: Firebase setup").
+4. **Profiles:** nothing to create by hand. With `DEVELOPMENT_TEAM` in `iosApp/Config/Local.xcconfig`
+   (see `Local.xcconfig.example`) and "Automatically manage signing", Xcode creates the explicit
+   development profiles for the four ids on the first build for the iPhone, including the
+   entitlements from `iosApp/Config/Entitlements/` (`aps-environment` and the App Group from the
+   build configuration). An App Store / Ad Hoc profile for Release comes with distribution, later.
+5. **Check:** build and run Debug and then Release on the iPhone from Xcode. Both install side by
+   side; `codesign -d --entitlements - <built app>` (and the `.appex` inside `PlugIns/`) shows the
+   expected `aps-environment` and App Group. Record it in `iosApp/CHECKLIST.md` (rows "Local
+   settings, identifiers" and "Side by side, signed").
+
+**Sending a push by hand** (Apple's push console, [icloud.developer.apple.com/dashboard/notifications](https://icloud.developer.apple.com/dashboard/notifications)):
+choose the team and the app's bundle id, environment *Development* for Debug, and paste the
+**device token** of the install (the Debug build reads it only through a temporary log the
+developer adds locally and never commits). Use the payloads of the checklist (`aps` with
+`mutable-content: 1`, the fallback `loc-key`s and the data keys at the top level). On an
+Apple-silicon Mac, the Simulator gets its own device token and receives such pushes too (checked
+2026-12-05 with Xcode 27.0: the iOS 26.2 Simulator did, the iOS 27.0 one got no token); a
+`xcrun simctl push` does **not** run the notification extension, so it only shows the fallback
+text.
+
+## iPhone: Firebase setup
+
+Done once, by hand, by the maintainer in the [Firebase console](https://console.firebase.google.com/),
+project of `androidApp/google-services.json`, after the developer-portal setup above. The backend
+keeps one sender for both platforms: every FCM message carries the Android part and an `apns` part
+(an alert push whose alert holds only the **names** of the fallback texts), and FCM hands the latter
+to Apple with the project's APNs key.
+
+1. **APNs key → Firebase.** Project settings → Cloud Messaging → *Apple app configuration* → for
+   each iOS app below, *APNs Authentication Key* → Upload the `.p8` from the portal setup with its
+   **Key ID** and the **Team ID**. One key serves both environments (Debug's sandbox and Release's
+   production); no APNs certificates.
+2. **iOS apps.** Project settings → General → *Add app* → iOS, twice:
+   - bundle id `ch.stenzel.tim.polleninfo.debug`, nickname "PollenInfo iOS debug",
+   - bundle id `ch.stenzel.tim.polleninfo`, nickname "PollenInfo iOS".
+   Leave the App Store ID empty. Skip the console's SDK and code steps: the project already adds the
+   SDK (Swift Package Manager) and starts it.
+3. **Config files.** Download each app's `GoogleService-Info.plist` and put it at
+   `iosApp/Config/Firebase/Debug/GoogleService-Info.plist` and
+   `iosApp/Config/Firebase/Release/GoogleService-Info.plist` (committed: they identify the apps, they
+   are not secrets; the build phase "Copy Firebase Config" copies the configuration's file into the
+   app). Check `BUNDLE_ID` in each file matches its folder. Re-download after changing an app.
+4. **Local end-to-end check.** The backend needs a service-account key to send through FCM
+   (Project settings → Service accounts → *Generate new private key*, the same kind production uses,
+   see "First start"). Keep it outside the repository and start the backend with it:
+   `FCM_CREDENTIALS=<path to the key> ./gradlew :server:run`. Without it, pushes are only logged.
+   A signed Debug build on an Apple-silicon Mac's Simulator (iOS 26.2 receives real APNs pushes,
+   see above) or on the iPhone then gets alarms from the local backend; the checks are the rows
+   "Alarms on iPhone" in `iosApp/CHECKLIST.md`.
+
+The push address of an iPhone is its **Firebase Installation ID**, as on Android
+(`FirebaseMessagingInstallationIdEnabled` in the app's `Info.plist`); the backend sends it as `fid`.
+
+## iPhone: crash reporting
+
+Release builds of the iPhone app report fatal crashes to the same Firebase project as Android
+(Crashlytics through Swift Package Manager; unhandled Kotlin exceptions through CrashKiOS). Rules:
+`.claude/rules/push-and-crash.md`, "Crash reporting".
+
+**Console setup** (once, by the maintainer, after "iPhone: Firebase setup"): Firebase console →
+*Crashlytics* (Release & Monitor) → choose the app `ch.stenzel.tim.polleninfo` in the app picker
+→ *Enable Crashlytics*. The page then waits for the first report; it appears after the manual check
+below. The Debug app (`….debug`) needs no setup — it never reports. No new config file and no
+secret: the `GoogleService-Info.plist` files already serve Crashlytics.
+
+**Symbol upload.** Every Release build runs the build phase "Upload dSYMs", which sends the app's
+dSYM — with the shared Kotlin code's debug information, linked in statically — to Crashlytics, so
+both Swift and Kotlin frames are readable; the build log ends the phase with "Successfully uploaded
+Crashlytics build event and symbols". A crash whose build's dSYM never arrived shows as
+*unprocessed* ("missing dSYM") in the console. The upload needs network — offline it fails the
+build — and is skipped:
+
+- offline or for a quick build: `POLLENINFO_UPLOAD_DSYMS = NO` in `iosApp/Config/Local.xcconfig`
+  (git-ignored; never in a committed file), or on the command line
+  (`xcodebuild … POLLENINFO_UPLOAD_DSYMS=NO build`) — that build's crashes stay unsymbolicated,
+- whenever `CI` is set (GitHub Actions sets it), and for unsigned builds (`CODE_SIGNING_ALLOWED=NO`,
+  which never reach a phone) — CI needs no Firebase access.
+
+To symbolicate such a build later, upload its dSYM by hand:
+`<derived data>/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols -gsp
+iosApp/Config/Firebase/Release/GoogleService-Info.plist -p ios <path to PollenInfo.app.dSYM>`.
+
+**App Store privacy label** (App Store Connect → the app → App Privacy), with the first release
+that contains it, matching `PrivacyInfo.xcprivacy`:
+
+- *Crash Data*: collected, **not linked** to the user's identity, **not used for tracking**,
+  purpose *App Functionality*.
+- *Device ID* and *Other Diagnostic Data* from Firebase Messaging (the Installation ID, see the
+  Firebase packages' own manifests): not linked, not for tracking, *App Functionality*.
+- The privacy policy names Firebase Crashlytics for iOS too, as for Android (see "Before a public
+  Play release").
+
+**Manual check** before a release that touches it. The app has no test-crash button by design; the
+crashes live in a scratch change that never leaves the machine.
+
+1. On a scratch branch, add a crash in the shared Kotlin code, for example
+   `error("Crashlytics check Kotlin")` in a click handler (e.g. the Settings version line), and one
+   in Swift, for example a `fatalError("Crashlytics check Swift")` behind a temporary button or a
+   second tap target in `PollenInfoApp.swift`. Commit it locally.
+2. Build and run **Release** on the iPhone (or the Simulator) from Xcode with network, so the dSYM
+   is uploaded (the "Upload dSYMs" phase in the build log ends with "Successfully uploaded
+   Crashlytics build event and symbols"). Stop the debugger
+   (Xcode catches the crash otherwise), then launch the app from the home screen.
+3. Settings shows the *Privacy* section with "Send crash reports" on. Trigger the Kotlin crash,
+   reopen the app (reports are sent at the next launch). Within a few minutes the Crashlytics
+   console shows the crash for `ch.stenzel.tim.polleninfo` with the Kotlin exception and readable
+   Kotlin function names and line numbers. Repeat with the Swift crash: readable Swift frames.
+4. Open each report's *Keys*, *Logs* and *Data* tabs: no custom keys, no logs, no user id — only
+   the device, the iOS and app version and the installation.
+5. Opt-out: switch "Send crash reports" off, trigger a crash, reopen, terminate, reopen again:
+   nothing new appears. Switch it on again, crash, reopen: reported again.
+6. Build and run **Debug** of the same change, leave the switch on, crash, reopen: nothing appears
+   for `ch.stenzel.tim.polleninfo.debug`.
+7. Offline build: with `POLLENINFO_UPLOAD_DSYMS = NO` and the network off, a Release build
+   succeeds; with `CI=1 xcodebuild …` (network on) the build log says the upload was skipped.
+8. Delete the scratch branch; nothing of it is pushed. Record the results in `iosApp/CHECKLIST.md`.
+
+## Android release signing
+
+The release job signs with the maintainer's own keystore (the one Android Studio's signing wizard
+uses). `androidApp/build.gradle.kts` signs the release build only when **all four** environment
+variables `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
+`ANDROID_KEY_PASSWORD` are set; otherwise it stays unsigned, so pull requests and local builds need
+no key. Android Studio's wizard (Build → Generate Signed App Bundle or APK) injects its own signing
+properties and keeps working without them.
+
+The environment `android-release` holds four secrets:
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | The keystore file, base64 on one line: `base64 -i upload.jks \| pbcopy` (macOS) or `base64 -w0 upload.jks` (Linux) |
+| `ANDROID_KEYSTORE_PASSWORD` | The keystore's password |
+| `ANDROID_KEY_ALIAS` | The key's alias |
+| `ANDROID_KEY_PASSWORD` | The key's password |
+
+The job writes the keystore to `$RUNNER_TEMP` and passes its path as `ANDROID_KEYSTORE_FILE`.
+
+- **Keep the keystore safe** outside the repository (`*.jks` and `*.keystore` are git-ignored), in a
+  password manager with its passwords, plus an offline backup. It becomes the **upload key** once
+  Play publishing exists; losing it then means a key reset through Play support, and losing it
+  before means every installed release must be uninstalled to install the next one.
+- **Signatures differ from Play builds:** with Play App Signing, Play re-signs with its own app
+  signing key, so a GitHub-release APK and a Play-delivered build of the same app cannot be
+  installed over each other — testers switching between the two must uninstall first.
+- **Version code** = `git rev-list --count HEAD`, so every release on `main` is higher than the one
+  before; `versionName` in `androidApp/build.gradle.kts` is raised by hand. Pull request checkouts
+  are shallow, so their (unsigned) builds get version code 1. The commit count is a
+  configuration-cache input: a new commit invalidates the cache entry, which is expected.
+- `./gradlew -q :androidApp:printVersion` prints the `versionName=` and `versionCode=` a build
+  uses.
+
+## Cutting a release
+
+1. Optionally raise `versionName` in `androidApp/build.gradle.kts` through a feature pull request
+   into `develop` (the version code rises by itself).
+2. Open a pull request `develop` → `main` titled `release: <versionName>`; its gates cover everything
+   changed since the last release.
+3. When the gates pass, merge it with a **merge commit** (the only method the `main` ruleset allows).
+4. Check the push run on `main`: if the app changed, a GitHub prerelease
+   `android-v<versionName>-<versionCode>` with the APK, the bundle and `mapping.txt`; if the backend
+   changed, the image `ghcr.io/timstenzel/polleninfo-server:<merge commit sha>`.
+5. Deploy the backend with `deploy/deploy.sh <merge commit sha>` (see "Deploying and rolling back").

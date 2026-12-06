@@ -31,10 +31,10 @@ The app has five tabs:
 
 | Tab | What it does |
 | --- | --- |
-| **Home** | The current reading of your station: the overall severity and one bar per pollen type, how old the reading is (with a clear warning once it is three hours old or more), pull-to-refresh, and once a day the question *"How do you feel today?"* |
+| **Home** | The current reading of your station: the worst severity as a large word in a half-circle gauge, which pollen type drives it, and a tile per pollen type (level, concentration, bar), how old the reading is (with a clear warning once it is three hours old or more), pull-to-refresh, and once a day the question *"How do you feel today?"* |
 | **All stations** | All 15 Swiss stations at a glance: a map of Switzerland with one coloured dot per station and a list that fills in station by station. Tap a dot or a row to see that station's full reading. |
 | **Diary** | Your answers to *"How do you feel today?"* drawn against the daily pollen levels of a station you choose, over the last week, month or year — one line per pollen type, filterable. Needs an account. |
-| **Alarms** | Up to ten alarms per install, each either a **daily report** (e.g. "at 08:00, Mon–Fri") or a **threshold alert** (e.g. "between 07:00 and 21:00, when birch or grasses reach High"). Delivered as push notifications on Android. |
+| **Alarms** | Up to ten alarms per install, each either a **daily report** (e.g. "at 08:00, Mon–Fri") or a **threshold alert** (e.g. "between 07:00 and 21:00, when birch or grasses reach High"). Delivered as push notifications on Android and iPhone. |
 | **Settings** | Default station, account (log in, log out, delete), language, Impressum, data-source attribution and version. |
 
 And throughout:
@@ -48,6 +48,10 @@ And throughout:
   coarse location fix; the coordinates never leave the device.
 - **Accounts without tracking** — email and password only, used for nothing but logging in. Readings,
   All stations and alarms need no account; alarms belong to the install, anonymously.
+- **Meadow design** — the app's own natural palette (cream, sage, forest green, pollen gold) in a
+  light and a dark theme that follow the phone's setting, the same on Android and iOS: serif titles
+  inside the content instead of a top bar, a frosted-glass tab bar the content scrolls behind,
+  skeletons while loading and illustrated cards for errors.
 - **Accessibility** — every severity is a word as well as a colour, colour palettes are checked for
   contrast in light and dark mode, and charts and maps have spoken descriptions.
 
@@ -73,7 +77,7 @@ flowchart LR
     app -- "REST / JSON" --> caddy --> server
     server --> db
     server -- "on demand,<br/>cached" --> meteo
-    server -- "FCM HTTP v1<br/>(data-only)" --> fcm -- push --> app
+    server -- "FCM HTTP v1<br/>(data, no text)" --> fcm -- "push (APNs on iPhone)" --> app
 ```
 
 ### The backend owns all upstream contact
@@ -93,8 +97,9 @@ what the server computed.
   needs it — a daily report due that minute or a threshold window that is open — through the same
   cache. Missed minutes are caught up for two minutes after a restart, never longer; each pollen
   type alerts at most once per alarm per Swiss day.
-- **"What happened", not text.** Pushes are data-only FCM messages (kind, station, levels); the
-  Android app words them in the user's language.
+- **"What happened", not text.** Pushes are FCM messages carrying data (kind, station, levels); the
+  app words them in the user's language — Android's messaging service, the iPhone's notification
+  extension. The iPhone part names only the fallback text shown if the wording cannot run.
 
 ### Modules
 
@@ -102,7 +107,7 @@ what the server computed.
 | --- | --- | --- |
 | [`androidApp`](androidApp) | Android application | The APK: `MainActivity`, the manifest, icons, build types and the backend address per build, Firebase config, Crashlytics mapping upload, R8 rules |
 | [`composeApp`](composeApp) | KMP library (Android, iOS) | All app code: UI, ViewModels, repositories, REST client, push service, platform actuals, all app tests |
-| [`theme`](theme) | KMP library (Android, iOS) | Material 3 colours and typography, plus the severity, species and map palettes |
+| [`theme`](theme) | KMP library (Android, iOS) | The Meadow theme: colour schemes, extended colours, bundled fonts and type scale, shapes, plus the severity, species and map palettes |
 | [`server`](server) | Kotlin/JVM (Ktor + Netty) | REST API, station / species / threshold domain, MeteoSwiss fetching, alarm scheduler, accounts and diary, PostgreSQL store |
 
 ### Inside the app
@@ -148,7 +153,7 @@ server/src/main/kotlin/ch/stenzel/tim/polleninfo/server/
 | `POST /devices`, `/devices/me/…` | Anonymous device registration, push address, alarms (CRUD) |
 | `POST /users`, `/users/session`, `/users/me/…` | Accounts, sessions, account deletion, diary |
 
-The full contract, with every status code, is in [`CLAUDE.md`](CLAUDE.md#rest-api).
+The full contract, with every status code, is in [`server/CLAUDE.md`](server/CLAUDE.md#rest-api).
 
 ---
 
@@ -157,9 +162,10 @@ The full contract, with every status code, is in [`CLAUDE.md`](CLAUDE.md#rest-ap
 | Area | Choice |
 | --- | --- |
 | Language | Kotlin 2.4 |
-| App UI | Compose Multiplatform 1.12, Material 3 |
+| App UI | Compose Multiplatform 1.12, Material 3 with the own "Meadow" theme (no dynamic colour); bundled fonts Fraunces and Plus Jakarta Sans (SIL Open Font License) |
 | App plumbing | Ktor Client, Koin, kotlinx.serialization, kotlinx-datetime, DataStore, Navigation Compose |
-| Android | AGP 9.4, minSdk 26, targetSdk 37, Firebase Cloud Messaging, Firebase Crashlytics (release builds only), Credential Manager |
+| Android | AGP 9.5, minSdk 26, targetSdk 37, Firebase Cloud Messaging, Firebase Crashlytics (release builds only), Credential Manager |
+| iPhone | SwiftUI host, Firebase Messaging and Crashlytics (Swift Package Manager; release builds only report), CrashKiOS for Kotlin crashes, a notification service extension |
 | Server | Ktor 3.6 on Netty, Exposed, HikariCP, Flyway, Bouncy Castle (Argon2id), Logback |
 | Database | PostgreSQL 18 |
 | Infrastructure | Docker Compose, Caddy, GitHub Actions, GHCR, Trivy, Dependabot |
@@ -174,7 +180,7 @@ The full contract, with every status code, is in [`CLAUDE.md`](CLAUDE.md#rest-ap
 - JDK 21 (Android Studio's bundled JBR works)
 - Android SDK (Android Studio)
 - Docker — Docker Desktop, OrbStack or Colima — for the development database and the server tests
-- Full Xcode only if you want to run the iOS tests (there is no iOS app project yet)
+- Full Xcode only for the iPhone app and the iOS tests
 
 ### Run the backend
 
@@ -214,9 +220,34 @@ adb shell pm grant ch.stenzel.tim.polleninfo.debug android.permission.ACCESS_LOC
 
 ### iOS
 
-The shared code compiles for `iosArm64` and `iosSimulatorArm64`, but the Xcode wrapper does not
-exist yet. The `Info.plist` keys and entitlements it will need are listed in
-[`CLAUDE.md`](CLAUDE.md#ios-wrapper-configuration).
+Open [`iosApp/iosApp.xcodeproj`](iosApp) in Xcode and run the `iosApp` scheme on an iPhone
+Simulator; the build compiles the shared Kotlin code itself. Debug ("PollenInfo (debug)") talks to
+`http://localhost:8080`, Release ("PollenInfo") always to `https://api.polleninfo.ch`.
+
+**On your own iPhone:**
+
+1. Add your Apple ID in Xcode → Settings → Accounts.
+2. Copy [`iosApp/Config/Local.xcconfig.example`](iosApp/Config/Local.xcconfig.example) to
+   `iosApp/Config/Local.xcconfig` (git-ignored) and set the team ID. Push notifications and the
+   App Group need the explicit App IDs of the maintainer's paid team
+   ([`deploy/README.md`](deploy/README.md#iphone-developer-portal-setup)); a free Apple ID
+   ("Personal Team") can no longer sign the app.
+3. For the debug build against your Mac, set `API_BASE_URL` there to the Mac's address in the same
+   Wi-Fi (e.g. `http:/$()/192.168.1.20:8080`) and run `./gradlew :server:run`. Release ignores it.
+4. Connect the iPhone, turn on Developer Mode (Settings → Privacy & Security), pick it as the run
+   destination and run. The first time, trust your developer profile under Settings → General →
+   VPN & Device Management.
+
+A Release build reports fatal crashes — Swift and shared Kotlin code — to Firebase Crashlytics
+(Debug builds never do; Settings → Privacy switches it off) and uploads its dSYM so the stack traces
+are readable. That upload needs network access; for an offline or quick Release set
+`POLLENINFO_UPLOAD_DSYMS = NO` in `Local.xcconfig`. CI and unsigned builds skip it. Setup and the
+manual check: [`deploy/README.md`](deploy/README.md#iphone-crash-reporting).
+
+A development install expires after a year; run it from Xcode again. The `Info.plist` keys, build configurations and build phases are described in
+[`.claude/rules/ios-wrapper.md`](.claude/rules/ios-wrapper.md#ios-wrapper-configuration). The iPhone-only behaviour no automated test
+reaches is checked by hand with [`iosApp/CHECKLIST.md`](iosApp/CHECKLIST.md), on the Simulator and
+on a real iPhone.
 
 ---
 
@@ -229,6 +260,7 @@ exist yet. The `Info.plist` keys and entitlements it will need are listed in
 | Both | `./gradlew :composeApp:testAndroidHostTest :server:test` |
 | iOS sources compile | `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` |
 | Translations complete | `./gradlew :composeApp:checkTranslations` |
+| Android Lint, warnings fail | `./gradlew :androidApp:lintRelease` |
 
 - App tests live in `commonTest` only, so they run on every target. Repositories are tested through
   a real `HttpClient` on Ktor's `MockEngine`; ViewModels under virtual time with hand-written fakes —
@@ -242,8 +274,20 @@ exist yet. The `Info.plist` keys and entitlements it will need are listed in
 
 ## CI
 
-CI is GitHub Actions, one workflow per shipped artifact. Today that is the backend:
-[`.github/workflows/server.yml`](.github/workflows/server.yml).
+CI is GitHub Actions, one workflow per shipped artifact: the backend's
+[`.github/workflows/server.yml`](.github/workflows/server.yml) (below), the Android app's
+[`.github/workflows/android.yml`](.github/workflows/android.yml), whose gate `android-tests` runs the
+app tests, the translation check, Android Lint, a debug and an unsigned release build, and checks that cleartext,
+local-network access and "crash reports off" exist only in the debug build, and the iPhone app's
+[`.github/workflows/ios.yml`](.github/workflows/ios.yml), whose gate `ios-tests` runs the shared
+tests on an iOS Simulator and builds the Xcode wrapper unsigned in Debug and Release (pinned macOS
+runner and Xcode). All three run on every pull request into `develop` or `main` and every push to
+`main`; `.github/scripts/changed-components.sh` decides which gates actually run, and its self-test
+`changed-components-test.sh` runs first in every workflow. Required checks: `Test, build and
+scan`, `android-tests`, `ios-tests` ([CI](deploy/README.md#ci)). A push to `main` that changed the app also builds a **signed**
+APK and app bundle (version code = commit count) and publishes them with the R8 mapping as a GitHub
+prerelease `android-v<versionName>-<versionCode>` ([signing](deploy/README.md#android-release-signing),
+[cutting a release](deploy/README.md#cutting-a-release)).
 
 ```mermaid
 flowchart LR
@@ -267,16 +311,16 @@ flowchart LR
 
 Ground rules for every workflow:
 
-- **Least privilege** — `contents: read` by default; only the publishing job gets more.
+- **Least privilege** — `contents: read` by default; only the publishing jobs get more.
 - **Every action pinned by full commit SHA**, shared JDK/Gradle setup in the composite action
   [`.github/actions/setup-jvm`](.github/actions/setup-jvm) (with Gradle wrapper validation).
 - **Dependabot** ([`.github/dependabot.yml`](.github/dependabot.yml)) proposes weekly updates for the
   Gradle catalog, the image's base, the action pins and the Caddy / Postgres tags in `deploy/`.
-- **No repository-wide secrets** — the server pipeline uses only the workflow's own `GITHUB_TOKEN`.
-  The planned `android.yml` (Play internal testing) and `ios.yml` (TestFlight) will run on release
-  tags and keep their store credentials in GitHub Environments with required reviewers.
+- **No repository-wide secrets** — the signing key lives in the GitHub Environment
+  `android-release`, usable only from `main`; store credentials (Play, TestFlight, later) will
+  additionally need required reviewers.
 
-Details: [deploy/README.md → CI](deploy/README.md#ci-githubworkflowsserveryml).
+Details: [deploy/README.md → CI](deploy/README.md#ci).
 
 ---
 
@@ -350,7 +394,9 @@ The runbook covers the rest step by step:
 
 ## Further reading
 
-- [`CLAUDE.md`](CLAUDE.md) — the implementation guide: conventions for building features, the full
-  REST API contract, server rules and the invariants to keep.
+- [`CLAUDE.md`](CLAUDE.md) — the implementation guide: core rules, commands, git workflow and where
+  the rest lives: [`composeApp/CLAUDE.md`](composeApp/CLAUDE.md) (app conventions),
+  [`server/CLAUDE.md`](server/CLAUDE.md) (REST API contract, server rules), `.claude/rules/`
+  (path-scoped topics) and `.claude/skills/` (step-by-step procedures).
 - [`deploy/README.md`](deploy/README.md) — the operations runbook.
 - [MeteoSwiss pollen open data documentation](https://opendatadocs.meteoswiss.ch/a-data-groundbased/a7-pollen-stations)

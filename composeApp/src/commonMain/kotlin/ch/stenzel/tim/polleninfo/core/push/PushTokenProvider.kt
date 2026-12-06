@@ -9,16 +9,9 @@ package ch.stenzel.tim.polleninfo.core.push
 interface PushTokenProvider {
 
     /**
-     * [PushTokenResult.Unavailable] means this platform cannot receive push at all, which is a
-     * permanent answer. A transient failure to obtain a token — no network, Play services busy —
-     * is thrown instead, so the caller treats it as an error worth retrying.
+     * This install's current push address. Every supported platform can receive push, so there is
+     * always one; a failure to obtain it — no network, Play services or APNs busy — is thrown, so
+     * the caller treats it as an error worth retrying.
      */
-    suspend fun token(): PushTokenResult
-}
-
-sealed interface PushTokenResult {
-    data class Available(val token: String) : PushTokenResult
-
-    /** Push is not supported here: iOS until the APNs leg exists. */
-    data object Unavailable : PushTokenResult
+    suspend fun token(): String
 }

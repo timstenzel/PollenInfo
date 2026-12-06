@@ -3,12 +3,20 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidKotlinMultiplatformLibrary)
+    // Gives the KMP library plugin lint tasks for androidMain, so :androidApp:lintRelease
+    // (checkDependencies) analyses this module too — without it the module is silently skipped.
+    alias(libs.plugins.androidLint)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlinSerialization)
 }
 
 kotlin {
+    // Any Kotlin compiler warning fails the build, locally and in CI, for every target.
+    compilerOptions {
+        allWarningsAsErrors.set(true)
+    }
+
     // The shared code as an Android library; the APK is :androidApp. The namespace differs from the
     // app's, so the library's own `R` (notification channel names, the notification icon) is
     // `ch.stenzel.tim.polleninfo.shared.R`.
@@ -37,6 +45,10 @@ kotlin {
         iosTarget.binaries.framework {
             baseName = "ComposeApp"
             isStatic = true
+            // Export only the entry point to Swift (see the file); the link task re-runs when it changes.
+            val entryPoints = file("objc-entry-points.txt")
+            binaryOption("objcExportEntryPointsPath", entryPoints.absolutePath)
+            linkTaskProvider.configure { inputs.file(entryPoints) }
         }
     }
 
@@ -55,6 +67,9 @@ kotlin {
             // The multiplatform `NavigationBackHandler`, so the alarm editor's system back can ask
             // about unsaved changes on both platforms.
             implementation(libs.navigationevent.compose)
+            // Blurs the tab content behind the glass bottom bar.
+            implementation(libs.haze)
+            implementation(libs.haze.blur)
 
             implementation(libs.navigation.compose)
 
@@ -118,6 +133,10 @@ kotlin {
 
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
+            // Unhandled Kotlin exceptions as fatal Crashlytics crashes with Kotlin frames. Its
+            // Crashlytics symbols are resolved when the app links the SDK (static framework); the
+            // notification extension, which links no Firebase, never reaches them.
+            implementation(libs.crashkios.crashlytics)
         }
     }
 }
