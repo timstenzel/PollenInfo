@@ -45,7 +45,7 @@ module. Code moves to `core/<area>` (same `data/`/`domain/` layering) once a sec
 | `ui/severity`, `ui/species`, `ui/feeling`, `ui/format`, `ui/error`, `ui/password` | Shared composables and wording: `SeverityBar`, `SeverityGauge`, `SpeciesTile`/`SpeciesTileGrid`/`SpeciesListHeading`, `ReadingAgePill`, `speciesColor`/`speciesName`/`speciesIcon`, `Feeling.label()`/`icon()`, `DateWording`, `ResourceText`, `AppError.message()`, `PasswordField` |
 | `ui/layout` | `TabScreenFrame`, `ScreenFrame` (non-tab), `GlassBar`, `ScreenHeader`, `TabCenteredContent`, `TabPullToRefreshBox`, `LocalBottomBarPadding`, `MeadowCard` (raised card with Figma's card shadow) |
 | `ui/selection` | `SegmentedToggle` (single choice as a pill, e.g. Week/Month/Year), `DropdownPill` (compact dropdown in a row of controls; its label is only spoken), `MeadowFilterChip` + `ChipLabel` (pill chips, filled `primary` when selected, no check mark), `MeadowCheckbox` (the box only; the row around it is `toggleable` with `Role.Checkbox`) |
-| `ui/field` | `SelectField` (label above value on raised with a hairline edge and a trailing icon, for values picked from a menu or picker; red edge and label on error), `MeadowTextField` (the same box for typed text: `primary` 2 dp edge while focused, hint or error below; `PasswordField` builds on it) |
+| `ui/field` | `SelectField` (label above value on raised with a hairline edge and a trailing icon, for values picked from a menu or picker; red edge and label on error), `MeadowTextField` (the same box for typed text in a `TextFieldState`: `primary` 2 dp edge while focused, hint or error below, `readOnly` dimmed like disabled; with an `obfuscation` mode a `BasicSecureTextField`, which `PasswordField` builds on, its eye switching `Visible`/`Hidden`) |
 | `ui/status` | `StatusCard` + `StatusTone` (error, empty and gate states; `Neutral` adds pollen-gold grains (`grains = true` on any tone, e.g. Alarms' notifications gate), `centered = false` for a gate that lists points), `Banner` (warning that is not an error; `icon = null` for a caution, `iconTint = error` for a failed action, e.g. Account's log-in error), `ShimmerBox` + `SkeletonBlock`/`SkeletonCanvas` (loading skeletons) |
 | `ui/button`, `ui/dialog` | `PillButton` + `PillButtonStyle`; `ConfirmDialog` + `DialogTone` |
 
@@ -108,6 +108,18 @@ get(API_BASE_URL)) }`) so tests point them at a `MockEngine` host.
   without a lambda. Anything the screen keeps showing (e.g. `saveError`) is state.
 - Form rules belong in a pure, unit-tested state class (`AlarmFormState`, `AccountFormState`);
   field changes are ignored while saving, and a save sends the form as it was when tapped.
+- **Typed text lives in a `TextFieldState` owned by the ViewModel** (the state-based text field;
+  the `value`/`onValueChange` ones are deprecated since Compose 1.13): `AccountViewModel.email`/
+  `password`/`confirmation`, `DeleteAccountViewModel.password`. The ViewModel follows the text with
+  `snapshotFlow` (into `AccountFormState`, clearing the error on each edit), reads the fields' text
+  itself when the user submits, and fills or clears them with `setTextAndPlaceCursorAtEnd`/`clearText`.
+  While saving, the fields are `readOnly`. Tests type with `commonTest`'s `TextFieldState.type(text)`
+  (an applied snapshot, so `snapshotFlow` sees it) and then advance the dispatcher.
+- **Passwords use `BasicSecureTextField`** (through `MeadowTextField(obfuscation = …)`), the
+  recommended replacement. Known and **accepted** by the maintainer (2026-12-06): on iOS the secure
+  field gives its plain text to the accessibility tree even while hidden, so VoiceOver can read a
+  hidden password aloud (the old `PasswordVisualTransformation` gave dots). Don't swap in an
+  `OutputTransformation` mask to fix it without asking.
 
 ## Persistence on the device
 

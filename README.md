@@ -162,9 +162,9 @@ The full contract, with every status code, is in [`server/CLAUDE.md`](server/CLA
 | Area | Choice |
 | --- | --- |
 | Language | Kotlin 2.4 |
-| App UI | Compose Multiplatform 1.12, Material 3 with the own "Meadow" theme (no dynamic colour); bundled fonts Fraunces and Plus Jakarta Sans (SIL Open Font License) |
+| App UI | Compose Multiplatform 1.13, Material 3 1.13 with the own "Meadow" theme (no dynamic colour); bundled fonts Fraunces and Plus Jakarta Sans (SIL Open Font License) |
 | App plumbing | Ktor Client, Koin, kotlinx.serialization, kotlinx-datetime, DataStore, Navigation Compose |
-| Android | AGP 9.5, minSdk 26, targetSdk 37, Firebase Cloud Messaging, Firebase Crashlytics (release builds only), Credential Manager |
+| Android | AGP 9.5, minSdk 26, compileSdk 37.1, targetSdk 37, Firebase Cloud Messaging, Firebase Crashlytics (release builds only), Credential Manager |
 | iPhone | SwiftUI host, Firebase Messaging and Crashlytics (Swift Package Manager; release builds only report), CrashKiOS for Kotlin crashes, a notification service extension |
 | Server | Ktor 3.6 on Netty, Exposed, HikariCP, Flyway, Bouncy Castle (Argon2id), Logback |
 | Database | PostgreSQL 18 |

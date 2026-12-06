@@ -92,14 +92,13 @@ fun DeleteAccountScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             PasswordField(
-                value = uiState.password,
-                onValueChange = viewModel::onPasswordChanged,
+                state = viewModel.password,
                 label = Res.string.account_password_label,
                 visible = uiState.passwordVisible,
                 onToggleVisible = viewModel::onPasswordVisibilityToggled,
                 showLabel = Res.string.account_show_password,
                 hideLabel = Res.string.account_hide_password,
-                enabled = !uiState.isDeleting,
+                readOnly = uiState.isDeleting,
                 isError = uiState.error != null,
             )
             uiState.error?.let { error ->

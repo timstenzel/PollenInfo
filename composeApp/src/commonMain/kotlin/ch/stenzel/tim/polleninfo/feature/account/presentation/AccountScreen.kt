@@ -165,10 +165,9 @@ private fun AccountForm(uiState: AccountUiState, viewModel: AccountViewModel) {
 
     Column(verticalArrangement = Arrangement.spacedBy(FIELD_GAP)) {
         MeadowTextField(
-            value = form.email,
-            onValueChange = viewModel::onEmailChanged,
+            state = viewModel.email,
             label = stringResource(Res.string.account_email_label),
-            enabled = enabled,
+            readOnly = !enabled,
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next,
@@ -178,14 +177,13 @@ private fun AccountForm(uiState: AccountUiState, viewModel: AccountViewModel) {
             modifier = Modifier.semantics { contentType = ContentType.EmailAddress + ContentType.Username },
         )
         PasswordField(
-            value = form.password,
-            onValueChange = viewModel::onPasswordChanged,
+            state = viewModel.password,
             label = Res.string.account_password_label,
             visible = form.passwordVisible,
             onToggleVisible = viewModel::onPasswordVisibilityToggled,
             showLabel = Res.string.account_show_password,
             hideLabel = Res.string.account_hide_password,
-            enabled = enabled,
+            readOnly = !enabled,
             // The limits are the registration's; a login takes whatever password the account has.
             isError = registering && form.passwordTooLong,
             supportingText = when {
@@ -224,14 +222,13 @@ private fun RegisterFields(uiState: AccountUiState, viewModel: AccountViewModel)
     val form = uiState.form
     val enabled = !uiState.isSubmitting
     PasswordField(
-        value = form.confirmation,
-        onValueChange = viewModel::onConfirmationChanged,
+        state = viewModel.confirmation,
         label = Res.string.account_confirmation_label,
         visible = form.confirmationVisible,
         onToggleVisible = viewModel::onConfirmationVisibilityToggled,
         showLabel = Res.string.account_show_confirmation,
         hideLabel = Res.string.account_hide_confirmation,
-        enabled = enabled,
+        readOnly = !enabled,
         isError = form.passwordsMismatch,
         supportingText = if (form.passwordsMismatch) stringResource(Res.string.account_passwords_mismatch) else null,
         imeAction = ImeAction.Done,
