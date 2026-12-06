@@ -22,7 +22,10 @@ kotlin {
     // `ch.stenzel.tim.polleninfo.shared.R`.
     android {
         namespace = "ch.stenzel.tim.polleninfo.shared"
-        compileSdk = 37
+        // 37.1: Compose 1.13's AndroidX libraries need the API 37 minor release to compile against.
+        compileSdk {
+            version = release(37) { minorApiLevel = 1 }
+        }
         minSdk = 26
 
         compilerOptions {

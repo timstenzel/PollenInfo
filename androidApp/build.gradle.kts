@@ -43,7 +43,10 @@ val releaseSigning: Map<String, String>? = listOf(
 
 android {
     namespace = "ch.stenzel.tim.polleninfo"
-    compileSdk = 37
+    // 37.1: Compose 1.13's AndroidX libraries need the API 37 minor release to compile against.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "ch.stenzel.tim.polleninfo"

@@ -42,27 +42,28 @@ deprecation; nothing changes for users.
 
 ### Implementation steps
 
-- [ ] In `gradle/libs.versions.toml`, raise `composeMultiplatform` to 1.13.0 and `composeMaterial3` to 1.13.0
-- [ ] Import `androidx.compose.material3.ExposedDropdownMenu` in `StationPickerContent.kt` and `AlarmEditorScreen.kt`
-- [ ] In `AlarmEditorParts.kt`, rename `clockDialUnselectedContentColor` → `clockDialContentColor`, `timeSelectorUnselectedContainerColor` → `timeSelectorContainerColor`, `timeSelectorUnselectedContentColor` → `timeSelectorContentColor` (same colours)
-- [ ] Fix whatever else 1.13 forces (new deprecations, lint findings)
-- [ ] Check that Compose 1.13 still has no `iosX64` target; update the root `CLAUDE.md` ("no `iosX64` in CMP 1.12") and `README.md` ("Compose Multiplatform 1.12") to 1.13
-- [ ] For the handover: Dependabot's #27 and #29 can be closed after the merge
+- [x] In `gradle/libs.versions.toml`, raise `composeMultiplatform` to 1.13.0 and `composeMaterial3` to 1.13.0 *(`composeMultiplatform = "1.13.0"`, `composeMaterial3 = "1.13.0"`)*
+- [x] Import `androidx.compose.material3.ExposedDropdownMenu` in `StationPickerContent.kt` and `AlarmEditorScreen.kt`
+- [x] In `AlarmEditorParts.kt`, rename `clockDialUnselectedContentColor` → `clockDialContentColor`, `timeSelectorUnselectedContainerColor` → `timeSelectorContainerColor`, `timeSelectorUnselectedContentColor` → `timeSelectorContentColor` (same colours)
+- [x] Fix whatever else 1.13 forces (new deprecations, lint findings) *(no new deprecation or lint finding; the compileSdk raise below)*
+- [x] Raise compileSdk from 37 to 37.1 (`compileSdk { version = release(37) { minorApiLevel = 1 } }`) in `:androidApp`, `:composeApp` and `:theme`, forced by Compose 1.13's AndroidX libraries (AAR metadata check); targetSdk stays 37; README names it *(AGP installed SDK Platform 37.1 by itself on the first build)*
+- [x] Check that Compose 1.13 still has no `iosX64` target; update the root `CLAUDE.md` ("no `iosX64` in CMP 1.12") and `README.md` ("Compose Multiplatform 1.12") to 1.13 *(`ui-1.13.0.module` lists `ios_arm64`, `ios_simulator_arm64`, `macos_arm64` only)*
+- [x] For the handover: Dependabot's #27 and #29 can be closed after the merge
 
 ### Acceptance criteria
 
-- [ ] The catalog declares `composeMultiplatform = "1.13.0"` and `composeMaterial3 = "1.13.0"`
-- [ ] `./gradlew help --warning-mode all --no-configuration-cache` (fresh daemon) prints no deprecation other than KGP's `KotlinNativeBundleArtifactsTypes`
-- [ ] On an Android emulator: the station picker dropdown (Change station) and the alarm editor's station dropdown and time picker open and work, colours as before in light and dark (screenshots)
-- [ ] The debug APK installs and starts and shows Home (screenshot or accessibility tree)
-- [ ] `grep -rn 'CMP 1.12\|Compose Multiplatform 1.12' CLAUDE.md README.md composeApp/CLAUDE.md .claude` finds nothing
+- [x] The catalog declares `composeMultiplatform = "1.13.0"` and `composeMaterial3 = "1.13.0"` *(`gradle/libs.versions.toml:4,6`)*
+- [x] `./gradlew help --warning-mode all --no-configuration-cache` (fresh daemon) prints no deprecation other than KGP's `KotlinNativeBundleArtifactsTypes` *(fresh daemon: only `KotlinNativeBundleArtifactsTypes`; BUILD SUCCESSFUL)*
+- [x] On an Android emulator: the station picker dropdown (Change station) and the alarm editor's station dropdown and time picker open and work, colours as before in light and dark (screenshots) *(Medium_Phone_37: Change station's dropdown opens under the field and picks Bern, light and dark (`captures/compose-1-13/02-compose-1-13/02-station-dropdown-light.png`, `03-station-dropdown-dark.png`); the alarm editor's station dropdown opens (`04-alarm-station-dropdown.png`); its time picker in light and dark (`05-time-picker-light.png`, `06-time-picker-dark.png`): hour box `#CFE3BF`/`#25442E` = `primaryContainer`, minutes box and dial `#E7E8D6`/`#0A110C` = `surfaceContainerHighest`, as the renamed parameters set them)*
+- [x] The debug APK installs and starts and shows Home (screenshot or accessibility tree) *(installed, Home shows Basel, no app entry in `logcat -b crash`: `01-home-light.png`/`.xml`)*
+- [x] `grep -rn 'CMP 1.12\|Compose Multiplatform 1.12' CLAUDE.md README.md composeApp/CLAUDE.md .claude` finds nothing *(exit 1, no output)*
 
 ### Quality gates
 
-- [ ] `./gradlew :composeApp:testAndroidHostTest :server:test` passes
-- [ ] `./gradlew :composeApp:iosSimulatorArm64Test` passes
-- [ ] `./gradlew :composeApp:checkTranslations` passes
-- [ ] `./gradlew :androidApp:lintRelease` passes
-- [ ] `./gradlew :androidApp:assembleDebug` and `./gradlew :androidApp:assembleRelease -Ppolleninfo.uploadCrashlyticsMapping=false` succeed
-- [ ] The unsigned Debug and Release iOS Simulator `xcodebuild`s succeed with no new warning
-- [ ] Both debug-only merged-manifest `grep -l` commands list only debug manifests
+- [x] `./gradlew :composeApp:testAndroidHostTest :server:test` passes *(`--rerun-tasks`, Docker up: app 824 + server 517 tests, 0 failures)*
+- [x] `./gradlew :composeApp:iosSimulatorArm64Test` passes *(824 tests, 0 failures)*
+- [x] `./gradlew :composeApp:checkTranslations` passes
+- [x] `./gradlew :androidApp:lintRelease` passes *(no finding)*
+- [x] `./gradlew :androidApp:assembleDebug` and `./gradlew :androidApp:assembleRelease -Ppolleninfo.uploadCrashlyticsMapping=false` succeed
+- [x] The unsigned Debug and Release iOS Simulator `xcodebuild`s succeed with no new warning *(both BUILD SUCCEEDED; only Xcode's `appintentsmetadataprocessor` note)*
+- [x] Both debug-only merged-manifest `grep -l` commands list only debug manifests *(each lists only `merged_manifest/debug/…`)*

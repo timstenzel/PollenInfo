@@ -87,6 +87,8 @@ dropdown import and the renamed time picker colours. Nothing changes for users.
 - Changing a `TextFieldState` in code (`setTextAndPlaceCursorAtEnd`, `clearText`) bypasses input
   transformations; the ViewModels observe the text with `snapshotFlow`. Tests that type into a state
   outside composition apply the change in a snapshot so `snapshotFlow` sees it.
+- Compose 1.13's AndroidX libraries require compileSdk 37.1 (found by the AAR metadata check during
+  the update): the three Android modules compile against 37.1; targetSdk stays 37.
 - **Accepted iOS bug (maintainer, 2026-12-06):** on iOS (Compose 1.12.2 and 1.13.0)
   `BasicSecureTextField` gives its plain text to the accessibility tree even while hidden, so
   VoiceOver can read a hidden password aloud; the old `PasswordVisualTransformation` gave dots. A mask
