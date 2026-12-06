@@ -87,5 +87,10 @@ dropdown import and the renamed time picker colours. Nothing changes for users.
 - Changing a `TextFieldState` in code (`setTextAndPlaceCursorAtEnd`, `clearText`) bypasses input
   transformations; the ViewModels observe the text with `snapshotFlow`. Tests that type into a state
   outside composition apply the change in a snapshot so `snapshotFlow` sees it.
+- **Accepted iOS bug (maintainer, 2026-12-06):** on iOS (Compose 1.12.2 and 1.13.0)
+  `BasicSecureTextField` gives its plain text to the accessibility tree even while hidden, so
+  VoiceOver can read a hidden password aloud; the old `PasswordVisualTransformation` gave dots. A mask
+  through an `OutputTransformation` avoids it, but the maintainer chose the secure text field as the
+  recommended replacement and accepts the bug.
 - `iosApp/CHECKLIST.md` rows 25, 27 and 28 cover typing on iOS (a Compose dialog once scrambled
   input there; the deletion is a screen of its own since).
