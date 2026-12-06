@@ -171,7 +171,7 @@ throws on non-2xx) → `upstream/PollenCsvParser` → `measurement/TtlCache` →
 
 ## Persistence
 
-- PostgreSQL 18 (`postgres:18.6` — same tag in `deploy/compose*.yaml` and `TestPostgres.IMAGE`,
+- PostgreSQL 19 (`postgres:19.0` — same tag in `deploy/compose*.yaml` and `TestPostgres.IMAGE`,
   checked by `DeployFilesTest`), Exposed 1.x DSL, HikariCP (`POOL_SIZE` 5). Imports: tables,
   operators and statement builders from `org.jetbrains.exposed.v1.core`; `Database`, queries and
   `transaction` from `…v1.jdbc`; `timestampWithTimeZone`/`time`/`date` from `…v1.javatime`;
