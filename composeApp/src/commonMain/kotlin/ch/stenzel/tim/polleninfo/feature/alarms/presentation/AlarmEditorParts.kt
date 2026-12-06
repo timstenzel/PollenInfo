@@ -266,13 +266,13 @@ internal fun TimeField(
                         colors = TimePickerDefaults.colors(
                             clockDialColor = colors.surfaceContainerHighest,
                             clockDialSelectedContentColor = colors.onPrimary,
-                            clockDialUnselectedContentColor = colors.onSurface,
+                            clockDialContentColor = colors.onSurface,
                             selectorColor = colors.primary,
                             containerColor = colors.surfaceContainerLowest,
                             timeSelectorSelectedContainerColor = colors.primaryContainer,
-                            timeSelectorUnselectedContainerColor = colors.surfaceContainerHighest,
+                            timeSelectorContainerColor = colors.surfaceContainerHighest,
                             timeSelectorSelectedContentColor = colors.onPrimaryContainer,
-                            timeSelectorUnselectedContentColor = colors.onSurface,
+                            timeSelectorContentColor = colors.onSurface,
                         ),
                     )
                     Spacer(Modifier.height(4.dp))

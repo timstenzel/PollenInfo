@@ -22,7 +22,9 @@ paths:
   it together with its table-driven self-test `changed-components-test.sh`**, which every
   workflow's `changes` job runs first — bash 3.2, run it locally). Server gate:
   `.github/workflows/server.yml` (`Test, build and scan`: server tests, image, Trivy; publishes on
-  `main`). Android gate: `.github/workflows/android.yml` (`android-tests`: app tests,
+  `main`). **Trivy runs with `cache: false`**: its ~1 GiB-per-day database entries filled the
+  repository's 10 GB Actions cache and evicted Gradle's, so every Gradle run started cold and
+  failed whenever a package repository hiccuped; keep large caches out of the Actions cache. Android gate: `.github/workflows/android.yml` (`android-tests`: app tests,
   `checkTranslations`, `:androidApp:lintRelease`, debug and unsigned release build, the two
   debug-only merged-manifest `grep`s of
   `composeApp/CLAUDE.md` and `.claude/rules/push-and-crash.md`). iOS gate: `.github/workflows/ios.yml`

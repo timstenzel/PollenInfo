@@ -32,7 +32,7 @@ holds the rules for every task; the rules for one area live beside it (see
 config, debug manifest, `BuildConfig.API_BASE_URL`, `google-services.json`, R8 rules) ·
 `:composeApp` (KMP library: all app code and all app tests) · `:theme` (KMP library: Material 3
 theme and palettes) · `:server` (Ktor/Netty, PostgreSQL). Package root:
-`ch.stenzel.tim.polleninfo`. iOS targets: `iosArm64`, `iosSimulatorArm64` (no `iosX64` in CMP 1.12).
+`ch.stenzel.tim.polleninfo`. iOS targets: `iosArm64`, `iosSimulatorArm64` (Compose Multiplatform 1.13 has no `iosX64`).
 
 AGP 9 rejects the application plugin in a KMP module, hence the separate `:androidApp` (AGP's
 built-in Kotlin). Both libraries use `com.android.kotlin.multiplatform.library` with Android

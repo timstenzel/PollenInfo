@@ -7,6 +7,7 @@ import ch.stenzel.tim.polleninfo.core.session.FakeSessionRepository
 import ch.stenzel.tim.polleninfo.core.session.domain.model.InvalidCredentialsException
 import ch.stenzel.tim.polleninfo.core.session.domain.model.SignedOutException
 import ch.stenzel.tim.polleninfo.core.session.testSession
+import ch.stenzel.tim.polleninfo.core.ui.field.type
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -58,7 +59,8 @@ class DeleteAccountViewModelTest {
         val (viewModel, events) = viewModelWithEvents()
 
         val state = viewModel.uiState.value
-        assertEquals("", state.password)
+        assertEquals("", viewModel.password.text.toString())
+        assertFalse(state.hasPassword)
         assertFalse(state.canDelete)
         viewModel.onDeleteConfirmed()
         advanceUntilIdle()
@@ -77,11 +79,11 @@ class DeleteAccountViewModelTest {
     }
 
     @Test
-    fun `isDeleting is set while the deletion runs and edits and repeated taps are ignored`() = runTest {
+    fun `isDeleting is set while the deletion runs and later text and repeated taps are not sent`() = runTest {
         val gate = CompletableDeferred<Unit>()
         sessions.deleteGate = gate
         val (viewModel, _) = viewModelWithEvents()
-        viewModel.onPasswordChanged("correct horse")
+        viewModel.password.type("correct horse")
 
         viewModel.onDeleteConfirmed()
         advanceUntilIdle()
@@ -89,9 +91,10 @@ class DeleteAccountViewModelTest {
         val state = viewModel.uiState.value
         assertTrue(state.isDeleting)
         assertFalse(state.canDelete)
-        viewModel.onPasswordChanged("other")
+        // The field is read-only while deleting; a change in code must not reach the request either.
+        viewModel.password.type("other")
+        advanceUntilIdle()
         viewModel.onDeleteConfirmed()
-        assertEquals("correct horse", viewModel.uiState.value.password)
 
         gate.complete(Unit)
         advanceUntilIdle()
@@ -103,7 +106,7 @@ class DeleteAccountViewModelTest {
         val gate = CompletableDeferred<Unit>()
         sessions.deleteGate = gate
         val (viewModel, _) = viewModelWithEvents()
-        viewModel.onPasswordChanged("correct horse")
+        viewModel.password.type("correct horse")
         viewModel.onDeleteConfirmed()
         advanceUntilIdle()
 
@@ -119,7 +122,7 @@ class DeleteAccountViewModelTest {
     @Test
     fun `a successful deletion forgets the password and is done once`() = runTest {
         val (viewModel, events) = viewModelWithEvents()
-        viewModel.onPasswordChanged("correct horse")
+        viewModel.password.type("correct horse")
 
         viewModel.onDeleteConfirmed()
         advanceUntilIdle()
@@ -127,7 +130,7 @@ class DeleteAccountViewModelTest {
         // The fake logs out on success, so the session ending must not send a second Done.
         assertEquals(listOf("correct horse"), sessions.deletions)
         assertEquals(listOf<DeleteAccountEvent>(DeleteAccountEvent.Done), events)
-        assertEquals("", viewModel.uiState.value.password)
+        assertEquals("", viewModel.password.text.toString())
         assertNull(sessions.current)
     }
 
@@ -135,7 +138,7 @@ class DeleteAccountViewModelTest {
     fun `a wrong password stays with its error until the next edit`() = runTest {
         sessions.deleteResult = Result.Failure(InvalidCredentialsException())
         val (viewModel, events) = viewModelWithEvents()
-        viewModel.onPasswordChanged("wrong horse")
+        viewModel.password.type("wrong horse")
 
         viewModel.onDeleteConfirmed()
         advanceUntilIdle()
@@ -143,10 +146,11 @@ class DeleteAccountViewModelTest {
         var state = viewModel.uiState.value
         assertFalse(state.isDeleting)
         assertEquals(AppError.InvalidCredentials, state.error)
-        assertEquals("wrong horse", state.password)
+        assertEquals("wrong horse", viewModel.password.text.toString())
         assertEquals(emptyList(), events)
 
-        viewModel.onPasswordChanged("correct horse")
+        viewModel.password.type("correct horse")
+        advanceUntilIdle()
         state = viewModel.uiState.value
         assertNull(state.error)
         assertTrue(state.canDelete)
@@ -156,7 +160,7 @@ class DeleteAccountViewModelTest {
     fun `a transport failure stays with Network`() = runTest {
         sessions.deleteResult = Result.Failure(IOException("offline"))
         val (viewModel, events) = viewModelWithEvents()
-        viewModel.onPasswordChanged("correct horse")
+        viewModel.password.type("correct horse")
 
         viewModel.onDeleteConfirmed()
         advanceUntilIdle()
@@ -169,7 +173,7 @@ class DeleteAccountViewModelTest {
     fun `a session the backend no longer knows is done`() = runTest {
         sessions.deleteResult = Result.Failure(SignedOutException())
         val (viewModel, events) = viewModelWithEvents()
-        viewModel.onPasswordChanged("correct horse")
+        viewModel.password.type("correct horse")
 
         viewModel.onDeleteConfirmed()
         sessions.current = null
@@ -182,13 +186,13 @@ class DeleteAccountViewModelTest {
     @Test
     fun `logging out elsewhere is done and forgets the password`() = runTest {
         val (viewModel, events) = viewModelWithEvents()
-        viewModel.onPasswordChanged("correct horse")
+        viewModel.password.type("correct horse")
 
         sessions.current = null
         advanceUntilIdle()
 
         assertEquals(listOf<DeleteAccountEvent>(DeleteAccountEvent.Done), events)
-        assertEquals("", viewModel.uiState.value.password)
+        assertEquals("", viewModel.password.text.toString())
         assertEquals(emptyList(), sessions.deletions)
     }
 }

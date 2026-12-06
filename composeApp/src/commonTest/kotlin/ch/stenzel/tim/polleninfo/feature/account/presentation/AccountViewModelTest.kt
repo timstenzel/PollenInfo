@@ -7,6 +7,7 @@ import ch.stenzel.tim.polleninfo.core.result.Result
 import ch.stenzel.tim.polleninfo.core.session.FakeSessionRepository
 import ch.stenzel.tim.polleninfo.core.session.domain.model.EmailTakenException
 import ch.stenzel.tim.polleninfo.core.session.domain.model.InvalidCredentialsException
+import ch.stenzel.tim.polleninfo.core.ui.field.type
 import ch.stenzel.tim.polleninfo.feature.account.domain.model.AccountMode
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -48,9 +49,9 @@ class AccountViewModelTest {
     private fun viewModel(mode: AccountMode = AccountMode.REGISTER) = AccountViewModel(mode, sessions, credentials)
 
     private fun AccountViewModel.fillValidRegistration() {
-        onEmailChanged("tim@example.com")
-        onPasswordChanged("correct horse")
-        onConfirmationChanged("correct horse")
+        email.type("tim@example.com")
+        password.type("correct horse")
+        confirmation.type("correct horse")
         onConsentChanged(true)
     }
 
@@ -84,7 +85,7 @@ class AccountViewModelTest {
     }
 
     @Test
-    fun `isSubmitting holds while the registration is in flight and the fields are frozen`() = runTest {
+    fun `isSubmitting holds while the registration is in flight and the consent is frozen`() = runTest {
         sessions.registerGate = CompletableDeferred()
         val viewModel = viewModel()
         viewModel.fillValidRegistration()
@@ -95,13 +96,46 @@ class AccountViewModelTest {
         val submitting = viewModel.uiState.value
         assertTrue(submitting.isSubmitting)
         assertFalse(submitting.canSubmit)
-        viewModel.onEmailChanged("other@example.com")
         viewModel.onConsentChanged(false)
-        assertEquals("tim@example.com", viewModel.uiState.value.form.email)
+        viewModel.onModeChanged(AccountMode.LOGIN)
         assertTrue(viewModel.uiState.value.form.consent)
+        assertEquals(AccountMode.REGISTER, viewModel.uiState.value.form.mode)
 
         sessions.registerGate?.complete(Unit)
         advanceUntilIdle()
+    }
+
+    @Test
+    fun `a registration sends the text as it was when tapped`() = runTest {
+        sessions.registerGate = CompletableDeferred()
+        val viewModel = viewModel()
+        viewModel.fillValidRegistration()
+
+        viewModel.submit()
+        runCurrent()
+        // The fields are read-only while submitting; a change in code must not reach the request either.
+        viewModel.email.type("other@example.com")
+        viewModel.password.type("other password")
+        runCurrent()
+        sessions.registerGate?.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("tim@example.com" to "correct horse"), sessions.registrations)
+        assertEquals(listOf("tim@example.com" to "correct horse"), credentials.saved)
+    }
+
+    @Test
+    fun `typed text reaches the form and enables the button`() = runTest {
+        val viewModel = viewModel()
+        viewModel.fillValidRegistration()
+
+        runCurrent()
+
+        val state = viewModel.uiState.value
+        assertEquals("tim@example.com", state.form.email)
+        assertEquals("correct horse", state.form.password)
+        assertEquals("correct horse", state.form.confirmation)
+        assertTrue(state.canSubmit)
     }
 
     @Test
@@ -188,7 +222,22 @@ class AccountViewModelTest {
         viewModel.submit()
         advanceUntilIdle()
 
-        viewModel.onEmailChanged("anna@example.com")
+        viewModel.email.type("anna@example.com")
+        runCurrent()
+
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `an edit to either password clears the error`() = runTest {
+        sessions.registerResult = Result.Failure(EmailTakenException())
+        val viewModel = viewModel()
+        viewModel.fillValidRegistration()
+        viewModel.submit()
+        advanceUntilIdle()
+
+        viewModel.confirmation.type("correct horse!")
+        runCurrent()
 
         assertNull(viewModel.uiState.value.error)
     }
@@ -229,7 +278,7 @@ class AccountViewModelTest {
     }
 
     @Test
-    fun `switching to log in keeps the email`() {
+    fun `switching to log in keeps the email and clears both passwords`() {
         val viewModel = viewModel()
         viewModel.fillValidRegistration()
 
@@ -239,13 +288,16 @@ class AccountViewModelTest {
         assertEquals(AccountMode.LOGIN, form.mode)
         assertEquals("tim@example.com", form.email)
         assertEquals("", form.password)
+        assertEquals("tim@example.com", viewModel.email.text.toString())
+        assertEquals("", viewModel.password.text.toString())
+        assertEquals("", viewModel.confirmation.text.toString())
     }
 
     // --- Logging in ---
 
     private fun AccountViewModel.fillLogin() {
-        onEmailChanged("tim@example.com")
-        onPasswordChanged("correct horse")
+        email.type("tim@example.com")
+        password.type("correct horse")
     }
 
     @Test
@@ -270,10 +322,12 @@ class AccountViewModelTest {
         runCurrent()
 
         assertTrue(viewModel.uiState.value.isSubmitting)
-        viewModel.onPasswordChanged("other")
-        assertEquals("correct horse", viewModel.uiState.value.form.password)
+        viewModel.password.type("other")
+        runCurrent()
         sessions.loginGate?.complete(Unit)
         advanceUntilIdle()
+
+        assertEquals(listOf("tim@example.com" to "correct horse"), sessions.logins)
     }
 
     @Test
@@ -308,7 +362,8 @@ class AccountViewModelTest {
         assertEquals("tim@example.com", state.form.email)
         assertEquals(emptyList(), events)
 
-        viewModel.onPasswordChanged("correct horse!")
+        viewModel.password.type("correct horse!")
+        runCurrent()
         assertNull(viewModel.uiState.value.error)
     }
 
@@ -329,7 +384,7 @@ class AccountViewModelTest {
         val viewModel = viewModel(AccountMode.REGISTER)
         viewModel.fillValidRegistration()
         viewModel.onModeChanged(AccountMode.LOGIN)
-        viewModel.onPasswordChanged("correct horse")
+        viewModel.password.type("correct horse")
 
         viewModel.submit()
         advanceUntilIdle()
@@ -429,6 +484,8 @@ class AccountViewModelTest {
         assertEquals(1, credentials.offerCalls)
         assertEquals("tim@example.com", viewModel.uiState.value.form.email)
         assertEquals("correct horse", viewModel.uiState.value.form.password)
+        assertEquals("tim@example.com", viewModel.email.text.toString())
+        assertEquals("correct horse", viewModel.password.text.toString())
         assertEquals(listOf("tim@example.com" to "correct horse"), sessions.logins)
         assertEquals(listOf<AccountEvent>(AccountEvent.Done), events)
     }
@@ -452,7 +509,7 @@ class AccountViewModelTest {
         assertEquals(AppError.InvalidCredentials, viewModel.uiState.value.error)
 
         sessions.loginResult = Result.Success(Unit)
-        viewModel.onPasswordChanged("correct horse")
+        viewModel.password.type("correct horse")
         viewModel.submit()
         advanceUntilIdle()
 
