@@ -41,7 +41,6 @@
     <string name="error_no_station_selected">Es ist keine Messstation ausgewählt.</string>
     <string name="error_no_readings">Für keine Station konnten Messwerte geladen werden. Bitte versuche es später noch einmal.</string>
     <string name="error_no_stations">Zurzeit sind keine Messstationen verfügbar.</string>
-    <string name="error_push_unavailable">Push-Mitteilungen sind auf diesem Gerät noch nicht verfügbar.</string>
     <string name="error_alarm_limit_reached">Du hast die maximale Anzahl Alarme erreicht. Lösche einen, um einen neuen zu erstellen.</string>
     <string name="error_invalid_alarm">Der Server hat diesen Alarm nicht angenommen. Bitte prüfe deine Angaben und versuche es noch einmal.</string>
     <string name="error_unknown">Etwas ist schiefgelaufen. Bitte versuche es noch einmal.</string>
@@ -228,8 +227,6 @@
     <string name="alarm_tag_any">An jedem gewählten Tag</string>
     <string name="alarm_switch_description">Alarm für %1$s</string>
     <string name="alarm_edit_action">Alarm bearbeiten</string>
-    <string name="alarm_push_unavailable_title">Push-Mitteilungen sind auf diesem Gerät noch nicht verfügbar</string>
-    <string name="alarm_push_unavailable_body">Pollenalarme kommen als Push-Mitteilungen, die PollenInfo auf diesem Gerät bisher nicht empfangen kann.</string>
     <string name="alarm_load_failed">Deine Alarme konnten nicht geladen werden.</string>
     <string name="alarm_summary_daily">Tagesbericht um %1$s</string>
     <string name="alarm_summary_threshold">Schwellenalarm %1$s–%2$s</string>

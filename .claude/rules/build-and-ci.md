@@ -9,6 +9,12 @@ paths:
 
 # Build, CI and release
 
+- **Swift packages of the iPhone wrapper** (`firebase-ios-sdk`, exact version in
+  `iosApp/iosApp.xcodeproj/project.pbxproj`, `Package.resolved` committed under
+  `project.xcworkspace/xcshareddata/swiftpm/`) are updated **by hand**: Dependabot does not cover
+  them. Raise the version in Xcode (or the project file), run
+  `xcodebuild -project iosApp/iosApp.xcodeproj -resolvePackageDependencies`, commit both files, and
+  build Debug and Release.
 - `gradle-wrapper.jar` is committed (CI validates it); regenerate only with `./gradlew wrapper`.
 - CI: every pull request into `develop`/`main` and every push to `main` runs the gates of the
   components it changed, decided by `.github/scripts/changed-components.sh` (the one path →
@@ -16,7 +22,9 @@ paths:
   it together with its table-driven self-test `changed-components-test.sh`**, which every
   workflow's `changes` job runs first — bash 3.2, run it locally). Server gate:
   `.github/workflows/server.yml` (`Test, build and scan`: server tests, image, Trivy; publishes on
-  `main`). Android gate: `.github/workflows/android.yml` (`android-tests`: app tests,
+  `main`). **Trivy runs with `cache: false`**: its ~1 GiB-per-day database entries filled the
+  repository's 10 GB Actions cache and evicted Gradle's, so every Gradle run started cold and
+  failed whenever a package repository hiccuped; keep large caches out of the Actions cache. Android gate: `.github/workflows/android.yml` (`android-tests`: app tests,
   `checkTranslations`, `:androidApp:lintRelease`, debug and unsigned release build, the two
   debug-only merged-manifest `grep`s of
   `composeApp/CLAUDE.md` and `.claude/rules/push-and-crash.md`). iOS gate: `.github/workflows/ios.yml`

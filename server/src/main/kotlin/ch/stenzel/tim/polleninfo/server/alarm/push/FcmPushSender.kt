@@ -11,6 +11,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -74,14 +75,32 @@ class FcmPushSender(
     }
 
     /**
-     * Data-only: with no `notification` block FCM never shows anything itself, so the app writes
-     * every notification, in its own language, whether it is in the foreground or not. High priority
-     * is what lets FCM start the app's process for it promptly.
+     * Data-only for Android: with no `notification` block FCM never shows anything itself, so the app
+     * writes every notification, in its own language, whether it is in the foreground or not. High
+     * priority is what lets FCM start the app's process for it promptly.
+     *
+     * The same message carries an [FcmApns] block for the iPhone (FCM ignores each platform's block
+     * on the other): a visible alert push whose alert holds only the **names** of fallback texts in
+     * the iPhone app, never text. `mutable-content` lets the app's notification extension word it from
+     * [data] (top-level keys of the push) in the app language before it is shown; the fallback is what
+     * iOS shows if that does not happen in time. `thread-id` groups by [PushMessage.channel].
      */
     private fun PushMessage.toFcm(address: String) = FcmMessage(
         token = address.takeUnless(::isInstallationId),
         fid = address.takeIf(::isInstallationId),
         android = FcmAndroid(priority = PRIORITY_HIGH),
+        apns = FcmApns(
+            headers = mapOf(APNS_PUSH_TYPE to APNS_PUSH_TYPE_ALERT, APNS_PRIORITY to APNS_PRIORITY_IMMEDIATE),
+            payload = ApnsPayload(
+                aps = Aps(
+                    alert = ApsAlert(titleLocKey = FALLBACK_TITLE_KEY, locKey = FALLBACK_BODY_KEY),
+                    mutableContent = 1,
+                    sound = APS_SOUND_DEFAULT,
+                    threadId = channel.id,
+                    badge = 1,
+                ),
+            ),
+        ),
         data = toData(),
     )
 
@@ -92,6 +111,15 @@ class FcmPushSender(
         const val SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
 
         private const val PRIORITY_HIGH = "HIGH"
+        private const val APNS_PUSH_TYPE = "apns-push-type"
+        private const val APNS_PUSH_TYPE_ALERT = "alert"
+        private const val APNS_PRIORITY = "apns-priority"
+        private const val APNS_PRIORITY_IMMEDIATE = "10"
+        private const val APS_SOUND_DEFAULT = "default"
+
+        // Names of the fallback texts in the iPhone app's Localizable.xcstrings — keys, not text.
+        private const val FALLBACK_TITLE_KEY = "alarm_fallback_title"
+        private const val FALLBACK_BODY_KEY = "alarm_fallback_body"
         private const val UNREGISTERED = "UNREGISTERED"
         private const val INVALID_ARGUMENT = "INVALID_ARGUMENT"
 
@@ -118,11 +146,33 @@ private data class FcmMessage(
     val token: String? = null,
     val fid: String? = null,
     val android: FcmAndroid,
+    val apns: FcmApns,
     val data: Map<String, String>,
 )
 
 @Serializable
 private data class FcmAndroid(val priority: String)
+
+@Serializable
+private data class FcmApns(val headers: Map<String, String>, val payload: ApnsPayload)
+
+@Serializable
+private data class ApnsPayload(val aps: Aps)
+
+@Serializable
+private data class Aps(
+    val alert: ApsAlert,
+    @SerialName("mutable-content") val mutableContent: Int,
+    val sound: String,
+    @SerialName("thread-id") val threadId: String,
+    val badge: Int,
+)
+
+@Serializable
+private data class ApsAlert(
+    @SerialName("title-loc-key") val titleLocKey: String,
+    @SerialName("loc-key") val locKey: String,
+)
 
 @Serializable
 private data class ErrorResponse(val error: ErrorBody)

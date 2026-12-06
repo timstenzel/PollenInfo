@@ -6,7 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import ch.stenzel.tim.polleninfo.core.appinfo.AppInfo
 import ch.stenzel.tim.polleninfo.core.appinfo.IosAppInfo
 import ch.stenzel.tim.polleninfo.core.crashreporting.CrashReporter
-import ch.stenzel.tim.polleninfo.core.crashreporting.NoCrashReporter
+import ch.stenzel.tim.polleninfo.core.crashreporting.IosCrashReporter
 import ch.stenzel.tim.polleninfo.core.credentials.CredentialStore
 import ch.stenzel.tim.polleninfo.core.credentials.NoCredentialStore
 import ch.stenzel.tim.polleninfo.core.language.IosLanguageRepository
@@ -14,7 +14,7 @@ import ch.stenzel.tim.polleninfo.core.language.LanguageRepository
 import ch.stenzel.tim.polleninfo.core.location.CoarseLocationProvider
 import ch.stenzel.tim.polleninfo.core.location.IosCoarseLocationProvider
 import ch.stenzel.tim.polleninfo.core.push.PushTokenProvider
-import ch.stenzel.tim.polleninfo.core.push.UnavailablePushTokenProvider
+import ch.stenzel.tim.polleninfo.core.push.IosPushTokenProvider
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
@@ -42,12 +42,13 @@ actual val platformModule: Module = module {
     single<DataStore<Preferences>>(DEVICE_DATA_STORE) { createDataStore(secretsDirectory(), DEVICE_DATA_STORE_NAME) }
     single<DataStore<Preferences>>(SESSION_DATA_STORE) { createDataStore(secretsDirectory(), SESSION_DATA_STORE_NAME) }
     single<CoarseLocationProvider> { IosCoarseLocationProvider() }
-    single<PushTokenProvider> { UnavailablePushTokenProvider() }
+    // The bridges come from the Swift app through MainViewController (its own module).
+    single<PushTokenProvider> { IosPushTokenProvider(get()) }
     single<AppInfo> { IosAppInfo() }
     single { IosLanguageRepository() }
     single<LanguageRepository> { get<IosLanguageRepository>() }
     single<CredentialStore> { NoCredentialStore() }
-    single<CrashReporter> { NoCrashReporter() }
+    single<CrashReporter> { IosCrashReporter(get()) }
 }
 
 /**

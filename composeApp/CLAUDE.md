@@ -35,9 +35,9 @@ module. Code moves to `core/<area>` (same `data/`/`domain/` layering) once a sec
 | `history` | `HistoryRange`, `StationHistory`/`HistoryDay`, `GET …/history` |
 | `diary` | `Feeling` (with `level`), `DiaryRepository` (`record`, `today`, `entries`), `swissToday(clock)`, `FeelingPromptPreferences` |
 | `session` | `Session`, `SessionRepository` (register/login/logout/deleteAccount/clear), `AccountApiService`, `SessionStorage`, `toSessionAppError()` |
-| `push` | `PushTokenProvider`, `PushTokenUpdater`, `parseAlarmPayload`, `notificationText`; Android channels + messaging service in `androidMain` |
+| `push` | `PushTokenProvider`, `PushTokenUpdater`, `parseAlarmPayload`, `notificationText`, `wordAlarmNotification` (payload + explicit `AppLanguage` + `NotificationWordsLoader` → text; the iPhone extension's path), `NotificationWordsSnapshot` (all `notification_`/`species_`/`severity_`/`date_` texts of one language, JSON, from `Res.allStringResources`); Android channels + messaging service in `androidMain`; `SharedNotificationLanguage` (App Group), `ExtensionNotificationWords`, `IosPushBridge` (Swift's Firebase Messaging), `IosPushTokenProvider` and `forwardPushAddressChanges` in `iosMain` |
 | `preferences` | `SelectedStationRepository`, `NotificationPermissionPreferences`, `CrashReportingPreferences`, `DeviceRegistrationRepository` |
-| `crashreporting` | `CrashReporter` (platform-bound: `FirebaseCrashReporter` / iOS `NoCrashReporter`), `CrashReportingSync` |
+| `crashreporting` | `CrashReporter` (platform-bound: `FirebaseCrashReporter` / iOS `IosCrashReporter` over `IosCrashBridge`, Swift's Crashlytics), `CrashReportingSync`; `installKotlinCrashReporting` (CrashKiOS) in `iosMain` |
 | `stationpicker` | `StationPicker` state holder + `StationPickerContent`, `FindNearestStationUseCase` |
 | `map` | `SWISS_BORDER`, `GeoPoint`, `SwissMapProjection` (All stations' map, the tab icon, onboarding's illustration) |
 | `location`, `notifications`, `language`, `credentials`, `appinfo` | Platform-bound interfaces (see below) |
@@ -45,7 +45,7 @@ module. Code moves to `core/<area>` (same `data/`/`domain/` layering) once a sec
 | `ui/severity`, `ui/species`, `ui/feeling`, `ui/format`, `ui/error`, `ui/password` | Shared composables and wording: `SeverityBar`, `SeverityGauge`, `SpeciesTile`/`SpeciesTileGrid`/`SpeciesListHeading`, `ReadingAgePill`, `speciesColor`/`speciesName`/`speciesIcon`, `Feeling.label()`/`icon()`, `DateWording`, `ResourceText`, `AppError.message()`, `PasswordField` |
 | `ui/layout` | `TabScreenFrame`, `ScreenFrame` (non-tab), `GlassBar`, `ScreenHeader`, `TabCenteredContent`, `TabPullToRefreshBox`, `LocalBottomBarPadding`, `MeadowCard` (raised card with Figma's card shadow) |
 | `ui/selection` | `SegmentedToggle` (single choice as a pill, e.g. Week/Month/Year), `DropdownPill` (compact dropdown in a row of controls; its label is only spoken), `MeadowFilterChip` + `ChipLabel` (pill chips, filled `primary` when selected, no check mark), `MeadowCheckbox` (the box only; the row around it is `toggleable` with `Role.Checkbox`) |
-| `ui/field` | `SelectField` (label above value on raised with a hairline edge and a trailing icon, for values picked from a menu or picker; red edge and label on error), `MeadowTextField` (the same box for typed text: `primary` 2 dp edge while focused, hint or error below; `PasswordField` builds on it) |
+| `ui/field` | `SelectField` (label above value on raised with a hairline edge and a trailing icon, for values picked from a menu or picker; red edge and label on error), `MeadowTextField` (the same box for typed text in a `TextFieldState`: `primary` 2 dp edge while focused, hint or error below, `readOnly` dimmed like disabled; with an `obfuscation` mode a `BasicSecureTextField`, which `PasswordField` builds on, its eye switching `Visible`/`Hidden`) |
 | `ui/status` | `StatusCard` + `StatusTone` (error, empty and gate states; `Neutral` adds pollen-gold grains (`grains = true` on any tone, e.g. Alarms' notifications gate), `centered = false` for a gate that lists points), `Banner` (warning that is not an error; `icon = null` for a caution, `iconTint = error` for a failed action, e.g. Account's log-in error), `ShimmerBox` + `SkeletonBlock`/`SkeletonCanvas` (loading skeletons) |
 | `ui/button`, `ui/dialog` | `PillButton` + `PillButtonStyle`; `ConfirmDialog` + `DialogTone` |
 
@@ -108,6 +108,18 @@ get(API_BASE_URL)) }`) so tests point them at a `MockEngine` host.
   without a lambda. Anything the screen keeps showing (e.g. `saveError`) is state.
 - Form rules belong in a pure, unit-tested state class (`AlarmFormState`, `AccountFormState`);
   field changes are ignored while saving, and a save sends the form as it was when tapped.
+- **Typed text lives in a `TextFieldState` owned by the ViewModel** (the state-based text field;
+  the `value`/`onValueChange` ones are deprecated since Compose 1.13): `AccountViewModel.email`/
+  `password`/`confirmation`, `DeleteAccountViewModel.password`. The ViewModel follows the text with
+  `snapshotFlow` (into `AccountFormState`, clearing the error on each edit), reads the fields' text
+  itself when the user submits, and fills or clears them with `setTextAndPlaceCursorAtEnd`/`clearText`.
+  While saving, the fields are `readOnly`. Tests type with `commonTest`'s `TextFieldState.type(text)`
+  (an applied snapshot, so `snapshotFlow` sees it) and then advance the dispatcher.
+- **Passwords use `BasicSecureTextField`** (through `MeadowTextField(obfuscation = …)`), the
+  recommended replacement. Known and **accepted** by the maintainer (2026-12-06): on iOS the secure
+  field gives its plain text to the accessibility tree even while hidden, so VoiceOver can read a
+  hidden password aloud (the old `PasswordVisualTransformation` gave dots). Don't swap in an
+  `OutputTransformation` mask to fix it without asking.
 
 ## Persistence on the device
 
@@ -153,7 +165,13 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
   platform.
 - Platform implementations (permission controllers, `FirebasePushTokenProvider`, messaging service,
   channels, `AndroidCredentialStore`) are checked by hand; on iOS, location, language, notification
-  permission, version and storage are checked by hand with `iosApp/CHECKLIST.md`.
+  permission, push address, crash reporting, version and storage are checked by hand with
+  `iosApp/CHECKLIST.md`.
+- A Swift-implemented collaborator is a Kotlin interface in `iosMain` taken by
+  `MainViewController` and bound in Koin by a module built there (`IosPushBridge`, which
+  `platformModule`'s `IosPushTokenProvider` gets; `IosCrashBridge`, which `IosCrashReporter` gets);
+  callbacks, no `suspend`, across the boundary. Its
+  members are listed by name in `objc-entry-points.txt` (see root `CLAUDE.md`, Commands).
 
 ## Location
 
@@ -270,7 +288,13 @@ the compat one (see `libs.versions.toml`).
   languages). Text outside an activity uses `Context.appLanguageContext()`. iOS writes
   `AppleLanguages` in the app's own domain; string resources follow it at once, and
   `MainViewController`'s root provides the language as a **static** composition local, so the
-  whole app recomposes in it immediately (state and back stack kept). Both platforms switch at
+  whole app recomposes in it immediately (state and back stack kept). An app **extension** cannot
+  do this: iOS ignores its own `AppleLanguages`, so its resources follow the phone's language. So
+  `IosLanguageRepository` shares the choice with the notification extension through the App Group
+  (`SharedNotificationLanguage`) — on every change and at start: the language and a
+  `NotificationWordsSnapshot` taken in the app; "System default" shares neither. The extension's
+  `wordPushNotification` (root package, `iosMain`, exported) words from the snapshot, or from the
+  resources (phone language) for "System default" or without a snapshot. Both platforms switch at
   once — there is no "applies next time" note. iOS's own text (the location prompt) keeps the
   device language.
 - **The check** `checkTranslations` fails on missing/extra keys, placeholder mismatch, array length,

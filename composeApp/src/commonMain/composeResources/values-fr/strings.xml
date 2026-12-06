@@ -44,7 +44,6 @@
     <string name="error_no_station_selected">Aucune station de mesure n’est sélectionnée.</string>
     <string name="error_no_readings">Aucune station n’a pu fournir de mesure. Veuillez réessayer plus tard.</string>
     <string name="error_no_stations">Aucune station de mesure n’est disponible pour le moment.</string>
-    <string name="error_push_unavailable">Les notifications push ne sont pas encore disponibles sur cet appareil.</string>
     <string name="error_alarm_limit_reached">Vous avez atteint le nombre maximal d’alarmes. Supprimez-en une pour en créer une autre.</string>
     <string name="error_invalid_alarm">Le serveur n’a pas accepté cette alarme. Vérifiez vos indications et réessayez.</string>
     <string name="error_unknown">Une erreur s’est produite. Veuillez réessayer.</string>
@@ -231,8 +230,6 @@
     <string name="alarm_tag_any">Chaque jour choisi</string>
     <string name="alarm_switch_description">Alarme pour %1$s</string>
     <string name="alarm_edit_action">Modifier l’alarme</string>
-    <string name="alarm_push_unavailable_title">Les notifications push ne sont pas encore disponibles sur cet appareil</string>
-    <string name="alarm_push_unavailable_body">Les alarmes pollen arrivent sous forme de notifications push, que PollenInfo ne peut pas encore recevoir sur cet appareil.</string>
     <string name="alarm_load_failed">Vos alarmes n’ont pas pu être chargées.</string>
     <string name="alarm_summary_daily">Bulletin quotidien à %1$s</string>
     <string name="alarm_summary_threshold">Alerte de seuil %1$s–%2$s</string>

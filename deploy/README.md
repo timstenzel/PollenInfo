@@ -451,7 +451,10 @@ passed — and nothing is published. Otherwise the gate runs:
 1. `./gradlew :server:test :server:installDist` (the database tests use Testcontainers on the
    runner's Docker),
 2. `docker build`,
-3. a Trivy scan that fails the run on any **critical** vulnerability with a fix available,
+3. a Trivy scan that fails the run on any **critical** vulnerability with a fix available. It runs
+   without the Actions cache (`cache: false`) and downloads its databases on each run: cached, they
+   take about 1 GiB per day and pull request, fill the repository's 10 GB cache space and evict
+   Gradle's caches,
 4. on `main` only, a separate job (after a gate that ran and passed) pushes the scanned image as
    `ghcr.io/timstenzel/polleninfo-server:<commit sha>` and `:latest`. The package stays private.
 
@@ -504,7 +507,8 @@ image update cannot change the build unnoticed):
    the Xcode wrapper unsigned for the Simulator, catching broken project, configuration, Info.plist,
    asset or build-phase files (the build runs Gradle itself through its "Compile Kotlin" phase).
 
-Nothing is signed or published (no paid Apple Developer account yet; TestFlight comes later).
+Nothing is signed or published (TestFlight comes later). The build phase "Upload dSYMs" skips
+itself (`CI` is set, and the builds are unsigned), so the workflow needs no Firebase access.
 
 **Xcode version** (chosen 2026-10-22): development uses Xcode 27.0, but GitHub offers it only on the
 preview image `xcode-27`; the newest stable combination, `macos-26` with Xcode 26.6 (the image's
@@ -534,6 +538,154 @@ Rules every workflow in `.github/` follows:
   key: `android-release`). **Required reviewers only for jobs that publish outward** — store
   uploads (Play service account, App Store Connect key) later; the Android release job publishes
   only to this repository and runs without approval.
+
+## iPhone: developer portal setup
+
+Done once, by hand, by the maintainer at [developer.apple.com](https://developer.apple.com/account)
+→ Certificates, Identifiers & Profiles, with the paid team. Push notifications and App Groups need
+**explicit** App IDs, so the iPhone app can no longer be signed with the team's wildcard profile or a
+free Apple ID ("Personal Team"). Debug and Release are separate apps with their own ids, App
+Groups and push environment, so they install side by side and never get each other's pushes.
+
+| What | Debug | Release |
+| --- | --- | --- |
+| App ID (app) | `ch.stenzel.tim.polleninfo.debug` | `ch.stenzel.tim.polleninfo` |
+| App ID (notification extension) | `ch.stenzel.tim.polleninfo.debug.NotificationService` | `ch.stenzel.tim.polleninfo.NotificationService` |
+| App Group (both ids of the column) | `group.ch.stenzel.tim.polleninfo.debug` | `group.ch.stenzel.tim.polleninfo` |
+| APNs environment (`aps-environment`) | `development` (sandbox) | `production` |
+
+1. **App Groups** → Identifiers → "+" → App Groups: register `group.ch.stenzel.tim.polleninfo`
+   (description "PollenInfo") and `group.ch.stenzel.tim.polleninfo.debug` ("PollenInfo debug").
+2. **App IDs** → Identifiers → "+" → App IDs → App, *Explicit* Bundle ID, for each of the four ids
+   above (descriptions e.g. "PollenInfo", "PollenInfo debug", "PollenInfo notifications",
+   "PollenInfo debug notifications"). Capabilities:
+   - the two **app** ids: *Push Notifications* and *App Groups*,
+   - the two **extension** ids: *App Groups* only (an extension does not register for push).
+   Then edit each id → App Groups → *Configure* → tick the group of its column (Debug ids the
+   `.debug` group, Release ids the other one). If the password-autofill entitlement (Associated
+   Domains) is used later, the app ids also need *Associated Domains*.
+3. **APNs key** → Keys → "+" → name "PollenInfo APNs", tick *Apple Push Notifications service
+   (APNs)*, environment *Sandbox & Production*, team-scoped. Download the `.p8` **once** (Apple
+   keeps no copy) and store it with the other secrets of the maintainer, never in the repository.
+   Note its **Key ID** and the **Team ID** (Membership details). The key is used by Apple's push
+   console for the hand checks and is uploaded to Firebase for the backend's pushes (see
+   "iPhone: Firebase setup").
+4. **Profiles:** nothing to create by hand. With `DEVELOPMENT_TEAM` in `iosApp/Config/Local.xcconfig`
+   (see `Local.xcconfig.example`) and "Automatically manage signing", Xcode creates the explicit
+   development profiles for the four ids on the first build for the iPhone, including the
+   entitlements from `iosApp/Config/Entitlements/` (`aps-environment` and the App Group from the
+   build configuration). An App Store / Ad Hoc profile for Release comes with distribution, later.
+5. **Check:** build and run Debug and then Release on the iPhone from Xcode. Both install side by
+   side; `codesign -d --entitlements - <built app>` (and the `.appex` inside `PlugIns/`) shows the
+   expected `aps-environment` and App Group. Record it in `iosApp/CHECKLIST.md` (rows "Local
+   settings, identifiers" and "Side by side, signed").
+
+**Sending a push by hand** (Apple's push console, [icloud.developer.apple.com/dashboard/notifications](https://icloud.developer.apple.com/dashboard/notifications)):
+choose the team and the app's bundle id, environment *Development* for Debug, and paste the
+**device token** of the install (the Debug build reads it only through a temporary log the
+developer adds locally and never commits). Use the payloads of the checklist (`aps` with
+`mutable-content: 1`, the fallback `loc-key`s and the data keys at the top level). On an
+Apple-silicon Mac, the Simulator gets its own device token and receives such pushes too (checked
+2026-12-05 with Xcode 27.0: the iOS 26.2 Simulator did, the iOS 27.0 one got no token); a
+`xcrun simctl push` does **not** run the notification extension, so it only shows the fallback
+text.
+
+## iPhone: Firebase setup
+
+Done once, by hand, by the maintainer in the [Firebase console](https://console.firebase.google.com/),
+project of `androidApp/google-services.json`, after the developer-portal setup above. The backend
+keeps one sender for both platforms: every FCM message carries the Android part and an `apns` part
+(an alert push whose alert holds only the **names** of the fallback texts), and FCM hands the latter
+to Apple with the project's APNs key.
+
+1. **APNs key → Firebase.** Project settings → Cloud Messaging → *Apple app configuration* → for
+   each iOS app below, *APNs Authentication Key* → Upload the `.p8` from the portal setup with its
+   **Key ID** and the **Team ID**. One key serves both environments (Debug's sandbox and Release's
+   production); no APNs certificates.
+2. **iOS apps.** Project settings → General → *Add app* → iOS, twice:
+   - bundle id `ch.stenzel.tim.polleninfo.debug`, nickname "PollenInfo iOS debug",
+   - bundle id `ch.stenzel.tim.polleninfo`, nickname "PollenInfo iOS".
+   Leave the App Store ID empty. Skip the console's SDK and code steps: the project already adds the
+   SDK (Swift Package Manager) and starts it.
+3. **Config files.** Download each app's `GoogleService-Info.plist` and put it at
+   `iosApp/Config/Firebase/Debug/GoogleService-Info.plist` and
+   `iosApp/Config/Firebase/Release/GoogleService-Info.plist` (committed: they identify the apps, they
+   are not secrets; the build phase "Copy Firebase Config" copies the configuration's file into the
+   app). Check `BUNDLE_ID` in each file matches its folder. Re-download after changing an app.
+4. **Local end-to-end check.** The backend needs a service-account key to send through FCM
+   (Project settings → Service accounts → *Generate new private key*, the same kind production uses,
+   see "First start"). Keep it outside the repository and start the backend with it:
+   `FCM_CREDENTIALS=<path to the key> ./gradlew :server:run`. Without it, pushes are only logged.
+   A signed Debug build on an Apple-silicon Mac's Simulator (iOS 26.2 receives real APNs pushes,
+   see above) or on the iPhone then gets alarms from the local backend; the checks are the rows
+   "Alarms on iPhone" in `iosApp/CHECKLIST.md`.
+
+The push address of an iPhone is its **Firebase Installation ID**, as on Android
+(`FirebaseMessagingInstallationIdEnabled` in the app's `Info.plist`); the backend sends it as `fid`.
+
+## iPhone: crash reporting
+
+Release builds of the iPhone app report fatal crashes to the same Firebase project as Android
+(Crashlytics through Swift Package Manager; unhandled Kotlin exceptions through CrashKiOS). Rules:
+`.claude/rules/push-and-crash.md`, "Crash reporting".
+
+**Console setup** (once, by the maintainer, after "iPhone: Firebase setup"): Firebase console →
+*Crashlytics* (Release & Monitor) → choose the app `ch.stenzel.tim.polleninfo` in the app picker
+→ *Enable Crashlytics*. The page then waits for the first report; it appears after the manual check
+below. The Debug app (`….debug`) needs no setup — it never reports. No new config file and no
+secret: the `GoogleService-Info.plist` files already serve Crashlytics.
+
+**Symbol upload.** Every Release build runs the build phase "Upload dSYMs", which sends the app's
+dSYM — with the shared Kotlin code's debug information, linked in statically — to Crashlytics, so
+both Swift and Kotlin frames are readable; the build log ends the phase with "Successfully uploaded
+Crashlytics build event and symbols". A crash whose build's dSYM never arrived shows as
+*unprocessed* ("missing dSYM") in the console. The upload needs network — offline it fails the
+build — and is skipped:
+
+- offline or for a quick build: `POLLENINFO_UPLOAD_DSYMS = NO` in `iosApp/Config/Local.xcconfig`
+  (git-ignored; never in a committed file), or on the command line
+  (`xcodebuild … POLLENINFO_UPLOAD_DSYMS=NO build`) — that build's crashes stay unsymbolicated,
+- whenever `CI` is set (GitHub Actions sets it), and for unsigned builds (`CODE_SIGNING_ALLOWED=NO`,
+  which never reach a phone) — CI needs no Firebase access.
+
+To symbolicate such a build later, upload its dSYM by hand:
+`<derived data>/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols -gsp
+iosApp/Config/Firebase/Release/GoogleService-Info.plist -p ios <path to PollenInfo.app.dSYM>`.
+
+**App Store privacy label** (App Store Connect → the app → App Privacy), with the first release
+that contains it, matching `PrivacyInfo.xcprivacy`:
+
+- *Crash Data*: collected, **not linked** to the user's identity, **not used for tracking**,
+  purpose *App Functionality*.
+- *Device ID* and *Other Diagnostic Data* from Firebase Messaging (the Installation ID, see the
+  Firebase packages' own manifests): not linked, not for tracking, *App Functionality*.
+- The privacy policy names Firebase Crashlytics for iOS too, as for Android (see "Before a public
+  Play release").
+
+**Manual check** before a release that touches it. The app has no test-crash button by design; the
+crashes live in a scratch change that never leaves the machine.
+
+1. On a scratch branch, add a crash in the shared Kotlin code, for example
+   `error("Crashlytics check Kotlin")` in a click handler (e.g. the Settings version line), and one
+   in Swift, for example a `fatalError("Crashlytics check Swift")` behind a temporary button or a
+   second tap target in `PollenInfoApp.swift`. Commit it locally.
+2. Build and run **Release** on the iPhone (or the Simulator) from Xcode with network, so the dSYM
+   is uploaded (the "Upload dSYMs" phase in the build log ends with "Successfully uploaded
+   Crashlytics build event and symbols"). Stop the debugger
+   (Xcode catches the crash otherwise), then launch the app from the home screen.
+3. Settings shows the *Privacy* section with "Send crash reports" on. Trigger the Kotlin crash,
+   reopen the app (reports are sent at the next launch). Within a few minutes the Crashlytics
+   console shows the crash for `ch.stenzel.tim.polleninfo` with the Kotlin exception and readable
+   Kotlin function names and line numbers. Repeat with the Swift crash: readable Swift frames.
+4. Open each report's *Keys*, *Logs* and *Data* tabs: no custom keys, no logs, no user id — only
+   the device, the iOS and app version and the installation.
+5. Opt-out: switch "Send crash reports" off, trigger a crash, reopen, terminate, reopen again:
+   nothing new appears. Switch it on again, crash, reopen: reported again.
+6. Build and run **Debug** of the same change, leave the switch on, crash, reopen: nothing appears
+   for `ch.stenzel.tim.polleninfo.debug`.
+7. Offline build: with `POLLENINFO_UPLOAD_DSYMS = NO` and the network off, a Release build
+   succeeds; with `CI=1 xcodebuild …` (network on) the build log says the upload was skipped.
+8. Delete the scratch branch; nothing of it is pushed. Record the results in `iosApp/CHECKLIST.md`.
 
 ## Android release signing
 

@@ -72,11 +72,11 @@ class FcmPushSenderTest {
     }
 
     @Test
-    fun `the body is a data-only message with the token and high Android priority`() = runTest {
+    fun `the body is a data message with the token and high Android priority`() = runTest {
         sender { respond("{}") }.send("device-token", message)
 
         val sent = sentMessage()
-        assertEquals(setOf("token", "android", "data"), sent.keys)
+        assertEquals(setOf("token", "android", "apns", "data"), sent.keys)
         assertEquals("device-token", sent.string("token"))
         assertEquals(JsonObject(mapOf("priority" to JsonPrimitive("HIGH"))), sent.obj("android"))
     }
@@ -86,7 +86,7 @@ class FcmPushSenderTest {
         sender { respond("{}") }.send(FID, message)
 
         val sent = sentMessage()
-        assertEquals(setOf("fid", "android", "data"), sent.keys)
+        assertEquals(setOf("fid", "android", "apns", "data"), sent.keys)
         assertEquals(FID, sent.string("fid"))
     }
 
@@ -95,7 +95,7 @@ class FcmPushSenderTest {
         sender { respond("{}") }.send(REGISTRATION_TOKEN, message)
 
         val sent = sentMessage()
-        assertEquals(setOf("token", "android", "data"), sent.keys)
+        assertEquals(setOf("token", "android", "apns", "data"), sent.keys)
         assertEquals(REGISTRATION_TOKEN, sent.string("token"))
     }
 
@@ -155,6 +155,58 @@ class FcmPushSenderTest {
         assertEquals("threshold_alert", data.string("channel"))
         assertFalse("measuredAt" in data)
     }
+
+    @Test
+    fun `a daily report carries the complete iOS block grouped by its channel`() = runTest {
+        sender { respond("{}") }.send("device-token", message)
+
+        assertEquals(apnsBlock(threadId = "daily_report"), sentMessage().obj("apns"))
+    }
+
+    @Test
+    fun `a threshold alert carries the complete iOS block grouped by its channel`() = runTest {
+        val alert = message.copy(kind = PushKind.ALERT, channel = PushChannel.THRESHOLD_ALERT)
+
+        sender { respond("{}") }.send("device-token", alert)
+
+        assertEquals(apnsBlock(threadId = "threshold_alert"), sentMessage().obj("apns"))
+    }
+
+    @Test
+    fun `the iOS block holds fallback text key names and no wording`() = runTest {
+        sender { respond("{}") }.send("device-token", message)
+
+        val alert = sentMessage().obj("apns").obj("payload").obj("aps").obj("alert")
+        assertEquals(setOf("title-loc-key", "loc-key"), alert.keys)
+    }
+
+    @Test
+    fun `the iOS block leaves the data and the Android part as they were`() = runTest {
+        sender { respond("{}") }.send(FID, message)
+
+        val sent = sentMessage()
+        assertEquals(JsonObject(mapOf("priority" to JsonPrimitive("HIGH"))), sent.obj("android"))
+        assertEquals(
+            setOf("kind", "channel", "stationAbbr", "stationName", "alarmId", "levels"),
+            sent.obj("data").keys,
+        )
+    }
+
+    /** The whole `apns` block as FCM must receive it; only the grouping key depends on the message. */
+    private fun apnsBlock(threadId: String) = Json.parseToJsonElement(
+        """
+        {
+          "headers": { "apns-push-type": "alert", "apns-priority": "10" },
+          "payload": { "aps": {
+            "alert": { "title-loc-key": "alarm_fallback_title", "loc-key": "alarm_fallback_body" },
+            "mutable-content": 1,
+            "sound": "default",
+            "thread-id": "$threadId",
+            "badge": 1
+          } }
+        }
+        """,
+    ).jsonObject
 
     private fun sentMessage(): JsonObject {
         val content = assertIs<TextContent>(requests.single().body)

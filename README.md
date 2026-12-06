@@ -34,7 +34,7 @@ The app has five tabs:
 | **Home** | The current reading of your station: the worst severity as a large word in a half-circle gauge, which pollen type drives it, and a tile per pollen type (level, concentration, bar), how old the reading is (with a clear warning once it is three hours old or more), pull-to-refresh, and once a day the question *"How do you feel today?"* |
 | **All stations** | All 15 Swiss stations at a glance: a map of Switzerland with one coloured dot per station and a list that fills in station by station. Tap a dot or a row to see that station's full reading. |
 | **Diary** | Your answers to *"How do you feel today?"* drawn against the daily pollen levels of a station you choose, over the last week, month or year — one line per pollen type, filterable. Needs an account. |
-| **Alarms** | Up to ten alarms per install, each either a **daily report** (e.g. "at 08:00, Mon–Fri") or a **threshold alert** (e.g. "between 07:00 and 21:00, when birch or grasses reach High"). Delivered as push notifications on Android. |
+| **Alarms** | Up to ten alarms per install, each either a **daily report** (e.g. "at 08:00, Mon–Fri") or a **threshold alert** (e.g. "between 07:00 and 21:00, when birch or grasses reach High"). Delivered as push notifications on Android and iPhone. |
 | **Settings** | Default station, account (log in, log out, delete), language, Impressum, data-source attribution and version. |
 
 And throughout:
@@ -77,7 +77,7 @@ flowchart LR
     app -- "REST / JSON" --> caddy --> server
     server --> db
     server -- "on demand,<br/>cached" --> meteo
-    server -- "FCM HTTP v1<br/>(data-only)" --> fcm -- push --> app
+    server -- "FCM HTTP v1<br/>(data, no text)" --> fcm -- "push (APNs on iPhone)" --> app
 ```
 
 ### The backend owns all upstream contact
@@ -97,8 +97,9 @@ what the server computed.
   needs it — a daily report due that minute or a threshold window that is open — through the same
   cache. Missed minutes are caught up for two minutes after a restart, never longer; each pollen
   type alerts at most once per alarm per Swiss day.
-- **"What happened", not text.** Pushes are data-only FCM messages (kind, station, levels); the
-  Android app words them in the user's language.
+- **"What happened", not text.** Pushes are FCM messages carrying data (kind, station, levels); the
+  app words them in the user's language — Android's messaging service, the iPhone's notification
+  extension. The iPhone part names only the fallback text shown if the wording cannot run.
 
 ### Modules
 
@@ -161,9 +162,10 @@ The full contract, with every status code, is in [`server/CLAUDE.md`](server/CLA
 | Area | Choice |
 | --- | --- |
 | Language | Kotlin 2.4 |
-| App UI | Compose Multiplatform 1.12, Material 3 with the own "Meadow" theme (no dynamic colour); bundled fonts Fraunces and Plus Jakarta Sans (SIL Open Font License) |
+| App UI | Compose Multiplatform 1.13, Material 3 1.13 with the own "Meadow" theme (no dynamic colour); bundled fonts Fraunces and Plus Jakarta Sans (SIL Open Font License) |
 | App plumbing | Ktor Client, Koin, kotlinx.serialization, kotlinx-datetime, DataStore, Navigation Compose |
-| Android | AGP 9.5, minSdk 26, targetSdk 37, Firebase Cloud Messaging, Firebase Crashlytics (release builds only), Credential Manager |
+| Android | AGP 9.5, minSdk 26, compileSdk 37.1, targetSdk 37, Firebase Cloud Messaging, Firebase Crashlytics (release builds only), Credential Manager |
+| iPhone | SwiftUI host, Firebase Messaging and Crashlytics (Swift Package Manager; release builds only report), CrashKiOS for Kotlin crashes, a notification service extension |
 | Server | Ktor 3.6 on Netty, Exposed, HikariCP, Flyway, Bouncy Castle (Argon2id), Logback |
 | Database | PostgreSQL 18 |
 | Infrastructure | Docker Compose, Caddy, GitHub Actions, GHCR, Trivy, Dependabot |
@@ -226,17 +228,23 @@ Simulator; the build compiles the shared Kotlin code itself. Debug ("PollenInfo 
 
 1. Add your Apple ID in Xcode → Settings → Accounts.
 2. Copy [`iosApp/Config/Local.xcconfig.example`](iosApp/Config/Local.xcconfig.example) to
-   `iosApp/Config/Local.xcconfig` (git-ignored) and set your team ID. The app's identifier
-   `ch.stenzel.tim.polleninfo` belongs to the maintainer's paid team; with a free Apple ID
-   ("Personal Team") also set a throwaway base identifier there.
+   `iosApp/Config/Local.xcconfig` (git-ignored) and set the team ID. Push notifications and the
+   App Group need the explicit App IDs of the maintainer's paid team
+   ([`deploy/README.md`](deploy/README.md#iphone-developer-portal-setup)); a free Apple ID
+   ("Personal Team") can no longer sign the app.
 3. For the debug build against your Mac, set `API_BASE_URL` there to the Mac's address in the same
    Wi-Fi (e.g. `http:/$()/192.168.1.20:8080`) and run `./gradlew :server:run`. Release ignores it.
 4. Connect the iPhone, turn on Developer Mode (Settings → Privacy & Security), pick it as the run
    destination and run. The first time, trust your developer profile under Settings → General →
    VPN & Device Management.
 
-A Personal Team install expires after seven days (a paid team's after a year); run it from Xcode
-again. The `Info.plist` keys, build configurations and build phases are described in
+A Release build reports fatal crashes — Swift and shared Kotlin code — to Firebase Crashlytics
+(Debug builds never do; Settings → Privacy switches it off) and uploads its dSYM so the stack traces
+are readable. That upload needs network access; for an offline or quick Release set
+`POLLENINFO_UPLOAD_DSYMS = NO` in `Local.xcconfig`. CI and unsigned builds skip it. Setup and the
+manual check: [`deploy/README.md`](deploy/README.md#iphone-crash-reporting).
+
+A development install expires after a year; run it from Xcode again. The `Info.plist` keys, build configurations and build phases are described in
 [`.claude/rules/ios-wrapper.md`](.claude/rules/ios-wrapper.md#ios-wrapper-configuration). The iPhone-only behaviour no automated test
 reaches is checked by hand with [`iosApp/CHECKLIST.md`](iosApp/CHECKLIST.md), on the Simulator and
 on a real iPhone.

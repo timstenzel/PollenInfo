@@ -28,6 +28,10 @@ enum class AlarmNotificationChannel(val id: String, @StringRes val nameRes: Int)
  * Creates every [AlarmNotificationChannel], named in the app's language. Safe to call again: an
  * existing channel keeps the importance and sound the user gave it and only takes the new name, which
  * is how the names follow a language change — `MainActivity` calls this whenever it is created.
+ *
+ * Both channels show the launcher's notification dot or count (the platform default, made explicit:
+ * it is the counterpart of the iPhone's badge). Like the importance, it only applies when a channel
+ * is first created; afterwards it is the user's.
  */
 fun createAlarmNotificationChannels(context: Context) {
     val localized = context.appLanguageContext()
@@ -35,6 +39,7 @@ fun createAlarmNotificationChannels(context: Context) {
         AlarmNotificationChannel.entries.map { channel ->
             NotificationChannelCompat.Builder(channel.id, NotificationManagerCompat.IMPORTANCE_DEFAULT)
                 .setName(localized.getString(channel.nameRes))
+                .setShowBadge(true)
                 .build()
         },
     )

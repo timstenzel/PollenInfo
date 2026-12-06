@@ -22,7 +22,10 @@ kotlin {
     // `ch.stenzel.tim.polleninfo.shared.R`.
     android {
         namespace = "ch.stenzel.tim.polleninfo.shared"
-        compileSdk = 37
+        // 37.1: Compose 1.13's AndroidX libraries need the API 37 minor release to compile against.
+        compileSdk {
+            version = release(37) { minorApiLevel = 1 }
+        }
         minSdk = 26
 
         compilerOptions {
@@ -133,6 +136,10 @@ kotlin {
 
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
+            // Unhandled Kotlin exceptions as fatal Crashlytics crashes with Kotlin frames. Its
+            // Crashlytics symbols are resolved when the app links the SDK (static framework); the
+            // notification extension, which links no Firebase, never reaches them.
+            implementation(libs.crashkios.crashlytics)
         }
     }
 }

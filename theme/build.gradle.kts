@@ -18,7 +18,10 @@ kotlin {
 
     android {
         namespace = "ch.stenzel.tim.polleninfo.theme"
-        compileSdk = 37
+        // 37.1: Compose 1.13's AndroidX libraries need the API 37 minor release to compile against.
+        compileSdk {
+            version = release(37) { minorApiLevel = 1 }
+        }
         minSdk = 26
 
         // Compose resources (the fonts) are packaged as Android assets only with this on.

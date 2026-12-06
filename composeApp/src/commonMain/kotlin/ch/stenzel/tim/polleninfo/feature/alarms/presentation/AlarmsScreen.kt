@@ -50,7 +50,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.stenzel.tim.polleninfo.core.measurement.domain.model.PollenSeverity
 import ch.stenzel.tim.polleninfo.core.notifications.NotificationPermissionState
 import ch.stenzel.tim.polleninfo.core.notifications.rememberNotificationPermissionController
-import ch.stenzel.tim.polleninfo.core.result.AppError
 import ch.stenzel.tim.polleninfo.core.ui.button.PillButton
 import ch.stenzel.tim.polleninfo.core.ui.button.PillButtonStyle
 import ch.stenzel.tim.polleninfo.core.ui.error.ErrorContext
@@ -79,8 +78,6 @@ import ch.stenzel.tim.polleninfo.resources.alarm_permission_body_request
 import ch.stenzel.tim.polleninfo.resources.alarm_permission_body_settings
 import ch.stenzel.tim.polleninfo.resources.alarm_permission_open_settings
 import ch.stenzel.tim.polleninfo.resources.alarm_permission_title
-import ch.stenzel.tim.polleninfo.resources.alarm_push_unavailable_body
-import ch.stenzel.tim.polleninfo.resources.alarm_push_unavailable_title
 import ch.stenzel.tim.polleninfo.resources.alarm_tag_any
 import ch.stenzel.tim.polleninfo.resources.alarm_tag_minimum
 import ch.stenzel.tim.polleninfo.resources.common_retry
@@ -197,22 +194,13 @@ private fun AlarmsContent(
                 )
 
                 is AlarmsUiState.Error -> AlarmsColumn(contentPadding, header) {
-                    if (uiState.error == AppError.PushUnavailable) {
-                        StatusCard(
-                            title = stringResource(Res.string.alarm_push_unavailable_title),
-                            body = stringResource(Res.string.alarm_push_unavailable_body),
-                            modifier = Modifier.fillMaxWidth(),
-                            icon = Icons.Default.NotificationsOff,
-                        )
-                    } else {
-                        StatusCard(
-                            title = stringResource(Res.string.alarm_load_failed),
-                            body = uiState.error.message(),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            PillButton(onClick = onRetry, style = PillButtonStyle.Primary, modifier = Modifier.fillMaxWidth()) {
-                                Text(stringResource(Res.string.common_retry))
-                            }
+                    StatusCard(
+                        title = stringResource(Res.string.alarm_load_failed),
+                        body = uiState.error.message(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        PillButton(onClick = onRetry, style = PillButtonStyle.Primary, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(Res.string.common_retry))
                         }
                     }
                 }

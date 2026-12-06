@@ -1,15 +1,17 @@
 package ch.stenzel.tim.polleninfo.core.push
 
-/** Replays [result] and counts how often a token was asked for. */
+/** Answers with [token], or throws [failure] if set, and counts how often a token was asked for. */
 class FakePushTokenProvider(
-    var result: PushTokenResult = PushTokenResult.Available("fcm-token-1"),
+    var token: String = "fcm-token-1",
+    var failure: Exception? = null,
 ) : PushTokenProvider {
 
     var callCount: Int = 0
         private set
 
-    override suspend fun token(): PushTokenResult {
+    override suspend fun token(): String {
         callCount++
-        return result
+        failure?.let { throw it }
+        return token
     }
 }

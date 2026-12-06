@@ -9,11 +9,6 @@ import kotlinx.io.IOException
 class AlarmAppErrorTest {
 
     @Test
-    fun `PushUnavailableException is PushUnavailable`() {
-        assertEquals(AppError.PushUnavailable, PushUnavailableException().toAlarmAppError())
-    }
-
-    @Test
     fun `InvalidAlarmException is InvalidAlarm`() {
         assertEquals(AppError.InvalidAlarm, InvalidAlarmException("Select at least one day").toAlarmAppError())
     }
