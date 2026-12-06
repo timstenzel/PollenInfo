@@ -71,9 +71,13 @@ jobs:
       - name: Build the image
         run: docker build --tag "$IMAGE:$GITHUB_SHA" server
 
+      # No Actions cache: Trivy's databases take about 1 GiB per entry and day, filled the
+      # repository's 10 GB cache space and evicted Gradle's caches (cold, flaky Gradle runs).
+      # Downloading them on each run also keeps the scan on the newest vulnerability data.
       - name: Scan the image for fixable critical vulnerabilities
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          cache: false
           image-ref: ${{ env.IMAGE }}:${{ github.sha }}
           severity: CRITICAL
           ignore-unfixed: true

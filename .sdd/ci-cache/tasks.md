@@ -6,18 +6,18 @@ otherwise behaves exactly as before, and the CI documentation says that it runs 
 
 ### Implementation steps
 
-- [ ] In `.github/workflows/server.yml`, give the `aquasecurity/trivy-action` step `cache: false`, with a comment saying why
-- [ ] In `.claude/rules/build-and-ci.md`, note in the server gate's description that Trivy runs without the Actions cache, because its entries fill the cache space Gradle needs
-- [ ] In `deploy/README.md` ("Server: `.github/workflows/server.yml`"), say the same in the Trivy step
-- [ ] For the handover, list as reviewer checks: no `cache-trivy-*`/`trivy-binary-*` entry appears after the pull request's server run (`gh cache list`), and a later run restores the Gradle cache
+- [x] In `.github/workflows/server.yml`, give the `aquasecurity/trivy-action` step `cache: false`, with a comment saying why
+- [x] In `.claude/rules/build-and-ci.md`, note in the server gate's description that Trivy runs without the Actions cache, because its entries fill the cache space Gradle needs
+- [x] In `deploy/README.md` ("Server: `.github/workflows/server.yml`"), say the same in the Trivy step
+- [x] For the handover, list as reviewer checks: no `cache-trivy-*`/`trivy-binary-*` entry appears after the pull request's server run (`gh cache list`), and a later run restores the Gradle cache *(in the handover)*
 
 ### Acceptance criteria
 
-- [ ] The Trivy step in `server.yml` sets `cache: false`; `image-ref`, `severity`, `ignore-unfixed`, `vuln-type`, `exit-code` and the pinned SHA are unchanged
-- [ ] `server.yml` is valid YAML
-- [ ] `.claude/rules/build-and-ci.md` and `deploy/README.md` mention the uncached scan
+- [x] The Trivy step in `server.yml` sets `cache: false`; `image-ref`, `severity`, `ignore-unfixed`, `vuln-type`, `exit-code` and the pinned SHA are unchanged *(parsed step: `with` = `cache: false` plus the five unchanged inputs; `uses` still `@ed142fd…` v0.36.0)*
+- [x] `server.yml` is valid YAML *(Ruby `YAML.load_file` parses it)*
+- [x] `.claude/rules/build-and-ci.md` and `deploy/README.md` mention the uncached scan *(server gate description; Trivy step 3)*
 
 ### Quality gates
 
-- [ ] `.github/scripts/changed-components-test.sh` passes
-- [ ] `./gradlew :server:test` passes (`deploy/` changed; needs Docker)
+- [x] `.github/scripts/changed-components-test.sh` passes
+- [x] `./gradlew :server:test` passes (`deploy/` changed; needs Docker) *(Docker up, `--rerun`: 517 tests, 0 failures)*

@@ -451,7 +451,10 @@ passed — and nothing is published. Otherwise the gate runs:
 1. `./gradlew :server:test :server:installDist` (the database tests use Testcontainers on the
    runner's Docker),
 2. `docker build`,
-3. a Trivy scan that fails the run on any **critical** vulnerability with a fix available,
+3. a Trivy scan that fails the run on any **critical** vulnerability with a fix available. It runs
+   without the Actions cache (`cache: false`) and downloads its databases on each run: cached, they
+   take about 1 GiB per day and pull request, fill the repository's 10 GB cache space and evict
+   Gradle's caches,
 4. on `main` only, a separate job (after a gate that ran and passed) pushes the scanned image as
    `ghcr.io/timstenzel/polleninfo-server:<commit sha>` and `:latest`. The package stays private.
 
