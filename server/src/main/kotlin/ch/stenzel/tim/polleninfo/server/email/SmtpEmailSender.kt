@@ -16,7 +16,8 @@ import kotlinx.coroutines.withContext
  * fallback — and every network step has a timeout, so a provider that hangs cannot hold a request.
  * Plain SMTP rather than a vendor API keeps switching provider a matter of configuration.
  *
- * No automated test: a thin adapter over Jakarta Mail, verified by hand through Brevo.
+ * The message itself is built by [mimeMessage] and tested (`SmtpEmailSenderTest`); the network part
+ * is a thin adapter over Jakarta Mail, verified by hand through Brevo.
  */
 class SmtpEmailSender(private val config: SmtpConfig) : EmailSender {
 
@@ -32,25 +33,38 @@ class SmtpEmailSender(private val config: SmtpConfig) : EmailSender {
             put("mail.smtp.connectiontimeout", TIMEOUT_MILLIS.toString())
             put("mail.smtp.timeout", TIMEOUT_MILLIS.toString())
             put("mail.smtp.writetimeout", TIMEOUT_MILLIS.toString())
+            // The envelope sender, stated rather than derived from the message, so it can never
+            // fall back to the container's host name.
+            put("mail.smtp.from", config.from)
         },
     )
 
-    private val sender = InternetAddress(config.from, SENDER_NAME, Charsets.UTF_8.name())
+    private val fromAddress = InternetAddress(config.from, SENDER_NAME, Charsets.UTF_8.name())
 
     override suspend fun send(to: String, message: EmailMessage) {
         withContext(Dispatchers.IO) {
-            val mime = MimeMessage(session).apply {
-                setFrom(sender)
-                setRecipient(Message.RecipientType.TO, InternetAddress(to, true))
-                setSubject(message.subject, Charsets.UTF_8.name())
-                setText(message.body, Charsets.UTF_8.name())
-                sentDate = Date()
-            }
+            val mime = mimeMessage(to, message)
             session.getTransport("smtp").use { transport ->
                 transport.connect(config.host, config.port, config.user, config.password)
                 transport.sendMessage(mime, mime.allRecipients)
             }
         }
+    }
+
+    /**
+     * The email as it goes out. Built without `apply`: inside a `MimeMessage` receiver, `sender` and
+     * `from` name the message's own (empty) headers, which once turned the From address into
+     * `setFrom(null)` — an email without a sender, refused by the provider.
+     */
+    internal fun mimeMessage(to: String, message: EmailMessage): MimeMessage {
+        val mime = MimeMessage(session)
+        mime.setFrom(fromAddress)
+        mime.setRecipient(Message.RecipientType.TO, InternetAddress(to, true))
+        mime.setSubject(message.subject, Charsets.UTF_8.name())
+        mime.setText(message.body, Charsets.UTF_8.name())
+        mime.sentDate = Date()
+        mime.saveChanges()
+        return mime
     }
 
     private companion object {
