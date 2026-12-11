@@ -9,6 +9,7 @@ import io.ktor.server.application.install
 import io.ktor.server.application.log
 import io.ktor.server.auth.principal
 import io.ktor.server.engine.defaultExceptionStatusCode
+import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.PayloadTooLargeException
 import io.ktor.server.plugins.bodylimit.RequestBodyLimit
 import io.ktor.server.plugins.forwardedheaders.XForwardedHeaders
@@ -119,10 +120,22 @@ private fun ApplicationCall.clientAddress(): String = request.origin.remoteAddre
  * wrapped the limit's exception in another one.
  */
 private fun Throwable.knownStatus(): HttpStatusCode? {
-    if (generateSequence(this) { it.cause }.any { it is PayloadTooLargeException }) {
-        return HttpStatusCode.PayloadTooLarge
-    }
+    if (hidesPayloadTooLarge()) return HttpStatusCode.PayloadTooLarge
     return defaultExceptionStatusCode(this)?.takeIf { it.value < 500 }
+}
+
+/** Whether the body limit tripped somewhere in this exception's cause chain. */
+private fun Throwable.hidesPayloadTooLarge(): Boolean =
+    generateSequence(this) { it.cause }.any { it is PayloadTooLargeException }
+
+/**
+ * Rethrows this exception when it only wraps an over-limit body, so [StatusPages] answers `413`
+ * rather than the route's own `400`. Call it first in every `catch (e: BadRequestException)` around
+ * `receive`: when the limit trips while a chunked body is being decoded, `receive` may report it
+ * as a malformed body, depending on timing.
+ */
+fun BadRequestException.rethrowIfPayloadTooLarge() {
+    if (hidesPayloadTooLarge()) throw this
 }
 
 private suspend fun ApplicationCall.respondError(status: HttpStatusCode, message: String) {

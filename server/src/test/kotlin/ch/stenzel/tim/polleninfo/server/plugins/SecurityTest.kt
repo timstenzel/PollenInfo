@@ -477,6 +477,20 @@ class SecurityTest {
         assertEquals(HttpStatusCode.Created, response.status)
     }
 
+    @Test
+    fun `a 17 KB chunked account body is refused with 413 on every account route`() = testApplication {
+        installApp()
+        // The oversized value comes first, so the limit trips before any field could be refused.
+        val body = """{"email":"${"x".repeat(17 * 1024)}","password":"p","consent":true}""".toByteArray()
+
+        listOf("/users", "/users/session", "/users/password-reset", "/users/password-reset/confirm").forEach { path ->
+            val response = client.post(path) { chunked(body) }
+
+            assertEquals(HttpStatusCode.PayloadTooLarge, response.status, path)
+        }
+        assertTrue(users.registered.isEmpty())
+    }
+
     private fun HttpRequestBuilder.chunked(bytes: ByteArray) {
         setBody(
             object : OutgoingContent.WriteChannelContent() {
