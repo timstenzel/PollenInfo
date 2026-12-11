@@ -203,8 +203,12 @@ throws on non-2xx) → `upstream/PollenCsvParser` → `measurement/TtlCache` →
 - **Email delivery** (`email/EmailWiring.kt` `emailSender(config)`, modelled on `pushSender`):
   `SmtpEmailSender` when `ServerConfig.smtp` is set — Angus Mail (Jakarta Mail), STARTTLS
   **required** (no plaintext fallback), 10 s connect/read/write timeouts, plain UTF-8 text from
-  `PollenInfo <MAIL_FROM>`, on `Dispatchers.IO`; plain SMTP so the provider (Brevo) is configuration
-  only; no automated test (thin adapter, checked by hand through Brevo). Without SMTP settings —
+  `PollenInfo <MAIL_FROM>` (also the envelope sender, `mail.smtp.from`), on `Dispatchers.IO`; plain
+  SMTP so the provider (Brevo) is configuration only. The message is built by `mimeMessage` and
+  tested (`SmtpEmailSenderTest`: From, envelope, recipient, UTF-8 plain text); the network part is
+  checked by hand through Brevo. **Never build a `MimeMessage` in `apply { }`**: `from` and `sender`
+  then name the message's own headers — `setFrom(sender)` became `setFrom(null)`, an email without a
+  From that Brevo refused ("sender not valid"), and it compiled without a warning. Without SMTP settings —
   **development only**, production cannot load — `LoggingEmailSender` with a startup warning: it logs
   the subject (with the code), never the address. `PasswordResetFlowLoggingTest` runs a whole reset
   against a production config (real `SmtpEmailSender`, refused connection) and asserts no address,
