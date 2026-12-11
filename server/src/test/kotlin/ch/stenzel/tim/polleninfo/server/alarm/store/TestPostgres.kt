@@ -23,7 +23,7 @@ import org.testcontainers.utility.MountableFile
 object TestPostgres {
 
     /** Keep in step with `deploy/compose.dev.yaml` and `deploy/compose.yaml` (`DeployFilesTest`). */
-    const val IMAGE = "postgres:18.6"
+    const val IMAGE = "postgres:19.0"
 
     const val OWNER_PASSWORD = "test-owner-password"
     const val APP_PASSWORD = "test-app-password"
