@@ -556,4 +556,68 @@ class AccountViewModelTest {
         assertEquals(emptyList(), sessions.logins)
         assertEquals(emptyList(), sessions.registrations)
     }
+
+    // --- Forgot password ---
+
+    @Test
+    fun `forgot password is offered in log-in mode only`() = runTest {
+        val viewModel = viewModel(AccountMode.LOGIN)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.showsForgotPassword)
+
+        viewModel.onModeChanged(AccountMode.REGISTER)
+        assertFalse(viewModel.uiState.value.showsForgotPassword)
+        assertFalse(viewModel(AccountMode.REGISTER).uiState.value.showsForgotPassword)
+    }
+
+    @Test
+    fun `forgot password opens the reset with the typed address trimmed`() = runTest {
+        val viewModel = viewModel(AccountMode.LOGIN)
+        val received = events(viewModel)
+        advanceUntilIdle()
+        viewModel.email.type("  Tim@Example.com ")
+        advanceUntilIdle()
+
+        viewModel.onForgotPassword()
+        advanceUntilIdle()
+
+        val event = received.single()
+        assertTrue(event is AccountEvent.ForgotPassword)
+        assertEquals("Tim@Example.com", event.email)
+        assertFalse("Tim" in event.toString())
+    }
+
+    @Test
+    fun `forgot password with nothing typed opens the reset with an empty address`() = runTest {
+        val viewModel = viewModel(AccountMode.LOGIN)
+        val received = events(viewModel)
+        advanceUntilIdle()
+
+        viewModel.onForgotPassword()
+        advanceUntilIdle()
+
+        assertEquals("", (received.single() as AccountEvent.ForgotPassword).email)
+    }
+
+    @Test
+    fun `forgot password does nothing in registration mode or while logging in`() = runTest {
+        val register = viewModel(AccountMode.REGISTER)
+        val registerEvents = events(register)
+        register.onForgotPassword()
+        advanceUntilIdle()
+        assertTrue(registerEvents.isEmpty())
+
+        sessions.loginGate = CompletableDeferred()
+        val login = viewModel(AccountMode.LOGIN)
+        val loginEvents = events(login)
+        advanceUntilIdle()
+        login.email.type("tim@example.com")
+        login.password.type("correct horse")
+        advanceUntilIdle()
+        login.submit()
+        runCurrent()
+        login.onForgotPassword()
+        runCurrent()
+        assertTrue(loginEvents.none { it is AccountEvent.ForgotPassword })
+    }
 }

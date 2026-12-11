@@ -17,6 +17,7 @@ class ServerConfigTest {
         "/run/secrets/db_owner_password" to "owner-secret\n",
         "/run/secrets/db_app_password" to "app-secret\n",
         "/run/secrets/fcm_credentials.json" to """{"type":"service_account"}""",
+        "/run/secrets/smtp_password" to "smtp-key\n",
     )
 
     private fun load(env: Map<String, String>) = ServerConfig.load(env) { files[it.toString()] }
@@ -28,6 +29,9 @@ class ServerConfigTest {
         "DB_OWNER_PASSWORD_FILE" to "/run/secrets/db_owner_password",
         "DB_APP_PASSWORD_FILE" to "/run/secrets/db_app_password",
         "FCM_CREDENTIALS" to "/run/secrets/fcm_credentials.json",
+        "SMTP_HOST" to "smtp-relay.brevo.com",
+        "SMTP_USER" to "brevo-login@example.com",
+        "SMTP_PASSWORD_FILE" to "/run/secrets/smtp_password",
     )
 
     @Test
@@ -47,6 +51,7 @@ class ServerConfigTest {
             config.database,
         )
         assertNull(config.fcmCredentialsPath)
+        assertNull(config.smtp)
     }
 
     @Test
@@ -84,6 +89,92 @@ class ServerConfigTest {
             config.database,
         )
         assertEquals(Path.of("/run/secrets/fcm_credentials.json"), config.fcmCredentialsPath)
+        assertEquals(
+            SmtpConfig(
+                host = "smtp-relay.brevo.com",
+                port = 587,
+                user = "brevo-login@example.com",
+                password = "smtp-key",
+                from = "noreply@polleninfo.ch",
+            ),
+            config.smtp,
+        )
+    }
+
+    @Test
+    fun `production without SMTP_HOST SMTP_USER or SMTP_PASSWORD_FILE fails naming each missing one`() {
+        listOf("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD_FILE").forEach { missing ->
+            val error = assertFailsWith<ConfigException> { load(production - missing) }
+
+            assertEquals(listOf("$missing is not set"), error.problems)
+        }
+        val error = assertFailsWith<ConfigException> {
+            load(production - "SMTP_HOST" - "SMTP_USER" - "SMTP_PASSWORD_FILE")
+        }
+        assertEquals(
+            listOf("SMTP_HOST is not set", "SMTP_USER is not set", "SMTP_PASSWORD_FILE is not set"),
+            error.problems,
+        )
+    }
+
+    @Test
+    fun `development with SMTP_HOST needs the user and the password file too`() {
+        val error = assertFailsWith<ConfigException> { load(mapOf("SMTP_HOST" to "localhost")) }
+
+        assertEquals(listOf("SMTP_USER is not set", "SMTP_PASSWORD_FILE is not set"), error.problems)
+    }
+
+    @Test
+    fun `development with full SMTP settings sends through them`() {
+        val config = load(
+            mapOf(
+                "SMTP_HOST" to "localhost",
+                "SMTP_PORT" to "2525",
+                "SMTP_USER" to "local",
+                "SMTP_PASSWORD_FILE" to "/run/secrets/smtp_password",
+                "MAIL_FROM" to "test@polleninfo.ch",
+            ),
+        )
+
+        assertEquals(SmtpConfig("localhost", 2525, "local", "smtp-key", "test@polleninfo.ch"), config.smtp)
+    }
+
+    @Test
+    fun `an unreadable or empty SMTP password file fails in production and in development`() {
+        files["/run/secrets/smtp_empty"] = " \n"
+        listOf("/missing/smtp_password", "/run/secrets/smtp_empty").forEach { path ->
+            val expected = listOf("SMTP_PASSWORD_FILE names $path, which cannot be read or is empty")
+            val inProduction = production + ("SMTP_PASSWORD_FILE" to path)
+            val inDevelopment = inProduction - "POLLENINFO_ENV" - "DB_URL"
+
+            assertEquals(expected, assertFailsWith<ConfigException> { load(inProduction) }.problems)
+            assertEquals(expected, assertFailsWith<ConfigException> { load(inDevelopment) }.problems)
+            // Named without a host, it is still checked.
+            assertEquals(
+                expected,
+                assertFailsWith<ConfigException> { load(mapOf("SMTP_PASSWORD_FILE" to path)) }.problems,
+            )
+        }
+    }
+
+    @Test
+    fun `the SMTP port defaults to 587 and a malformed one fails`() {
+        assertEquals(587, load(production).smtp?.port)
+        assertEquals(1, load(production + ("SMTP_PORT" to "1")).smtp?.port)
+        assertEquals(65_535, load(production + ("SMTP_PORT" to "65535")).smtp?.port)
+        listOf("submission", "0", "65536", "-1").forEach { port ->
+            val error = assertFailsWith<ConfigException> { load(production + ("SMTP_PORT" to port)) }
+
+            assertEquals(listOf("SMTP_PORT must be a port number between 1 and 65535, not '$port'"), error.problems)
+        }
+    }
+
+    @Test
+    fun `a printed SMTP configuration shows no password`() {
+        val printed = load(production).smtp.toString()
+
+        assertTrue("smtp-key" !in printed, printed)
+        assertTrue("smtp-relay.brevo.com" in printed, printed)
     }
 
     @Test

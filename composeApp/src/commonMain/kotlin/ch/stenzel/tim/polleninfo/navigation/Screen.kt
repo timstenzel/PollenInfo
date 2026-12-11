@@ -67,4 +67,14 @@ sealed interface Screen {
             val typeMap: Map<KType, NavType<*>> = mapOf(typeOf<AccountMode>() to AccountModeNavType)
         }
     }
+
+    /**
+     * Resetting a forgotten password, opened from the log-in form with the [email] typed there. Not
+     * a tab, so the bottom bar is hidden on it.
+     */
+    @Serializable
+    data class ResetPassword(val email: String? = null) : Screen {
+        /** Kept out of logs and crash reports: the address is not printed. */
+        override fun toString(): String = "ResetPassword"
+    }
 }

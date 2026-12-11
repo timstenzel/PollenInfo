@@ -46,8 +46,10 @@ And throughout:
   in-app. Push notifications are worded on the phone, in the app's language.
 - **Nearest station** — onboarding and the station picker can propose the closest station from a
   coarse location fix; the coordinates never leave the device.
-- **Accounts without tracking** — email and password only, used for nothing but logging in. Readings,
-  All stations and alarms need no account; alarms belong to the install, anonymously.
+- **Accounts without tracking** — email and password only, used for nothing but logging in (and for
+  a forgotten password: a six-digit code by email, in the app's language, resets it and logs every
+  other phone out). Readings, All stations and alarms need no account; alarms belong to the install,
+  anonymously.
 - **Meadow design** — the app's own natural palette (cream, sage, forest green, pollen gold) in a
   light and a dark theme that follow the phone's setting, the same on Android and iOS: serif titles
   inside the content instead of a top bar, a frosted-glass tab bar the content scrolls behind,
@@ -131,7 +133,8 @@ server/src/main/kotlin/ch/stenzel/tim/polleninfo/server/
 ├── plugins/   serialization, logging, security (rate limits, body limit), auth, routing
 ├── pollen/    domain enums & thresholds, upstream fetch + CSV parser, TTL cache, history
 ├── alarm/     devices & alarms, scheduler, pure alarm rules, FCM sender
-└── account/   validation, Argon2id hashing, sessions, diary
+├── account/   validation, Argon2id hashing, sessions, diary, password reset and its email texts
+└── email/     SMTP sender (Brevo in production), logging stand-in for development
 ```
 
 - **Security:** two bearer-token schemes (anonymous device tokens for alarms, session tokens for
@@ -193,7 +196,8 @@ curl http://localhost:8080/health                 # OK
 No environment variables are needed: the development defaults match
 [`deploy/compose.dev.yaml`](deploy/compose.dev.yaml) and its committed development passwords in
 [`deploy/dev-secrets`](deploy/dev-secrets). Without `FCM_CREDENTIALS`, pushes are logged instead of
-sent. Reset the database with `docker compose -f deploy/compose.dev.yaml down -v`.
+sent; without `SMTP_HOST`, password-reset emails are logged (subject with the code, never the
+address) instead of sent. Reset the database with `docker compose -f deploy/compose.dev.yaml down -v`.
 
 ### Run the Android app
 

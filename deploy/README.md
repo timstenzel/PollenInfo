@@ -46,12 +46,12 @@ What the image is:
 | Service | Image | Published ports | Memory | Notes |
 | --- | --- | --- | --- | --- |
 | `caddy` | `caddy:2.11.7` | `80`, `443/tcp`, `443/udp` | 128 MB | HTTPS for `SITE_ADDRESS` (default `api.polleninfo.ch`), certificates obtained and renewed automatically |
-| `server` | `ghcr.io/timstenzel/polleninfo-server:${SERVER_TAG}` | none | 700 MB | Read-only root, `/tmp` a tmpfs, the image's uid 10001, `POLLENINFO_ENV=production` |
+| `server` | `ghcr.io/timstenzel/polleninfo-server:${SERVER_TAG}` | none | 700 MB | Read-only root, `/tmp` a tmpfs, the image's uid 10001, `POLLENINFO_ENV=production`, reset emails through `smtp-relay.brevo.com:587` |
 | `postgres` | `postgres:19.0` (= `TestPostgres.IMAGE`) | none | 512 MB | Volume `pgdata`, `shared_buffers` 128 MB, `max_connections` 20, SCRAM only |
 
 - **Only `caddy` publishes ports — never add a `ports:` to another service.** The database and the
   server's `8080` are reachable only on the stack's networks: `edge` (Caddy and the server, with a
-  route out for certificates, MeteoSwiss and FCM) and `db` (the server and Postgres, `internal`, no
+  route out for certificates, MeteoSwiss, FCM and Brevo's SMTP on TCP 587) and `db` (the server and Postgres, `internal`, no
   route out). `postgres/pg_hba.conf` lets the two PollenInfo roles in by password from those
   networks only, and the superuser only over the container's socket as the OS user `postgres`.
 - Every service: `restart: unless-stopped`, `no-new-privileges`, a memory limit and `json-file`
@@ -67,7 +67,9 @@ What the image is:
   most 45 s, `TICK_STOP_TIMEOUT`) and logs "Alarm scheduler: the running tick finished, stopped",
   then the database pool closes. `stop_grace_period: 75s` covers all of it; `DeployFilesTest`
   keeps the two in step. Usually no tick is running and the server is gone in about 2 s.
-- `deploy/.env` (from `.env.example`, never committed) sets `SERVER_TAG` and `SECRETS_DIR`.
+- `deploy/.env` (from `.env.example`, never committed) sets `SERVER_TAG`, `SECRETS_DIR` and
+  `SMTP_USER` (the Brevo SMTP login, see "Brevo setup"). `compose.yaml` requires `SMTP_USER`, so a
+  `.env` without it stops `deploy.sh` before anything is pulled or replaced.
 
 ### Secrets
 
@@ -80,12 +82,22 @@ reads it, mode `0400`**: the `postgres/` files by 999 (`postgres` in the Postgre
 containers, so each exists twice. `install-secrets.sh` creates all of it:
 
 ```sh
-sudo deploy/install-secrets.sh --fcm-key ~/polleninfo-firebase-adminsdk.json   # /opt/polleninfo/secrets
+sudo deploy/install-secrets.sh --fcm-key ~/polleninfo-firebase-adminsdk.json \
+  --smtp-key ~/brevo-smtp-key.txt                                              # /opt/polleninfo/secrets
 ```
+
+| File | Owner | Read by |
+| --- | --- | --- |
+| `postgres/postgres_superuser_password`, `postgres/db_owner_password`, `postgres/db_app_password` | 999 | Postgres |
+| `server/db_owner_password`, `server/db_app_password` | 10001 | The server's database logins |
+| `server/fcm_credentials.json` | 10001 | The server (`FCM_CREDENTIALS`) |
+| `server/smtp_password` | 10001 | The server (`SMTP_PASSWORD_FILE`, the Brevo SMTP key) |
 
 It generates each missing password (`openssl rand -base64 32`), keeps existing ones — Postgres reads
 them only when its volume is created, so a new one would lock the server out — and installs or
-replaces the FCM key. Run again, it only re-asserts ownership and modes.
+replaces the FCM key (`--fcm-key`) and the SMTP key (`--smtp-key`, a file holding only the key;
+surrounding whitespace is dropped). Run again without them, it only re-asserts ownership and modes.
+The server refuses to start in production without either key.
 
 ### Pulling the image
 
@@ -181,7 +193,62 @@ done
 The panel's firewall sits in front of the VPS; `ufw` on the server enforces the same set again.
 Allow, from everywhere (IPv4 and IPv6), and nothing else: TCP 22, TCP 80 (certificate validation
 and the redirect to HTTPS), TCP 443, UDP 443 (HTTP/3) and ICMP (IPv6 needs it for path-MTU
-discovery). Never 5432 or 8080 — see "Only Caddy publishes ports" below.
+discovery). Never 5432 or 8080 — see "Only Caddy publishes ports" below. Outbound, the server needs
+TCP 443 (certificates, MeteoSwiss, FCM) and **TCP 587** (Brevo's SMTP relay). `ufw` allows all
+outbound traffic by default; should the panel's firewall ever filter outbound, allow both.
+
+### Brevo setup (password-reset emails)
+
+The server sends one kind of email, the password-reset code, as plain text from
+`PollenInfo <noreply@polleninfo.ch>` through Brevo's SMTP relay (`smtp-relay.brevo.com:587`, STARTTLS
+required — the server never falls back to plaintext). It is plain SMTP, no Brevo SDK: another
+provider is a matter of `SMTP_HOST`, `SMTP_USER` and the key. The free tier (300 emails a day at the
+time of writing) is far above the expected volume; over the quota a reset email fails, the app
+still says "code sent", and the server logs `A password-reset email could not be sent` with the
+exception's class only.
+
+1. **Account.** Create a Brevo account (free plan) for the project, with two-factor login.
+2. **Sender domain.** In Brevo, Senders, domains & dedicated IPs → Domains → add `polleninfo.ch`, and
+   add the sender `noreply@polleninfo.ch` (name `PollenInfo`). Brevo then lists the DNS records that
+   authenticate the domain.
+3. **DNS records at Hostpoint** (`polleninfo.ch` zone, next to the `api` records above). Copy each
+   value exactly as Brevo shows it:
+   - Brevo's **verification** `TXT` record (`brevo-code:…`) on `polleninfo.ch`.
+   - **DKIM**: the records Brevo names (`…._domainkey.polleninfo.ch`, `CNAME` or `TXT`).
+   - **SPF**: `include:spf.brevo.com` in the domain's SPF `TXT` record. A domain has **one** SPF
+     record: if Hostpoint already publishes one (for its own mail), add the `include:` to it rather
+     than creating a second.
+   - **DMARC**: a `TXT` record on `_dmarc.polleninfo.ch`, e.g. `v=DMARC1; p=none; rua=mailto:<an
+     address you read>`; tighten `p=` to `quarantine` once the reports show only passing mail.
+
+   Leave the wildcard and the `api` records alone. Then press "Authenticate" in Brevo until every
+   record shows as verified (Hostpoint's TTLs may take a while).
+4. **Tracking off.** In the transactional email settings, switch open and click tracking off — the
+   email has no links, and nothing about its reader is to be collected.
+5. **SMTP key.** SMTP & API → SMTP → generate a new SMTP key named `polleninfo-server`. The same page
+   shows the **SMTP login** (not the account's email address). Save the key in a file on your machine,
+   install it, and delete the copies:
+
+   ```sh
+   scp deploy/install-secrets.sh ~/brevo-smtp-key.txt tim@api.polleninfo.ch:
+   ssh -t tim@api.polleninfo.ch 'sudo ./install-secrets.sh --smtp-key brevo-smtp-key.txt \
+     && rm install-secrets.sh brevo-smtp-key.txt'
+   rm ~/brevo-smtp-key.txt
+   ```
+
+   It lands in `/opt/polleninfo/secrets/server/smtp_password` (uid 10001, `0400`); the existing
+   passwords and the FCM key are kept.
+6. **Login in `.env`.** Set `SMTP_USER=<the SMTP login>` in `/opt/polleninfo/deploy/.env`
+   (`.env.example` has the line), then deploy or `docker compose up -d server` there. The server's
+   log names the relay at start (`Emails go out through smtp-relay.brevo.com:587 …`).
+7. **Check one real reset.** In the app, Account → Forgot password? with an address of yours that has
+   an account. The email arrives within a minute, in the app's language, with the code in subject and
+   body and no link. In the received message's headers, `Authentication-Results` shows `spf=pass`,
+   `dkim=pass` and `dmarc=pass` for `polleninfo.ch`; Brevo's transactional log lists it as delivered.
+
+To rotate the key: generate a new one in Brevo, install it with `--smtp-key`, recreate the server
+(`docker compose up -d --force-recreate server` — the script replaces the file, and a restart would
+keep the old one mounted), then delete the old key in Brevo.
 
 ### Provisioning
 
@@ -219,7 +286,9 @@ and `docker-compose-v2` packages until it does.
    ```
 
    The database passwords are generated on the server (`openssl rand -base64 32`) and never leave
-   it. **Never re-create them once Postgres has started** — it read them into its volume.
+   it. **Never re-create them once Postgres has started** — it read them into its volume. Install
+   the Brevo SMTP key the same way with `--smtp-key` (see "Brevo setup" below), and put
+   `SMTP_USER=<Brevo SMTP login>` into `/opt/polleninfo/deploy/.env`.
 2. **Registry login** as `tim` (see "Pulling the image"): `ssh tim@api.polleninfo.ch`, then
    `docker login ghcr.io -u timstenzel --password-stdin`.
 3. **DNS** resolves on every name server (above).
@@ -332,7 +401,10 @@ The same `compose.yaml`, with `compose.local.yaml` on top: Caddy serves `localho
 certificate from its own local CA, and the server runs the image built from this checkout. It runs
 in production mode, so it needs a full set of secrets, written to the git-ignored
 `deploy/local-secrets/`. Without a real Firebase key, `--fake-fcm-key` writes a well-formed one with
-a throw-away RSA key: the server starts, and every push fails and is logged.
+a throw-away RSA key: the server starts, and every push fails and is logged. `--fake-smtp-key`
+writes a placeholder SMTP key and `SMTP_USER=local` any login: the server starts, and every reset
+email is refused by Brevo and logged without its address. `SMTP_USER` goes with the command like
+`SERVER_TAG` — `compose.yaml` requires it while it is read, before `compose.local.yaml` is merged.
 
 ```sh
 # Ports 80 and 443 must be free; the development database does not conflict with the stack, but
@@ -344,9 +416,9 @@ docker build -t polleninfo-server:local server
 # is needed on macOS (Docker Desktop shows bind-mounted files to every uid, so the ownership is only
 # enforced on Linux).
 docker run --rm -u 0 -v "$PWD/deploy:/deploy" -w /deploy --entrypoint bash postgres:19.0 \
-  ./install-secrets.sh --fake-fcm-key local-secrets
+  ./install-secrets.sh --fake-fcm-key --fake-smtp-key local-secrets
 
-export SERVER_TAG=local SECRETS_DIR=./local-secrets
+export SERVER_TAG=local SMTP_USER=local SECRETS_DIR=./local-secrets
 docker compose -f deploy/compose.yaml -f deploy/compose.local.yaml up -d --wait
 
 # Trust Caddy's local CA for curl (or pass -k).

@@ -49,6 +49,9 @@ sealed interface AppError {
     /** The backend's rate limit refused a login or registration; trying again later will do. */
     data object TooManyAttempts : AppError
 
+    /** The emailed reset code is wrong, expired, used or burned; deliberately not which. */
+    data object InvalidResetCode : AppError
+
     data object Unknown : AppError
 }
 

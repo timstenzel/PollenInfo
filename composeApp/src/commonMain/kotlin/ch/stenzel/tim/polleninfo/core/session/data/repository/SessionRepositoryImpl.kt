@@ -1,5 +1,6 @@
 package ch.stenzel.tim.polleninfo.core.session.data.repository
 
+import ch.stenzel.tim.polleninfo.core.language.DisplayLanguage
 import ch.stenzel.tim.polleninfo.core.result.Result
 import ch.stenzel.tim.polleninfo.core.result.safeCall
 import ch.stenzel.tim.polleninfo.core.session.data.local.SessionStorage
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.first
 class SessionRepositoryImpl(
     private val api: AccountApiService,
     private val storage: SessionStorage,
+    private val displayLanguage: DisplayLanguage,
 ) : SessionRepository {
 
     override val session: Flow<Session?> = storage.session
@@ -24,6 +26,15 @@ class SessionRepositoryImpl(
 
     override suspend fun login(email: String, password: String): Result<Unit> = safeCall {
         val response = api.login(email.trim(), password)
+        storage.store(Session(token = response.sessionToken, email = normalizeEmail(email)))
+    }
+
+    override suspend fun requestPasswordReset(email: String): Result<Unit> = safeCall {
+        api.requestPasswordReset(email.trim(), displayLanguage.tag)
+    }
+
+    override suspend fun resetPassword(email: String, code: String, newPassword: String): Result<Unit> = safeCall {
+        val response = api.resetPassword(email.trim(), code, newPassword)
         storage.store(Session(token = response.sessionToken, email = normalizeEmail(email)))
     }
 

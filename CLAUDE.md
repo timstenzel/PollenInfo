@@ -24,7 +24,9 @@ holds the rules for every task; the rules for one area live beside it (see
   Readings, All stations and alarms need no account; alarms belong to the anonymous install.
 - **Push sends what happened, not text**: FCM messages carry data only, worded on the device —
   Android's messaging service, the iPhone's notification extension. The one exception is the iOS
-  block's fallback text **key names** (`title-loc-key`, `loc-key`), never wording.
+  block's fallback text **key names** (`title-loc-key`, `loc-key`), never wording. Push only: the
+  password-reset **email** cannot be worded on a phone, so the server words it (`:server`'s
+  `ResetEmailTemplates`, en/de/fr/it) in the language the app sends.
 
 ### Modules
 

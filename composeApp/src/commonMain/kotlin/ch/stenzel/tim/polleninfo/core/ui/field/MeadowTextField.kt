@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -46,6 +47,8 @@ import androidx.compose.ui.unit.dp
  * its plain text to the accessibility tree even while hidden, so VoiceOver can read a hidden password
  * aloud. The old `PasswordVisualTransformation` handed over dots.
  *
+ * [inputTransformation] limits what can be typed (e.g. digits only); the plain field only.
+ *
  * The label and the supporting text belong to the field's own focus stop, so a screen reader reads
  * them with it; an error is also reported as the field's error state, said once.
  */
@@ -61,6 +64,7 @@ fun MeadowTextField(
     trailingIcon: (@Composable () -> Unit)? = null,
     obfuscation: TextObfuscationMode? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    inputTransformation: InputTransformation? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
@@ -123,6 +127,7 @@ fun MeadowTextField(
             textStyle = textStyle,
             cursorBrush = cursorBrush,
             keyboardOptions = keyboardOptions,
+            inputTransformation = inputTransformation,
             interactionSource = interactionSource,
             decorator = decorator,
             modifier = fieldModifier,

@@ -1,5 +1,6 @@
 package ch.stenzel.tim.polleninfo.feature.account.domain.model
 
+import ch.stenzel.tim.polleninfo.core.session.domain.model.isPlausibleEmail
 import kotlinx.serialization.Serializable
 
 /**
@@ -15,8 +16,9 @@ enum class AccountMode { LOGIN, REGISTER }
 const val MIN_PASSWORD_LENGTH = 8
 const val MAX_PASSWORD_LENGTH = 128
 
-/** The backend's limit on an email address. */
-const val MAX_EMAIL_LENGTH = 254
+/** [text]'s length in code points, as the backend counts a password, so an emoji counts once. */
+fun codePointLength(text: String): Int =
+    text.length - text.indices.count { i -> i > 0 && text[i].isLowSurrogate() && text[i - 1].isHighSurrogate() }
 
 /**
  * Everything typed into the account form, and every rule about it. Pure: field changes return a new
@@ -39,10 +41,7 @@ data class AccountFormState(
     override fun toString(): String = "AccountFormState(mode=$mode)"
 
     /** The password's length in code points, as the backend counts it, so an emoji counts once. */
-    val passwordLength: Int
-        get() = password.length - password.indices.count { i ->
-            i > 0 && password[i].isLowSurrogate() && password[i - 1].isHighSurrogate()
-        }
+    val passwordLength: Int get() = codePointLength(password)
 
     /** Below [MIN_PASSWORD_LENGTH]; the hint names the minimum from the start. */
     val passwordTooShort: Boolean get() = passwordLength < MIN_PASSWORD_LENGTH
@@ -52,16 +51,8 @@ data class AccountFormState(
     /** Only once something has been typed into the confirmation, so an empty field is not an error. */
     val passwordsMismatch: Boolean get() = confirmation.isNotEmpty() && confirmation != password
 
-    /**
-     * The same light check as the backend: at most [MAX_EMAIL_LENGTH] characters once trimmed and
-     * exactly one `@` with something on each side.
-     */
-    val isEmailPlausible: Boolean
-        get() {
-            val trimmed = email.trim()
-            val parts = trimmed.split('@')
-            return trimmed.length <= MAX_EMAIL_LENGTH && parts.size == 2 && parts.none { it.isEmpty() }
-        }
+    /** The backend's light check on an address ([isPlausibleEmail]). */
+    val isEmailPlausible: Boolean get() = isPlausibleEmail(email)
 
     /**
      * Logging in needs an address and a password. Registering needs an address, a password of

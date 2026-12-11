@@ -23,6 +23,21 @@ interface SessionRepository {
     suspend fun login(email: String, password: String): Result<Unit>
 
     /**
+     * Asks the backend to email a password-reset code to [email], in the language the app is shown
+     * in. Succeeds the same way whether or not the address has an account — the backend never says;
+     * too many requests are `TooManyAttemptsException`. Logs nobody in or out.
+     */
+    suspend fun requestPasswordReset(email: String): Result<Unit>
+
+    /**
+     * Sets [newPassword] for [email]'s account with the emailed [code] and logs in to it, storing
+     * the session exactly as [login] does; the backend logs every other phone out. A code that does
+     * not work is `InvalidResetCodeException`, too many tries `TooManyAttemptsException`; on any
+     * failure the stored session stays as it was.
+     */
+    suspend fun resetPassword(email: String, code: String, newPassword: String): Result<Unit>
+
+    /**
      * Ends this phone's session on the backend and forgets it here. It is forgotten even when the
      * request fails — the user asked to be logged out of this phone, and a session the backend still
      * holds expires on its own — so this fails only if the phone cannot clear its own storage.

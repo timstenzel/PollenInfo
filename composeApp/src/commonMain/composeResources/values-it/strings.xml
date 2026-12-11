@@ -294,8 +294,11 @@
     <string name="error_action_login">Impossibile accedere.</string>
     <string name="error_action_save_feeling">Non è stato possibile salvare la Sua risposta.</string>
     <string name="error_action_delete_account">Impossibile eliminare l’account.</string>
+    <string name="error_action_send_reset_code">Impossibile inviare il codice.</string>
+    <string name="error_action_reset_password">Impossibile reimpostare la password.</string>
     <string name="error_wrong_password">La password non è corretta.</string>
     <string name="error_too_many_attempts">Troppi tentativi. Riprovi più tardi.</string>
+    <string name="error_invalid_reset_code">Il codice è errato o scaduto. Lo controlli o richieda un nuovo codice.</string>
     <string name="account_title_login">Accedi</string>
     <string name="account_title_register">Crea account</string>
     <string name="account_email_label">Indirizzo e-mail</string>
@@ -310,7 +313,7 @@
     <string name="account_hide_confirmation">Nascondi la password ripetuta</string>
     <string name="account_password_shown">Password visibile</string>
     <string name="account_password_hidden">Password nascosta</string>
-    <string name="account_no_recovery">Conservi bene la Sua password: una password dimenticata non può essere reimpostata, e l’account con il suo diario va perso.</string>
+    <string name="account_forgot_password">Password dimenticata?</string>
     <string name="account_consent">Accetto che le mie risposte quotidiane sul mio stato siano salvate nel mio account PollenInfo.</string>
     <string name="account_switch_to_login">Ha già un account? Acceda</string>
     <string name="account_switch_to_register">Non ha ancora un account? Ne crei uno</string>
@@ -320,4 +323,22 @@
     <string name="diary_gate_point_phone">Restano disponibili se perde o sostituisce il telefono.</string>
     <string name="diary_gate_point_devices">Compaiono su ogni telefono su cui accede.</string>
     <string name="diary_gate_point_email">Il Suo indirizzo e-mail serve solo per accedere.</string>
+
+    <!-- Password reset -->
+    <string name="reset_title">Reimposta password</string>
+    <string name="reset_email_intro">Inserisca l’indirizzo e-mail del Suo account. Le invieremo un codice per scegliere una nuova password.</string>
+    <string name="reset_send_code">Invia codice</string>
+    <string name="reset_code_sent">Se esiste un account per %1$s, Le abbiamo inviato un codice di sei cifre a questo indirizzo. Il codice è valido per %2$d minuti.</string>
+    <string name="reset_code_label">Codice</string>
+    <string name="reset_code_hint">Le %1$d cifre dell’e-mail</string>
+    <string name="reset_new_password_label">Nuova password</string>
+    <string name="reset_new_confirmation_label">Ripeti la nuova password</string>
+    <string name="reset_submit">Reimposta password</string>
+    <string name="reset_resend">Invia un nuovo codice</string>
+    <string name="reset_resend_countdown">Invia un nuovo codice (%1$s)</string>
+    <plurals name="reset_resend_wait_description">
+        <item quantity="one">Invia un nuovo codice, possibile tra %1$d secondo</item>
+        <item quantity="other">Invia un nuovo codice, possibile tra %1$d secondi</item>
+    </plurals>
+    <string name="reset_change_email">Cambia indirizzo</string>
 </resources>

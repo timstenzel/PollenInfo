@@ -89,6 +89,13 @@ class AccountViewModel(
     fun onConfirmationVisibilityToggled() =
         _uiState.update { it.copy(form = it.form.toggleConfirmationVisible()) }
 
+    /** Opens the password reset with the email typed so far; only from the log-in form, never while submitting. */
+    fun onForgotPassword() {
+        val state = _uiState.value
+        if (state.isSubmitting || !state.showsForgotPassword) return
+        _events.trySend(AccountEvent.ForgotPassword(email.text.toString().trim()))
+    }
+
     /** Ignored unless the form can be submitted and nothing is being submitted yet. */
     fun submit() {
         // The fields' text now, not the form's last copy of it, which `snapshotFlow` may not have updated yet.

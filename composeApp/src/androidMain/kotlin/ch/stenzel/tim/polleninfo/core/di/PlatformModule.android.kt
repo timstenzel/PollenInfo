@@ -13,7 +13,9 @@ import ch.stenzel.tim.polleninfo.core.crashreporting.CrashReporter
 import ch.stenzel.tim.polleninfo.core.crashreporting.FirebaseCrashReporter
 import ch.stenzel.tim.polleninfo.core.credentials.AndroidCredentialStore
 import ch.stenzel.tim.polleninfo.core.credentials.CredentialStore
+import ch.stenzel.tim.polleninfo.core.language.AndroidDeviceLanguage
 import ch.stenzel.tim.polleninfo.core.language.AndroidLanguageRepository
+import ch.stenzel.tim.polleninfo.core.language.DeviceLanguage
 import ch.stenzel.tim.polleninfo.core.language.LanguageRepository
 import ch.stenzel.tim.polleninfo.core.location.AndroidCoarseLocationProvider
 import ch.stenzel.tim.polleninfo.core.location.CoarseLocationProvider
@@ -33,6 +35,7 @@ actual val platformModule: Module = module {
     single<PushTokenProvider> { FirebasePushTokenProvider() }
     single<AppInfo> { AndroidAppInfo(get()) }
     single<LanguageRepository> { AndroidLanguageRepository() }
+    single<DeviceLanguage> { AndroidDeviceLanguage() }
     // A debug build never reports, whatever the switch says. `:composeApp` cannot see `:androidApp`'s
     // BuildConfig, so the build type is read from the installed app's debuggable flag.
     single<CrashReporter> {

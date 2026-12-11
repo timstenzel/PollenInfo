@@ -13,3 +13,4 @@ the git-ignored `deploy/local-secrets/`), each owned by the uid of the container
 | `server/db_owner_password` | 10001 | The server (Flyway migrates as the owner) |
 | `server/db_app_password` | 10001 | The server (its connection pool) |
 | `server/fcm_credentials.json` | 10001 | The server (`FCM_CREDENTIALS`) |
+| `server/smtp_password` | 10001 | The server (`SMTP_PASSWORD_FILE`, the Brevo SMTP key) |

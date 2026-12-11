@@ -4,6 +4,7 @@ import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.SQLException
 import org.flywaydb.core.Flyway
+import org.flywaydb.core.api.output.MigrateResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -18,14 +19,14 @@ class MigrationTest {
     private val config = TestPostgres.unmigratedDatabase()
 
     @Test
-    fun `V1 and V2 apply to an empty database and create every table`() {
+    fun `V1 to V3 apply to an empty database and create every table`() {
         val result = PollenInfoDatabase.migrate(config)
 
-        assertEquals(listOf("1", "2"), result.migrations.map { it.version })
+        assertEquals(listOf("1", "2", "3"), result.migrations.map { it.version })
         assertEquals(
             listOf(
-                "alarms", "devices", "diary_entries", "flyway_schema_history", "notification_log", "scheduler_state",
-                "sessions", "users",
+                "alarms", "devices", "diary_entries", "flyway_schema_history", "notification_log",
+                "password_reset_codes", "password_reset_sends", "scheduler_state", "sessions", "users",
             ),
             asOwner { connection ->
                 connection.query(
@@ -38,12 +39,7 @@ class MigrationTest {
     @Test
     fun `V2 adds the account tables to a database at V1 and keeps its devices and alarms`() {
         // Production went live on V1 alone, with devices and alarms already stored.
-        Flyway.configure()
-            .dataSource(config.url, config.ownerUser, config.ownerPassword)
-            .locations("classpath:db/migration")
-            .target("1")
-            .load()
-            .migrate()
+        migrateTo("1")
         asApp { connection ->
             connection.execute(
                 """
@@ -61,7 +57,7 @@ class MigrationTest {
             )
         }
 
-        val result = PollenInfoDatabase.migrate(config)
+        val result = migrateTo("2")
 
         assertEquals(listOf("2"), result.migrations.map { it.version })
         asApp { connection ->
@@ -74,6 +70,34 @@ class MigrationTest {
                 """,
             )
             assertEquals(listOf("1"), connection.query("SELECT count(*) FROM users"))
+        }
+    }
+
+    @Test
+    fun `V3 adds the reset tables to a database at V2 and keeps its accounts`() {
+        migrateTo("2")
+        asApp { connection ->
+            connection.execute(
+                """
+                INSERT INTO users (id, email, password_hash, consented_at, created_at)
+                VALUES ('00000000-0000-0000-0000-0000000000a1', 'tim@example.com', 'h', now(), now())
+                """,
+            )
+        }
+
+        val result = PollenInfoDatabase.migrate(config)
+
+        assertEquals(listOf("3"), result.migrations.map { it.version })
+        asApp { connection ->
+            assertEquals(listOf("1"), connection.query("SELECT count(*) FROM users"))
+            // The app login received its privileges on V3's tables too.
+            connection.execute(
+                """
+                INSERT INTO password_reset_codes (user_id, code_hash, expires_at, created_at)
+                VALUES ('00000000-0000-0000-0000-0000000000a1', '\x01', now(), now())
+                """,
+            )
+            assertEquals(listOf("0"), connection.query("SELECT failed_attempts FROM password_reset_codes"))
         }
     }
 
@@ -147,6 +171,31 @@ class MigrationTest {
                 )
             }
             assertEquals("23505", secondAnswer.sqlState)
+            connection.execute(
+                """
+                INSERT INTO password_reset_codes (user_id, code_hash, expires_at, created_at)
+                VALUES ('00000000-0000-0000-0000-0000000000a1', '\x02', now(), now())
+                """,
+            )
+            // 23505 unique_violation: one live code per account.
+            val secondCode = assertFailsWith<SQLException> {
+                connection.execute(
+                    """
+                    INSERT INTO password_reset_codes (user_id, code_hash, expires_at, created_at)
+                    VALUES ('00000000-0000-0000-0000-0000000000a1', '\x03', now(), now())
+                    """,
+                )
+            }
+            assertEquals("23505", secondCode.sqlState)
+            connection.execute(
+                "INSERT INTO password_reset_sends (user_id, sent_at) VALUES ('00000000-0000-0000-0000-0000000000a1', now())",
+            )
+            connection.execute("UPDATE password_reset_codes SET failed_attempts = failed_attempts + 1")
+            connection.execute("UPDATE password_reset_sends SET sent_at = '2026-08-03T06:00:00Z'")
+            assertEquals(listOf("1"), connection.query("SELECT failed_attempts FROM password_reset_codes"))
+            assertEquals(listOf("1"), connection.query("SELECT count(*) FROM password_reset_sends"))
+            connection.execute("DELETE FROM password_reset_codes")
+            connection.execute("DELETE FROM password_reset_sends")
             connection.execute("UPDATE users SET password_hash = 'g'")
             connection.execute("UPDATE sessions SET last_used_at = '2026-08-03T06:00:00Z'")
             connection.execute("UPDATE diary_entries SET feeling = 'VERY_GOOD'")
@@ -188,8 +237,19 @@ class MigrationTest {
             assertDenied { connection.execute("ALTER TABLE users ADD COLUMN intruder int") }
             assertDenied { connection.execute("DROP TABLE sessions") }
             assertDenied { connection.execute("ALTER TABLE diary_entries ADD COLUMN intruder int") }
+            assertDenied { connection.execute("ALTER TABLE password_reset_codes ADD COLUMN intruder int") }
+            assertDenied { connection.execute("DROP TABLE password_reset_sends") }
         }
     }
+
+    /** Migrates up to and including [version] only — the state an older production database is in. */
+    private fun migrateTo(version: String): MigrateResult =
+        Flyway.configure()
+            .dataSource(config.url, config.ownerUser, config.ownerPassword)
+            .locations("classpath:db/migration")
+            .target(version)
+            .load()
+            .migrate()
 
     private fun assertDenied(statement: () -> Unit) {
         val error = assertFailsWith<SQLException>(block = statement)
