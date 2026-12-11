@@ -134,7 +134,10 @@ throws on non-2xx) → `upstream/PollenCsvParser` → `measurement/TtlCache` →
   issued and the previous one stays valid. Checked before issuing, not in one transaction: two
   requests at the same instant may both pass, bounded by the bucket (accepted).
 - `XForwardedHeaders` only with `trustedProxy`, using the **last** `X-Forwarded-For` value.
-- `RequestBodyLimit` 16 KB → `413`. `StatusPages` answers client errors with `{error}`; anything else
+- `RequestBodyLimit` 16 KB → `413`. A route that catches `BadRequestException` around `receive`
+  (for a helpful `400`) **calls `e.rethrowIfPayloadTooLarge()` first**: when the limit trips while a
+  chunked body is decoded, `receive` may wrap it as a malformed body (timing-dependent), and without
+  the rethrow the client got `400` instead of `413`. `StatusPages` answers client errors with `{error}`; anything else
   is a generic `500`.
 - `CallLogging` logs status, method, path, duration only — never headers, query or body. Tokens and
   emails travel only in headers/bodies, never in paths. No CORS plugin.

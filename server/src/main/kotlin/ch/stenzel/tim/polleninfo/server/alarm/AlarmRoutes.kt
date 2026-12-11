@@ -24,6 +24,7 @@ import ch.stenzel.tim.polleninfo.server.plugins.DEVICE_AUTH
 import ch.stenzel.tim.polleninfo.server.plugins.DEVICE_LIMIT
 import ch.stenzel.tim.polleninfo.server.plugins.DevicePrincipal
 import ch.stenzel.tim.polleninfo.server.plugins.REGISTER_LIMIT
+import ch.stenzel.tim.polleninfo.server.plugins.rethrowIfPayloadTooLarge
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.authenticate
@@ -132,6 +133,7 @@ private suspend fun ApplicationCall.receiveFcmToken(): String? {
     val request = try {
         receive<FcmTokenRequest>()
     } catch (e: BadRequestException) {
+        e.rethrowIfPayloadTooLarge()
         respond(HttpStatusCode.BadRequest, ErrorDto("Expected {\"fcmToken\": \"…\"}"))
         return null
     }
@@ -151,6 +153,7 @@ private suspend fun ApplicationCall.receiveAlarmSpec(): AlarmSpec? {
     val input = try {
         receive<AlarmInputDto>()
     } catch (e: BadRequestException) {
+        e.rethrowIfPayloadTooLarge()
         respond(HttpStatusCode.BadRequest, ErrorDto("Malformed alarm"))
         return null
     }
