@@ -8,8 +8,11 @@ import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Clock
+import java.time.Instant
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -24,6 +27,15 @@ const val RESET_CODE_LENGTH = 6
 
 /** Wrong tries a code survives: the one that reaches this number deletes it. */
 const val MAX_RESET_ATTEMPTS = 5
+
+/** The least time between two reset emails to one account; exactly this long after the last is allowed. */
+val RESET_RESEND_INTERVAL = 60.seconds
+
+/** The most reset emails to one account within [RESET_EMAIL_WINDOW]. */
+const val MAX_RESET_EMAILS_PER_DAY = 5
+
+/** How long a sent reset email counts against [MAX_RESET_EMAILS_PER_DAY]: while it is younger than this. */
+val RESET_EMAIL_WINDOW = 24.hours
 
 /** What confirming a reset came to. */
 sealed interface ConfirmResult {
@@ -62,6 +74,10 @@ class PasswordResetService(
      * and emails it in [language] (see [ResetEmailTemplates.render]). An address that cannot be one
      * or has no account gets nothing.
      *
+     * Emails to one account are limited, silently: none within [RESET_RESEND_INTERVAL] of the last
+     * one and at most [MAX_RESET_EMAILS_PER_DAY] within [RESET_EMAIL_WINDOW]. Over a limit no code is
+     * issued, the earlier one stays valid, and the caller cannot tell either.
+     *
      * The email is sent before this returns. A failed send is logged — without the address or the
      * code — and swallowed: the code stays stored, and the caller cannot tell.
      */
@@ -69,6 +85,7 @@ class PasswordResetService(
         val address = AccountValidation.normalizeEmail(rawEmail) ?: return
         val userId = users.credentials(address)?.userId ?: return
         val now = clock.instant()
+        if (overEmailLimit(userId, now)) return
         val code = random.nextInt(CODE_BOUND).toString().padStart(RESET_CODE_LENGTH, '0')
         resets.issue(userId, resetCodeHash(userId, code), now.plus(RESET_CODE_TTL.toJavaDuration()), now)
         try {
@@ -111,6 +128,18 @@ class PasswordResetService(
         val reset = resets.resetPassword(userId, stored.codeHash, MAX_RESET_ATTEMPTS, now, passwordHash)
         if (!reset) return ConfirmResult.InvalidCode
         return ConfirmResult.Reset(sessions.create(userId, now))
+    }
+
+    /**
+     * Whether another email to [userId] at [now] would break a limit. Checked before issuing, not in
+     * one transaction with it: two requests at the same moment may both pass, which the per-address
+     * rate limit bounds — the limits protect an inbox and the email quota, not a secret.
+     */
+    private suspend fun overEmailLimit(userId: UserId, now: Instant): Boolean {
+        val sends = resets.sendsAfter(userId, now.minus(RESET_EMAIL_WINDOW.toJavaDuration()))
+        if (sends.size >= MAX_RESET_EMAILS_PER_DAY) return true
+        val last = sends.lastOrNull() ?: return false
+        return now.isBefore(last.plus(RESET_RESEND_INTERVAL.toJavaDuration()))
     }
 
     private companion object {

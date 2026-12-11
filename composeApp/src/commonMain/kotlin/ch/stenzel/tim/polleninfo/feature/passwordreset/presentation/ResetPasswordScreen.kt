@@ -2,6 +2,7 @@ package ch.stenzel.tim.polleninfo.feature.passwordreset.presentation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,9 +21,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -54,16 +57,21 @@ import ch.stenzel.tim.polleninfo.resources.account_password_too_long
 import ch.stenzel.tim.polleninfo.resources.account_passwords_mismatch
 import ch.stenzel.tim.polleninfo.resources.account_show_confirmation
 import ch.stenzel.tim.polleninfo.resources.account_show_password
+import ch.stenzel.tim.polleninfo.resources.reset_change_email
 import ch.stenzel.tim.polleninfo.resources.reset_code_hint
 import ch.stenzel.tim.polleninfo.resources.reset_code_label
 import ch.stenzel.tim.polleninfo.resources.reset_code_sent
 import ch.stenzel.tim.polleninfo.resources.reset_email_intro
 import ch.stenzel.tim.polleninfo.resources.reset_new_confirmation_label
 import ch.stenzel.tim.polleninfo.resources.reset_new_password_label
+import ch.stenzel.tim.polleninfo.resources.reset_resend
+import ch.stenzel.tim.polleninfo.resources.reset_resend_countdown
+import ch.stenzel.tim.polleninfo.resources.reset_resend_wait_description
 import ch.stenzel.tim.polleninfo.resources.reset_send_code
 import ch.stenzel.tim.polleninfo.resources.reset_submit
 import ch.stenzel.tim.polleninfo.resources.reset_title
 import ch.stenzel.tim.polleninfo.resources.settings_section_account
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -75,6 +83,8 @@ import org.koin.core.parameter.parametersOf
  * The email step asks for the address and sends the code; the code step then says — the same way
  * for every address — that a code was sent if an account exists, and for how long it is valid —
  * and takes the code with a new password typed twice. A successful reset leaves logged in ([onDone]).
+ * Under "Reset password", "Send new code" (with its countdown) and "Change email" sit side by side,
+ * or one under the other where they do not fit.
  */
 @Composable
 fun ResetPasswordScreen(
@@ -214,7 +224,13 @@ private fun CodeStep(uiState: ResetPasswordUiState, viewModel: ResetPasswordView
             imeAction = ImeAction.Done,
             contentType = ContentType.NewPassword,
         )
-        uiState.error?.let { ErrorBanner(it.message(ErrorContext.RESET_PASSWORD)) }
+        uiState.error?.let { error ->
+            val context = when (uiState.failedRequest) {
+                ResetRequest.SEND_CODE -> ErrorContext.SEND_RESET_CODE
+                ResetRequest.RESET -> ErrorContext.RESET_PASSWORD
+            }
+            ErrorBanner(error.message(context))
+        }
     }
     Spacer(Modifier.height(24.dp))
     PillButton(
@@ -226,7 +242,56 @@ private fun CodeStep(uiState: ResetPasswordUiState, viewModel: ResetPasswordView
     ) {
         Text(stringResource(Res.string.reset_submit))
     }
+    Spacer(Modifier.height(8.dp))
+    // Side by side when both fit; otherwise "Change email" moves to its own line rather than
+    // breaking either label (French, large fonts).
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        ResendButton(uiState, onClick = viewModel::resendCode)
+        PillButton(
+            onClick = viewModel::changeEmail,
+            style = PillButtonStyle.Text,
+            enabled = uiState.canChangeEmail,
+        ) {
+            Text(stringResource(Res.string.reset_change_email))
+        }
+    }
 }
+
+/**
+ * "Send new code", disabled with the remaining time while the countdown runs. The label a screen
+ * reader reads says the seconds in words; the visible "(0:42)" alone would be read as a time.
+ */
+@Composable
+private fun ResendButton(uiState: ResetPasswordUiState, onClick: () -> Unit) {
+    val seconds = uiState.resendSeconds
+    val waitDescription = if (seconds > 0) {
+        pluralStringResource(Res.plurals.reset_resend_wait_description, seconds, seconds)
+    } else {
+        null
+    }
+    PillButton(
+        onClick = onClick,
+        style = PillButtonStyle.Text,
+        enabled = uiState.canResend,
+        busy = uiState.isSending,
+        modifier = Modifier.semantics { waitDescription?.let { contentDescription = it } },
+    ) {
+        Text(
+            if (seconds > 0) {
+                stringResource(Res.string.reset_resend_countdown, countdownText(seconds))
+            } else {
+                stringResource(Res.string.reset_resend)
+            },
+        )
+    }
+}
+
+/** Minutes and seconds, as "1:00" or "0:42". */
+private fun countdownText(seconds: Int): String = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
 
 /** A failed request, said once when it appears, as on the Account screen. */
 @Composable

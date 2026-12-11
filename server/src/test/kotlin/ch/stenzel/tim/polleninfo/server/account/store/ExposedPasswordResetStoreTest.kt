@@ -210,4 +210,65 @@ class ExposedPasswordResetStoreTest {
         // Exactly at the expiry the code still works.
         assertTrue(resets.resetPassword(id, hash, 5, expiresAt, "x"))
     }
+
+    // --- Send records and pruning ---
+
+    @Test
+    fun `sends after a moment are listed oldest first per account and one at that moment is not`() = runTest {
+        val tim = registered("tim@example.com")
+        val anna = registered("anna@example.com")
+        listOf(0L, 60L, 3_600L).forEach {
+            val at = now.plusSeconds(it)
+            resets.issue(tim, resetCodeHash(tim, "111111"), at.plusSeconds(900), at)
+        }
+        resets.issue(anna, resetCodeHash(anna, "222222"), now.plusSeconds(1_000), now.plusSeconds(100))
+
+        assertEquals(listOf(now.plusSeconds(60), now.plusSeconds(3_600)), resets.sendsAfter(tim, now))
+        assertEquals(listOf(now, now.plusSeconds(60), now.plusSeconds(3_600)), resets.sendsAfter(tim, now.minusMillis(1)))
+        assertEquals(emptyList(), resets.sendsAfter(tim, now.plusSeconds(3_600)))
+    }
+
+    @Test
+    fun `pruning removes codes past their expiry and keeps one expiring at that moment`() = runTest {
+        val expired = registered("expired@example.com")
+        val atExpiry = registered("at-expiry@example.com")
+        val valid = registered("valid@example.com")
+        val pruneAt = now.plusSeconds(900)
+        resets.issue(expired, resetCodeHash(expired, "111111"), pruneAt.minusSeconds(1), now)
+        resets.issue(atExpiry, resetCodeHash(atExpiry, "222222"), pruneAt, now)
+        resets.issue(valid, resetCodeHash(valid, "333333"), pruneAt.plusSeconds(1), now)
+
+        resets.pruneExpired(pruneAt)
+
+        assertNull(resets.current(expired))
+        assertNotNull(resets.current(atExpiry))
+        assertNotNull(resets.current(valid))
+    }
+
+    @Test
+    fun `pruning removes sends 24 hours old or older and keeps younger ones`() = runTest {
+        val id = registered()
+        val old = now.minus(Duration.ofHours(24)).minusSeconds(1)
+        val exactly = now.minus(Duration.ofHours(24))
+        val young = now.minus(Duration.ofHours(24)).plusSeconds(1)
+        // Codes that never expire within the test, so only sends go.
+        listOf(old, exactly, young, now).forEach { resets.issue(id, resetCodeHash(id, "111111"), now.plusSeconds(900), it) }
+
+        val pruned = resets.pruneExpired(now)
+
+        assertEquals(2, pruned)
+        assertEquals(listOf(young, now), sendRows(id).sorted())
+        assertNotNull(resets.current(id))
+    }
+
+    @Test
+    fun `pruning counts codes and sends together`() = runTest {
+        val id = registered()
+        resets.issue(id, resetCodeHash(id, "111111"), now.minus(Duration.ofHours(30)), now.minus(Duration.ofHours(31)))
+
+        assertEquals(2, resets.pruneExpired(now))
+        assertNull(resets.current(id))
+        assertEquals(emptyList(), sendRows(id))
+        assertEquals(0, resets.pruneExpired(now))
+    }
 }

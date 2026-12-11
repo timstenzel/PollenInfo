@@ -428,6 +428,48 @@ class AccountRoutesTest {
         assertEquals(HttpStatusCode.Accepted, requestReset("""{"email":"tim@example.com"}""").status)
     }
 
+    @Test
+    fun `a request over a per-account limit is 202 with the same body and sends nothing`() = testApplication {
+        installApp()
+        register(registration())
+        val first = requestReset("""{"email":"tim@example.com"}""")
+
+        clock.advanceBy(Duration.ofSeconds(59))
+        val tooSoon = requestReset("""{"email":"tim@example.com"}""")
+
+        assertEquals(HttpStatusCode.Accepted, tooSoon.status)
+        assertEquals(first.bodyAsText(), tooSoon.bodyAsText())
+        assertEquals(first.headers[HttpHeaders.ContentType], tooSoon.headers[HttpHeaders.ContentType])
+        assertEquals(1, emails.sent.size)
+
+        clock.advanceBy(Duration.ofSeconds(1))
+        assertEquals(HttpStatusCode.Accepted, requestReset("""{"email":"tim@example.com"}""").status)
+        assertEquals(2, emails.sent.size)
+    }
+
+    @Test
+    fun `a sixth request within 24 hours is 202 with the same body and the fifth code still works`() =
+        testApplication {
+            installApp()
+            register(registration())
+            val first = requestReset("""{"email":"tim@example.com"}""")
+            repeat(4) {
+                clock.advanceBy(Duration.ofHours(1))
+                requestReset("""{"email":"tim@example.com"}""")
+            }
+            assertEquals(5, emails.sent.size)
+            val fifth = assertNotNull(Regex("\\d{6}").find(emails.sent.last().message.subject)).value
+
+            // Past the 60 seconds, within the fifth code's 15 minutes.
+            clock.advanceBy(Duration.ofMinutes(10))
+            val sixth = requestReset("""{"email":"tim@example.com"}""")
+
+            assertEquals(HttpStatusCode.Accepted, sixth.status)
+            assertEquals(first.bodyAsText(), sixth.bodyAsText())
+            assertEquals(5, emails.sent.size)
+            assertEquals(HttpStatusCode.Created, confirmReset(confirmation(fifth)).status)
+        }
+
     private suspend fun ApplicationTestBuilder.confirmReset(body: String): HttpResponse =
         client.post("/users/password-reset/confirm") {
             contentType(ContentType.Application.Json)

@@ -124,9 +124,15 @@ throws on non-2xx) → `upstream/PollenCsvParser` → `measurement/TtlCache` →
 
 - Token-bucket limiters: `REGISTER_LIMIT` (`POST /devices`, per address), `ACCOUNT_LIMIT` (`POST
   /users`, `/users/session`, `/users/password-reset` and `/users/password-reset/confirm` share **one**
-  bucket, per address),
+  bucket, per address, so reset requests and guesses also cost log-ins and registrations),
   `DEVICE_LIMIT` / `USER_LIMIT` (**inside** `authenticate(...)`, keyed on the principal, so unknown
   tokens never get a bucket), `POLLEN_LIMIT` (per address). Numbers in `RateLimits` (see Configuration).
+- **Per-account reset emails**, on top of the per-address bucket and **silent** (still `202`, same
+  body): `PasswordResetService` sends none within `RESET_RESEND_INTERVAL` (60 s; exactly 60 s after
+  the last allowed) and at most `MAX_RESET_EMAILS_PER_DAY` (5) per rolling `RESET_EMAIL_WINDOW`
+  (24 h; a send counts while younger), read from `password_reset_sends`. Over a limit no code is
+  issued and the previous one stays valid. Checked before issuing, not in one transaction: two
+  requests at the same instant may both pass, bounded by the bucket (accepted).
 - `XForwardedHeaders` only with `trustedProxy`, using the **last** `X-Forwarded-For` value.
 - `RequestBodyLimit` 16 KB → `413`. `StatusPages` answers client errors with `{error}`; anything else
   is a generic `500`.
@@ -173,7 +179,8 @@ throws on non-2xx) → `upstream/PollenCsvParser` → `measurement/TtlCache` →
   language)` normalises the address; an implausible or unknown one gets nothing. Otherwise a code
   `SecureRandom.nextInt(1_000_000)` zero-padded to `RESET_CODE_LENGTH` 6, stored only as
   `resetCodeHash` (SHA-256 over user id and code), valid `RESET_CODE_TTL` 15 minutes, **replacing**
-  any earlier code, with a send recorded (`PasswordResetStore.issue`, one transaction); then the
+  any earlier code, with a send recorded (`PasswordResetStore.issue`, one transaction) — unless the
+  per-account email limits (see Abuse protection) refuse it silently; then the
   email is sent **synchronously**. A failed send is logged at `warn` with the exception's class only
   (no address, no code) and swallowed — the code stays stored and the answer is the same.
 - **Confirming a reset** (`confirm(email, code, newPassword)` → `ConfirmResult` `Reset(token)` |
@@ -253,8 +260,10 @@ Passwords only from files (trimmed), never variables; `DatabaseConfig.toString` 
 - **Catch-up:** finished minutes are stored in `scheduler_state`; a tick processes missed minutes at
   most `MAX_CATCH_UP` (2 min) old, then the current one. Older minutes are **never replayed**. First
   start with no state runs only the current minute.
-- The first tick of each Swiss day runs three independent prunes, each with its own day marker and
-  `try` (never costing the minute's alarms): notification log, `pruneInactive`, `pruneExpired`.
+- The first tick of each Swiss day runs four independent prunes, each with its own day marker and
+  `try` (never costing the minute's alarms or another prune): notification log, devices'
+  `pruneInactive`, sessions' `pruneExpired`, and `PasswordResetStore.pruneExpired` (codes expired
+  before now; sends `RESET_EMAIL_WINDOW` old or older).
 - **`AlarmRules` (pure, `now` passed in) decide; the app words.** `PushMessage` has `kind`,
   `channel`, `station`, `alarmId`, `levels`, `measuredAt` — no text anywhere in `alarm/` (check:
   `grep -rnE '"[^"]*(Pollen in|No current reading|yesterday|No pollen of)' server/src/main/kotlin/ch/stenzel/tim/polleninfo/server/alarm`

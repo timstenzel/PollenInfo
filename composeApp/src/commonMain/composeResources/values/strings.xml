@@ -390,4 +390,11 @@
     <string name="reset_new_password_label">New password</string>
     <string name="reset_new_confirmation_label">Repeat new password</string>
     <string name="reset_submit">Reset password</string>
+    <string name="reset_resend">Send new code</string>
+    <string name="reset_resend_countdown">Send new code (%1$s)</string>
+    <plurals name="reset_resend_wait_description">
+        <item quantity="one">Send new code, possible in %1$d second</item>
+        <item quantity="other">Send new code, possible in %1$d seconds</item>
+    </plurals>
+    <string name="reset_change_email">Change email</string>
 </resources>

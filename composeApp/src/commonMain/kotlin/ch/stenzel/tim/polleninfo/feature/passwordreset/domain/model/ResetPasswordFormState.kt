@@ -71,4 +71,7 @@ data class ResetPasswordFormState(
 
     /** The code was asked for [email]: the code step, which names the address. */
     fun codeSent() = copy(step = ResetStep.CODE)
+
+    /** Back to the email step to correct the address, which is kept. */
+    fun changeEmail() = copy(step = ResetStep.EMAIL)
 }

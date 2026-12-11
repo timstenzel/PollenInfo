@@ -1,7 +1,9 @@
 package ch.stenzel.tim.polleninfo.server.account.store
 
+import ch.stenzel.tim.polleninfo.server.account.domain.RESET_EMAIL_WINDOW
 import ch.stenzel.tim.polleninfo.server.account.domain.UserId
 import java.time.Instant
+import kotlin.time.toJavaDuration
 
 /**
  * Reset codes and sends in memory, for tests that need no database. [resetPassword] records the new
@@ -19,6 +21,9 @@ class FakePasswordResetStore(private val onReset: (UserId) -> Unit = {}) : Passw
     }
 
     override suspend fun current(userId: UserId): StoredResetCode? = codes[userId]
+
+    override suspend fun sendsAfter(userId: UserId, since: Instant): List<Instant> =
+        sends.filter { (user, at) -> user == userId && at.isAfter(since) }.map { it.second }.sorted()
 
     override suspend fun recordFailure(userId: UserId, codeHash: ByteArray, burnAt: Int) {
         val code = codes[userId]?.takeIf { it.codeHash.contentEquals(codeHash) } ?: return
@@ -46,5 +51,14 @@ class FakePasswordResetStore(private val onReset: (UserId) -> Unit = {}) : Passw
         passwords[userId] = newPasswordHash
         onReset(userId)
         return true
+    }
+
+    override suspend fun pruneExpired(now: Instant): Int {
+        val expired = codes.filterValues { it.expiresAt.isBefore(now) }.keys
+        expired.forEach { codes.remove(it) }
+        val sendsUpTo = now.minus(RESET_EMAIL_WINDOW.toJavaDuration())
+        val old = sends.filter { !it.second.isAfter(sendsUpTo) }
+        sends.removeAll(old)
+        return expired.size + old.size
     }
 }

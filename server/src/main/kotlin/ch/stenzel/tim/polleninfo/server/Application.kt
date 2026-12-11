@@ -100,6 +100,7 @@ fun Application.module(config: ServerConfig) {
     val sessions = ExposedSessionStore(database.database)
     val users = ExposedUserStore(database.database)
     val hasher = Argon2PasswordHasher()
+    val resets = ExposedPasswordResetStore(database.database)
     configureAccountRouting(
         users = users,
         sessions = sessions,
@@ -108,7 +109,7 @@ fun Application.module(config: ServerConfig) {
         passwordReset = PasswordResetService(
             users = users,
             sessions = sessions,
-            resets = ExposedPasswordResetStore(database.database),
+            resets = resets,
             hasher = hasher,
             // Development only, in every environment for now: SMTP delivery comes with the
             // password-reset feature's last task, whose PasswordResetFlowLoggingTest guards production.
@@ -124,6 +125,7 @@ fun Application.module(config: ServerConfig) {
             alarms = alarms,
             devices = devices,
             sessions = sessions,
+            resets = resets,
             log = ExposedNotificationLog(database.database),
             state = ExposedSchedulerState(database.database),
             measurements = measurementService,

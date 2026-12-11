@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -342,5 +343,166 @@ class ResetPasswordViewModelTest {
         viewModel.onPasswordVisibilityToggled()
         assertFalse(viewModel.uiState.value.form.passwordVisible)
         assertTrue(viewModel.uiState.value.form.confirmationVisible)
+    }
+
+    // --- Send new code and change email ---
+
+    @Test
+    fun `send new code is disabled for 60 seconds after an accepted request and enabled at zero`() = runTest {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        viewModel.sendCode()
+        runCurrent()
+        assertEquals(RESEND_WAIT_SECONDS, viewModel.uiState.value.resendSeconds)
+        assertFalse(viewModel.uiState.value.canResend)
+
+        advanceTimeBy(59_000)
+        runCurrent()
+        assertEquals(1, viewModel.uiState.value.resendSeconds)
+        assertFalse(viewModel.uiState.value.canResend)
+
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(0, viewModel.uiState.value.resendSeconds)
+        assertTrue(viewModel.uiState.value.canResend)
+    }
+
+    @Test
+    fun `send new code during the countdown sends nothing`() = runTest {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        viewModel.sendCode()
+        runCurrent()
+
+        advanceTimeBy(59_000)
+        runCurrent()
+        viewModel.resendCode()
+        runCurrent()
+
+        assertEquals(1, sessions.resetRequests.size)
+    }
+
+    @Test
+    fun `send new code asks again for the same address and restarts the countdown on the code step`() = runTest {
+        val viewModel = onCodeStep()
+        viewModel.code.type("123")
+        advanceUntilIdle()
+
+        viewModel.resendCode()
+        runCurrent()
+
+        assertEquals(listOf("tim@example.com", "tim@example.com"), sessions.resetRequests)
+        val state = viewModel.uiState.value
+        assertEquals(ResetStep.CODE, state.form.step)
+        assertEquals(RESEND_WAIT_SECONDS, state.resendSeconds)
+        assertFalse(state.canResend)
+        assertEquals("123", viewModel.code.text.toString())
+    }
+
+    @Test
+    fun `while a new code is sent the button is busy and change email and reset wait`() = runTest {
+        val viewModel = onCodeStep()
+        fill(viewModel)
+        val gate = CompletableDeferred<Unit>()
+        sessions.resetRequestGate = gate
+
+        viewModel.resendCode()
+        runCurrent()
+        val state = viewModel.uiState.value
+        assertTrue(state.isSending)
+        assertFalse(state.canResend)
+        assertFalse(state.canChangeEmail)
+        assertFalse(state.canReset)
+        viewModel.changeEmail()
+        viewModel.resendCode()
+        runCurrent()
+        assertEquals(ResetStep.CODE, viewModel.uiState.value.form.step)
+
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(2, sessions.resetRequests.size)
+        assertTrue(viewModel.uiState.value.canReset)
+    }
+
+    @Test
+    fun `a failed new code shows the send error and stays on the code step`() = runTest {
+        val viewModel = onCodeStep()
+        sessions.resetRequestResult = Result.Failure(IOException("offline"))
+
+        viewModel.resendCode()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(ResetStep.CODE, state.form.step)
+        assertEquals(AppError.Network, state.error)
+        assertEquals(ResetRequest.SEND_CODE, state.failedRequest)
+        assertTrue(state.canResend)
+    }
+
+    @Test
+    fun `a failed reset is worded as a reset error`() = runTest {
+        val viewModel = onCodeStep()
+        fill(viewModel)
+        sessions.resetResult = Result.Failure(InvalidResetCodeException())
+
+        viewModel.reset()
+        advanceUntilIdle()
+
+        assertEquals(ResetRequest.RESET, viewModel.uiState.value.failedRequest)
+    }
+
+    @Test
+    fun `change email returns to the email step with the address kept`() = runTest {
+        val viewModel = onCodeStep()
+
+        viewModel.changeEmail()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(ResetStep.EMAIL, state.form.step)
+        assertEquals("tim@example.com", viewModel.email.text.toString())
+        assertEquals("tim@example.com", state.form.email)
+        assertTrue(state.canSendCode)
+        assertFalse(state.canChangeEmail)
+    }
+
+    @Test
+    fun `change email clears the error`() = runTest {
+        val viewModel = onCodeStep()
+        sessions.resetRequestResult = Result.Failure(IOException("offline"))
+        viewModel.resendCode()
+        advanceUntilIdle()
+
+        viewModel.changeEmail()
+
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `a code for a corrected address goes to that address and starts a new countdown`() = runTest {
+        val viewModel = viewModel("tim@exmaple.com")
+        advanceUntilIdle()
+        viewModel.sendCode()
+        runCurrent()
+        advanceTimeBy(30_000)
+        runCurrent()
+
+        viewModel.changeEmail()
+        viewModel.email.type("tim@example.com")
+        runCurrent()
+        viewModel.sendCode()
+        runCurrent()
+
+        assertEquals(listOf("tim@exmaple.com", "tim@example.com"), sessions.resetRequests)
+        val state = viewModel.uiState.value
+        assertEquals(ResetStep.CODE, state.form.step)
+        assertEquals("tim@example.com", state.sentTo)
+        assertEquals(RESEND_WAIT_SECONDS, state.resendSeconds)
+
+        // The first countdown was replaced, not left running alongside.
+        advanceTimeBy(59_000)
+        runCurrent()
+        assertEquals(1, viewModel.uiState.value.resendSeconds)
     }
 }

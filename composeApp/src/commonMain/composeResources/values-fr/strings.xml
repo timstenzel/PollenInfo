@@ -337,4 +337,11 @@
     <string name="reset_new_password_label">Nouveau mot de passe</string>
     <string name="reset_new_confirmation_label">Répéter le nouveau mot de passe</string>
     <string name="reset_submit">Réinitialiser le mot de passe</string>
+    <string name="reset_resend">Envoyer un nouveau code</string>
+    <string name="reset_resend_countdown">Envoyer un nouveau code (%1$s)</string>
+    <plurals name="reset_resend_wait_description">
+        <item quantity="one">Envoyer un nouveau code, possible dans %1$d seconde</item>
+        <item quantity="other">Envoyer un nouveau code, possible dans %1$d secondes</item>
+    </plurals>
+    <string name="reset_change_email">Modifier l’adresse</string>
 </resources>

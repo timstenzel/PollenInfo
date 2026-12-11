@@ -244,6 +244,41 @@ class SecurityTest {
         assertTooManyRequests(registerUser())
     }
 
+    private suspend fun ApplicationTestBuilder.requestReset() = client.post("/users/password-reset") {
+        contentType(ContentType.Application.Json)
+        setBody("""{"email":"${users.existing(hasher)}"}""")
+    }
+
+    private suspend fun ApplicationTestBuilder.confirmReset() = client.post("/users/password-reset/confirm") {
+        contentType(ContentType.Application.Json)
+        setBody("""{"email":"${users.existing(hasher)}","code":"123456","newPassword":"a new password"}""")
+    }
+
+    @Test
+    fun `reset requests confirms registrations and logins share the account bucket`() = testApplication {
+        installApp(RateLimits(accountPerHour = 4))
+
+        assertEquals(HttpStatusCode.Accepted, requestReset().status)
+        assertEquals(HttpStatusCode.BadRequest, confirmReset().status)
+        assertEquals(HttpStatusCode.Created, registerUser().status)
+        assertEquals(HttpStatusCode.Created, login().status)
+
+        assertTooManyRequests(requestReset())
+        assertTooManyRequests(confirmReset())
+        assertTooManyRequests(registerUser())
+        assertTooManyRequests(login())
+    }
+
+    @Test
+    fun `reset requests alone use up the account bucket and then logins are refused`() = testApplication {
+        installApp(RateLimits(accountPerHour = 2))
+
+        repeat(2) { assertEquals(HttpStatusCode.Accepted, requestReset().status) }
+
+        assertTooManyRequests(requestReset())
+        assertTooManyRequests(login())
+    }
+
     @Test
     fun `failed logins draw on the account bucket too`() = testApplication {
         installApp(RateLimits(accountPerHour = 2))

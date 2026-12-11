@@ -98,7 +98,16 @@ Details live in the ViewModels and their tests; these are the decisions that are
   `ResetPasswordFormState.canReset`). Success: the repository stores the session, then
   `CredentialStore.save(address, newPassword)`, then `ResetPasswordEvent.Done` once, whatever the
   password manager does; `AppNavigation` pops back past `Screen.Account` (inclusive), so the screen
-  that asked for the login (e.g. the Diary) shows logged in. A failure keeps the code step.
+  that asked for the login (e.g. the Diary) shows logged in. A failure keeps the code step. Under
+  "Reset password" two `Text` buttons in a `FlowRow` (side by side, or stacked where the labels do
+  not fit, as in French — never a broken label): **"Send new code"**, disabled for
+  `RESEND_WAIT_SECONDS` (60, the server's `RESET_RESEND_INTERVAL`) after each accepted request with
+  "(0:42)" in its text and the remaining seconds in words as its accessible label
+  (`reset_resend_wait_description`, not a live region — it would talk every second); at zero it asks
+  again for `sentTo` and stays on the code step (a failure shows the send error there). **"Change
+  email"** returns to the email step with the address kept. The countdown is the ViewModel's
+  (`delay` on the main dispatcher, so tests drive it with the test dispatcher's time); the server's
+  per-account limits stay silent, so the app cannot tell a dropped email.
 - **Settings** observes the station, the session and the crash-report choice; layout: the green account card (email and "Log out", or "Not logged in" and "Log in"; "Logged in as" is split off `settings_account_logged_in_as` only where the address ends the sentence), then one overline + raised card per group (station, language, privacy, data source, impressum, and "Delete account" in red while logged in, opening the `DeleteAccount` screen: the warning, the password field, a request error as a `Banner`, the `Danger` button; `DeleteAccountViewModel` leaves with `DeleteAccountEvent.Done` once — on success, on a `SignedOutException` and on a logout elsewhere; while it deletes, the back button and the system back do nothing, and a started deletion runs to its end (`NonCancellable`) even if the screen goes, so a deleted account never leaves its session on the phone), each row an icon tile, title, subtitle (the row's action wording) and a chevron or open-link icon, the deletion note under the impressum card, the version line; the station name falls
   back to the stored one, never an error. The Privacy section (crash-report switch, whole row
   `toggleable` with `Role.Switch`) shows only when `CrashReporter.isAvailable`; the switch only writes

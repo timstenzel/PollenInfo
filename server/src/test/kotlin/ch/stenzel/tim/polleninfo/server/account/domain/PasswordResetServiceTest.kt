@@ -25,6 +25,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import org.slf4j.LoggerFactory
@@ -133,7 +134,13 @@ class PasswordResetServiceTest {
     fun `codes are always six digits including leading zeros`() = runTest {
         users.add("tim@example.com")
 
-        repeat(50) { service.request("tim@example.com", "en") }
+        // Six hours apart, so no limit stops one of them.
+        repeat(50) {
+            service.request("tim@example.com", "en")
+            clock.advanceBy(Duration.ofHours(6))
+        }
+
+        assertEquals(50, sender.sent.size)
 
         sender.sent.forEach { assertTrue(Regex(": \\d{6}$").containsMatchIn(it.message.subject), it.message.subject) }
     }
@@ -275,6 +282,86 @@ class PasswordResetServiceTest {
 
         assertNull(resets.passwords[id])
         assertTrue(sessions.created.isEmpty())
+    }
+
+    // --- Emails per account ---
+
+    @Test
+    fun `a request 59 seconds after a send sends nothing and keeps the first code valid`() = runTest {
+        val (id, first) = requested()
+        val stored = resets.codes.getValue(id)
+
+        clock.advanceBy(Duration.ofSeconds(59))
+        service.request("tim@example.com", "en")
+
+        assertEquals(1, sender.sent.size)
+        assertEquals(1, resets.sends.size)
+        assertSame(stored, resets.codes.getValue(id))
+        assertIs<ConfirmResult.Reset>(confirm(first))
+    }
+
+    @Test
+    fun `a request 60 seconds after a send sends a new code`() = runTest {
+        val (id, _) = requested()
+
+        clock.advanceBy(Duration.ofSeconds(60))
+        service.request("tim@example.com", "en")
+
+        assertEquals(2, sender.sent.size)
+        assertContentEquals(resetCodeHash(id, lastCode()), resets.codes.getValue(id).codeHash)
+    }
+
+    @Test
+    fun `the limit counts per account`() = runTest {
+        users.add("tim@example.com")
+        users.add("anna@example.com")
+
+        service.request("tim@example.com", "en")
+        service.request("anna@example.com", "en")
+
+        assertEquals(listOf("tim@example.com", "anna@example.com"), sender.sent.map { it.to })
+    }
+
+    /** Five sends to tim@example.com, one an hour, starting now; the clock is left at the fifth. */
+    private suspend fun fiveSendsAnHourApart(): UserId {
+        val id = users.add("tim@example.com")
+        service.request("tim@example.com", "en")
+        repeat(4) {
+            clock.advanceBy(Duration.ofHours(1))
+            service.request("tim@example.com", "en")
+        }
+        assertEquals(5, sender.sent.size)
+        return id
+    }
+
+    @Test
+    fun `with five sends in the last 24 hours a sixth request sends nothing and keeps the code`() = runTest {
+        val start = clock.now
+        val id = fiveSendsAnHourApart()
+        val fifth = lastCode()
+
+        // One second before the first send turns 24 hours old.
+        clock.now = start.plus(Duration.ofHours(24)).minusSeconds(1)
+        service.request("tim@example.com", "en")
+
+        assertEquals(5, sender.sent.size)
+        assertContentEquals(resetCodeHash(id, fifth), resets.codes.getValue(id).codeHash)
+    }
+
+    @Test
+    fun `once the oldest of five sends is 24 hours old a request sends again`() = runTest {
+        val start = clock.now
+        fiveSendsAnHourApart()
+
+        clock.now = start.plus(Duration.ofHours(24))
+        service.request("tim@example.com", "en")
+
+        assertEquals(6, sender.sent.size)
+
+        // The window slides: the second send is still younger than 24 hours, and so are four more.
+        clock.advanceBy(Duration.ofMinutes(1))
+        service.request("tim@example.com", "en")
+        assertEquals(6, sender.sent.size)
     }
 
     @Test

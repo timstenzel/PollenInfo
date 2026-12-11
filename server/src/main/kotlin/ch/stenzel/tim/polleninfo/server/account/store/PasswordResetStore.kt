@@ -1,14 +1,18 @@
 package ch.stenzel.tim.polleninfo.server.account.store
 
+import ch.stenzel.tim.polleninfo.server.account.domain.RESET_EMAIL_WINDOW
 import ch.stenzel.tim.polleninfo.server.account.domain.UserId
 import ch.stenzel.tim.polleninfo.server.alarm.store.toTimestamp
 import java.time.Instant
+import kotlin.time.toJavaDuration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.less
+import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.core.plus
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
@@ -35,6 +39,9 @@ interface PasswordResetStore {
     /** [userId]'s code, expired or not, or `null` if there is none. */
     suspend fun current(userId: UserId): StoredResetCode?
 
+    /** When reset emails were sent to [userId] after [since] (not at it), oldest first. */
+    suspend fun sendsAfter(userId: UserId, since: Instant): List<Instant>
+
     /**
      * Counts one wrong try against [userId]'s code — only while it is still the one hashed as
      * [codeHash], so a code issued in the meantime keeps a clean count — and deletes it once its
@@ -57,6 +64,13 @@ interface PasswordResetStore {
         now: Instant,
         newPasswordHash: String,
     ): Boolean
+
+    /**
+     * Deletes the codes that expired before [now] (one expiring at [now] is still valid and kept) and
+     * the send records [RESET_EMAIL_WINDOW] old or older — those no longer count against any limit.
+     * Returns how many rows of both were deleted.
+     */
+    suspend fun pruneExpired(now: Instant): Int
 }
 
 /** A stored reset code. Never prints the hash. */
@@ -112,6 +126,19 @@ class ExposedPasswordResetStore(private val database: Database) : PasswordResetS
         }
     }
 
+    override suspend fun sendsAfter(userId: UserId, since: Instant): List<Instant> = withContext(Dispatchers.IO) {
+        transaction(database) {
+            PasswordResetSendsTable
+                .select(PasswordResetSendsTable.sentAt)
+                .where {
+                    (PasswordResetSendsTable.userId eq userId.value) and
+                        (PasswordResetSendsTable.sentAt greater since.toTimestamp())
+                }
+                .orderBy(PasswordResetSendsTable.sentAt)
+                .map { it[PasswordResetSendsTable.sentAt].toInstant() }
+        }
+    }
+
     override suspend fun recordFailure(userId: UserId, codeHash: ByteArray, burnAt: Int) {
         withContext(Dispatchers.IO) {
             transaction(database) {
@@ -145,6 +172,15 @@ class ExposedPasswordResetStore(private val database: Database) : PasswordResetS
                 SessionsTable.deleteWhere { SessionsTable.userId eq userId.value }
             }
             used
+        }
+    }
+
+    override suspend fun pruneExpired(now: Instant): Int = withContext(Dispatchers.IO) {
+        val sendsUpTo = now.minus(RESET_EMAIL_WINDOW.toJavaDuration())
+        transaction(database) {
+            val codes = PasswordResetCodesTable.deleteWhere { expiresAt less now.toTimestamp() }
+            val sends = PasswordResetSendsTable.deleteWhere { sentAt lessEq sendsUpTo.toTimestamp() }
+            codes + sends
         }
     }
 }

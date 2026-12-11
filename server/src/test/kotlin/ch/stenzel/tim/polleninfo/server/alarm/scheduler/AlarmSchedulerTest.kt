@@ -3,7 +3,11 @@ package ch.stenzel.tim.polleninfo.server.alarm.scheduler
 import ch.stenzel.tim.polleninfo.server.account.domain.AccountSpec
 import ch.stenzel.tim.polleninfo.server.account.domain.SessionToken
 import ch.stenzel.tim.polleninfo.server.account.domain.hash
+import ch.stenzel.tim.polleninfo.server.account.domain.UserId
+import ch.stenzel.tim.polleninfo.server.account.domain.resetCodeHash
+import ch.stenzel.tim.polleninfo.server.account.store.ExposedPasswordResetStore
 import ch.stenzel.tim.polleninfo.server.account.store.ExposedSessionStore
+import ch.stenzel.tim.polleninfo.server.account.store.PasswordResetStore
 import ch.stenzel.tim.polleninfo.server.account.store.ExposedUserStore
 import ch.stenzel.tim.polleninfo.server.account.store.RegisterResult
 import ch.stenzel.tim.polleninfo.server.account.store.SessionStore
@@ -46,6 +50,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import org.jetbrains.exposed.v1.core.eq
@@ -64,6 +70,7 @@ class AlarmSchedulerTest {
     private val state = ExposedSchedulerState(database)
     private val users = ExposedUserStore(database)
     private val sessions = ExposedSessionStore(database)
+    private val resets = ExposedPasswordResetStore(database)
 
     /** One reading from 07:00 Swiss time: Birch MODERATE, Grasses HIGH. */
     private val pollen = FakePollenService(
@@ -84,10 +91,12 @@ class AlarmSchedulerTest {
         measurements: MeasurementService = measurementService(),
         devices: DeviceStore = this.devices,
         sessions: SessionStore = this.sessions,
+        resets: PasswordResetStore = this.resets,
     ) = AlarmScheduler(
         alarms = alarms,
         devices = devices,
         sessions = sessions,
+        resets = resets,
         log = log,
         state = state,
         measurements = measurements,
@@ -677,4 +686,72 @@ class AlarmSchedulerTest {
         scheduler.tick()
         assertEquals(2, flaky.attempts)
     }
+
+    // --- Expired reset codes ---
+
+    /** A new user with a reset code issued at [at], valid for 15 minutes. */
+    private suspend fun resetCodeIssuedAt(at: Instant): UserId {
+        val registered = users.register(AccountSpec("user${nextUser++}@example.com", "correct horse"), "hash", at)
+        val id = assertIs<RegisterResult.Registered>(registered).userId
+        resets.issue(id, resetCodeHash(id, "123456"), at.plus(Duration.ofMinutes(15)), at)
+        return id
+    }
+
+    /** Counts [pruneExpired] calls and fails the first [failures] of them. */
+    private class FlakyResetPrune(private val store: PasswordResetStore, var failures: Int = 0) :
+        PasswordResetStore by store {
+        var attempts = 0
+
+        override suspend fun pruneExpired(now: Instant): Int {
+            attempts++
+            if (failures-- > 0) throw IOException("database unreachable")
+            return store.pruneExpired(now)
+        }
+    }
+
+    @Test
+    fun `the first tick of a Swiss day prunes expired reset codes and a later tick that day does not`() = runTest {
+        // Monday 08:00 in Zürich: the first code expired at 07:15, the second is valid until 08:14.
+        val expired = resetCodeIssuedAt(Instant.parse("2026-08-03T05:00:00Z"))
+        val valid = resetCodeIssuedAt(Instant.parse("2026-08-03T05:59:00Z"))
+        val scheduler = scheduler()
+
+        scheduler.tick()
+        assertNull(resets.current(expired))
+        assertNotNull(resets.current(valid))
+
+        // Expired now too, but the day's prune has run.
+        clock.now = Instant.parse("2026-08-03T21:59:00Z")
+        scheduler.tick()
+        assertNotNull(resets.current(valid))
+
+        // Midnight in Zürich: the code goes; its send is younger than 24 hours and stays.
+        clock.advanceBy(Duration.ofMinutes(1))
+        scheduler.tick()
+        assertNull(resets.current(valid))
+        assertEquals(listOf(Instant.parse("2026-08-03T05:59:00Z")), resets.sendsAfter(valid, Instant.EPOCH))
+    }
+
+    @Test
+    fun `a failing reset prune still sends the minute's alarms and the session prune and is retried on the next tick`() =
+        runTest {
+            dailyReport("token-1")
+            val expiredSession = sessionUsedAt(Instant.parse("2026-05-01T06:00:00Z"))
+            val expiredCode = resetCodeIssuedAt(Instant.parse("2026-08-03T05:00:00Z"))
+            val flaky = FlakyResetPrune(resets, failures = 1)
+            val scheduler = scheduler(resets = flaky)
+
+            scheduler.tick()
+            assertEquals(listOf("token-1"), push.sent.map { it.token })
+            assertFalse(isStored(expiredSession))
+            assertNotNull(resets.current(expiredCode))
+
+            clock.advanceBy(Duration.ofMinutes(1))
+            scheduler.tick()
+            assertNull(resets.current(expiredCode))
+
+            clock.advanceBy(Duration.ofMinutes(1))
+            scheduler.tick()
+            assertEquals(2, flaky.attempts)
+        }
 }
