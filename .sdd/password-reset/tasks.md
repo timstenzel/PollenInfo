@@ -8,6 +8,8 @@ Manual checks against a local dev server: start it with a higher `RATE_LIMIT_ACC
 
 ## Task [01-figma-reset-design]
 
+Approved by the maintainer on 2026-12-11
+
 Draw the password-reset flow in the redesign Figma file (file `naeELzkiFSdMuXsnmZVKnW`, page
 "Screens", light row and dark row) before any app UI is built, so the maintainer can approve it:
 the reset screen's email step, code step and error state, the "Forgot password?" button on the
@@ -17,26 +19,26 @@ the maintainer has approved these frames.
 
 ### Implementation steps
 
-- [ ] Load the `figma:figma-use` skill, open a session on the file, and inspect the existing Account (log-in and registration) frames, components and colour collections.
-- [ ] Add "Reset password · Email · Light/Dark": title, intro text, email field (pre-filled), "Send code" primary button, back navigation.
-- [ ] Add "Reset password · Code · Light/Dark": neutral "code sent if an account exists, valid for 15 minutes" text with the address, six-digit code field, new password and confirmation fields, "Reset password" primary button, "Send new code" with a running countdown (disabled look), "Change email" link.
-- [ ] Add "Reset password · Error · Light/Dark": the code step with the red error `Banner` "invalid or expired code".
-- [ ] Add the "Forgot password?" text button under the password field in the log-in frames (light and dark).
-- [ ] Remove the no-recovery banner from the registration frames (light and dark) and close the gap.
-- [ ] Run a check script over the new and changed frames (variable-bound paints, text styles, instances of existing components only).
-- [ ] Show screenshots of all new and changed frames to the maintainer and record the approval as a line `Approved by the maintainer on <date>` directly under this task's heading.
+- [x] Load the `figma:figma-use` skill, open a session on the file, and inspect the existing Account (log-in and registration) frames, components and colour collections.
+- [x] Add "Reset password · Email · Light/Dark": title, intro text, email field (pre-filled), "Send code" primary button, back navigation.
+- [x] Add "Reset password · Code · Light/Dark": neutral "code sent if an account exists, valid for 15 minutes" text with the address, six-digit code field, new password and confirmation fields, "Reset password" primary button, "Send new code" with a running countdown (disabled look), "Change email" link.
+- [x] Add "Reset password · Error · Light/Dark": the code step with the red error `Banner` "invalid or expired code".
+- [x] Add the "Forgot password?" text button under the password field in the log-in frames (light and dark).
+- [x] Remove the no-recovery banner from the registration frames (light and dark) and close the gap.
+- [x] Run a check script over the new and changed frames (variable-bound paints, text styles, instances of existing components only).
+- [x] Show screenshots of all new and changed frames to the maintainer and record the approval as a line `Approved by the maintainer on <date>` directly under this task's heading.
 
 ### Acceptance criteria
 
-- [ ] The "Screens" page holds "Reset password · Email", "Reset password · Code" and "Reset password · Error", each in light (light row) and dark (dark row).
-- [ ] The check script reports every fill, stroke and text in the new frames bound to a variable of the Light or Dark collection and to a project text style (no raw hex colours, no unstyled text).
-- [ ] The log-in frames (light and dark) show "Forgot password?" under the password field; the registration frames (light and dark) contain no no-recovery banner.
-- [ ] The approval line is present under this task's heading.
+- [x] The "Screens" page holds "Reset password · Email", "Reset password · Code" and "Reset password · Error", each in light (light row) and dark (dark row).
+- [x] The check script reports every fill, stroke and text in the new frames bound to a variable of the Light or Dark collection and to a project text style (no raw hex colours, no unstyled text).
+- [x] The log-in frames (light and dark) show "Forgot password?" under the password field; the registration frames (light and dark) contain no no-recovery banner.
+- [x] The approval line is present under this task's heading.
 
 ### Quality gates
 
-- [ ] The check script finds no new local or detached component; the new frames use instances of existing components.
-- [ ] Screenshots of every new or changed frame are included in the report to the maintainer.
+- [x] The check script finds no new local or detached component; the new frames use instances of existing components.
+- [x] Screenshots of every new or changed frame are included in the report to the maintainer.
 
 ## Task [02-request-reset-code]
 
