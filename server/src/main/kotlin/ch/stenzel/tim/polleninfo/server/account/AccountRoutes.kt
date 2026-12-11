@@ -2,14 +2,18 @@ package ch.stenzel.tim.polleninfo.server.account
 
 import ch.stenzel.tim.polleninfo.server.account.domain.AccountValidation
 import ch.stenzel.tim.polleninfo.server.account.domain.AccountValidationResult
+import ch.stenzel.tim.polleninfo.server.account.domain.ConfirmResult
 import ch.stenzel.tim.polleninfo.server.account.domain.DiaryEntry
 import ch.stenzel.tim.polleninfo.server.account.domain.DiaryFeeling
 import ch.stenzel.tim.polleninfo.server.account.domain.PasswordHasher
+import ch.stenzel.tim.polleninfo.server.account.domain.PasswordResetService
 import ch.stenzel.tim.polleninfo.server.account.model.DeleteAccountDto
 import ch.stenzel.tim.polleninfo.server.account.model.DiaryAnswerDto
 import ch.stenzel.tim.polleninfo.server.account.model.DiaryEntryDto
 import ch.stenzel.tim.polleninfo.server.account.model.ErrorDto
 import ch.stenzel.tim.polleninfo.server.account.model.LoginDto
+import ch.stenzel.tim.polleninfo.server.account.model.PasswordResetConfirmDto
+import ch.stenzel.tim.polleninfo.server.account.model.PasswordResetRequestDto
 import ch.stenzel.tim.polleninfo.server.account.model.RegisterDto
 import ch.stenzel.tim.polleninfo.server.account.model.SessionDto
 import ch.stenzel.tim.polleninfo.server.account.store.DiaryStore
@@ -48,9 +52,15 @@ import kotlinx.coroutines.withContext
  * under `/users/me`, sent as `Authorization: Bearer …`. The email and the token travel only in
  * bodies and headers, never in a path or query, so neither reaches the call log.
  *
- * Registration and login share one rate-limit bucket per client address, [ACCOUNT_LIMIT]; the
- * `/users/me` routes are limited per account under [USER_LIMIT], inside authentication, so an
- * unknown or expired token is a `401` before its body is read and never gets a bucket.
+ * Registration, login and the password reset share one rate-limit bucket per client address,
+ * [ACCOUNT_LIMIT]; the `/users/me` routes are limited per account under [USER_LIMIT], inside
+ * authentication, so an unknown or expired token is a `401` before its body is read and never gets
+ * a bucket.
+ *
+ * Asking for a password-reset code (`POST /users/password-reset`) is `202` for every address, so it
+ * never tells whether one has an account. Confirming it (`POST /users/password-reset/confirm`) sets
+ * the new password, ends every session of the account and answers like a login; every way the code
+ * can be wrong is the same `400`. [passwordReset] holds the rules.
  *
  * Deleting the account (`DELETE /users/me`) asks for the password again and takes the sessions and
  * the diary with it.
@@ -66,6 +76,7 @@ fun Route.accountRoutes(
     sessions: SessionStore,
     diary: DiaryStore,
     hasher: PasswordHasher,
+    passwordReset: PasswordResetService,
     clock: Clock,
 ) {
     route("/users") {
@@ -122,6 +133,36 @@ fun Route.accountRoutes(
                 } ?: return@post call.respond(HttpStatusCode.Unauthorized, ErrorDto(INVALID_CREDENTIALS))
                 val token = sessions.create(userId, clock.instant())
                 call.respond(HttpStatusCode.Created, SessionDto(token.value))
+            }
+
+            post("/password-reset") {
+                val body = try {
+                    call.receive<PasswordResetRequestDto>()
+                } catch (e: BadRequestException) {
+                    return@post call.respond(
+                        HttpStatusCode.BadRequest,
+                        ErrorDto("Expected {\"email\": \"…\", \"language\": \"…\"}"),
+                    )
+                }
+                // The same answer for every address, with or without an account (or an email sent).
+                passwordReset.request(body.email, body.language)
+                call.respond(HttpStatusCode.Accepted)
+            }
+
+            post("/password-reset/confirm") {
+                val body = try {
+                    call.receive<PasswordResetConfirmDto>()
+                } catch (e: BadRequestException) {
+                    return@post call.respond(
+                        HttpStatusCode.BadRequest,
+                        ErrorDto("Expected {\"email\": \"…\", \"code\": \"…\", \"newPassword\": \"…\"}"),
+                    )
+                }
+                when (val result = passwordReset.confirm(body.email, body.code, body.newPassword)) {
+                    is ConfirmResult.Reset -> call.respond(HttpStatusCode.Created, SessionDto(result.token.value))
+                    is ConfirmResult.InvalidPassword -> call.respond(HttpStatusCode.BadRequest, ErrorDto(result.message))
+                    ConfirmResult.InvalidCode -> call.respond(HttpStatusCode.BadRequest, ErrorDto(INVALID_RESET_CODE))
+                }
             }
         }
 
@@ -235,6 +276,9 @@ private fun String.toLocalDateOrNull(): LocalDate? =
 const val MAX_DIARY_RANGE_DAYS = 366
 
 private fun DiaryEntry.toDto() = DiaryEntryDto(date = date.toString(), feeling = feeling.name)
+
+/** The one answer to a reset code that does not work, whatever is wrong with it. */
+const val INVALID_RESET_CODE = "Invalid or expired code"
 
 /** The one answer to a login that fails, whichever of the two was wrong. */
 private const val INVALID_CREDENTIALS = "Email or password is incorrect"

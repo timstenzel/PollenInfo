@@ -1,6 +1,9 @@
 package ch.stenzel.tim.polleninfo.server
 
 import ch.stenzel.tim.polleninfo.server.account.domain.Argon2PasswordHasher
+import ch.stenzel.tim.polleninfo.server.account.domain.PasswordResetService
+import ch.stenzel.tim.polleninfo.server.account.domain.ResetEmailTemplates
+import ch.stenzel.tim.polleninfo.server.account.store.ExposedPasswordResetStore
 import ch.stenzel.tim.polleninfo.server.account.store.ExposedDiaryStore
 import ch.stenzel.tim.polleninfo.server.account.store.ExposedSessionStore
 import ch.stenzel.tim.polleninfo.server.account.store.ExposedUserStore
@@ -14,6 +17,7 @@ import ch.stenzel.tim.polleninfo.server.alarm.store.ExposedSchedulerState
 import ch.stenzel.tim.polleninfo.server.alarm.store.PollenInfoDatabase
 import ch.stenzel.tim.polleninfo.server.config.ConfigException
 import ch.stenzel.tim.polleninfo.server.config.ServerConfig
+import ch.stenzel.tim.polleninfo.server.email.emailSender
 import ch.stenzel.tim.polleninfo.server.plugins.configureAccountRouting
 import ch.stenzel.tim.polleninfo.server.plugins.configureAlarmRouting
 import ch.stenzel.tim.polleninfo.server.plugins.configureLogging
@@ -94,11 +98,23 @@ fun Application.module(config: ServerConfig) {
 
     val clock = Clock.systemUTC()
     val sessions = ExposedSessionStore(database.database)
+    val users = ExposedUserStore(database.database)
+    val hasher = Argon2PasswordHasher()
+    val resets = ExposedPasswordResetStore(database.database)
     configureAccountRouting(
-        users = ExposedUserStore(database.database),
+        users = users,
         sessions = sessions,
         diary = ExposedDiaryStore(database.database),
-        hasher = Argon2PasswordHasher(),
+        hasher = hasher,
+        passwordReset = PasswordResetService(
+            users = users,
+            sessions = sessions,
+            resets = resets,
+            hasher = hasher,
+            email = emailSender(config),
+            templates = ResetEmailTemplates(),
+            clock = clock,
+        ),
         clock = clock,
     )
 
@@ -107,6 +123,7 @@ fun Application.module(config: ServerConfig) {
             alarms = alarms,
             devices = devices,
             sessions = sessions,
+            resets = resets,
             log = ExposedNotificationLog(database.database),
             state = ExposedSchedulerState(database.database),
             measurements = measurementService,

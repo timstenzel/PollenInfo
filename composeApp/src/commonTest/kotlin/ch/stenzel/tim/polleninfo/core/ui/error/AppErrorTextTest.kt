@@ -7,13 +7,16 @@ import ch.stenzel.tim.polleninfo.resources.error_action_delete_alarm
 import ch.stenzel.tim.polleninfo.resources.error_action_login
 import ch.stenzel.tim.polleninfo.resources.error_action_pause_alarm
 import ch.stenzel.tim.polleninfo.resources.error_action_register
+import ch.stenzel.tim.polleninfo.resources.error_action_reset_password
 import ch.stenzel.tim.polleninfo.resources.error_action_resume_alarm
 import ch.stenzel.tim.polleninfo.resources.error_action_save_alarm
 import ch.stenzel.tim.polleninfo.resources.error_action_save_feeling
+import ch.stenzel.tim.polleninfo.resources.error_action_send_reset_code
 import ch.stenzel.tim.polleninfo.resources.error_alarm_limit_reached
 import ch.stenzel.tim.polleninfo.resources.error_alarm_not_found
 import ch.stenzel.tim.polleninfo.resources.error_email_taken
 import ch.stenzel.tim.polleninfo.resources.error_invalid_credentials
+import ch.stenzel.tim.polleninfo.resources.error_invalid_reset_code
 import ch.stenzel.tim.polleninfo.resources.error_network
 import ch.stenzel.tim.polleninfo.resources.error_not_found
 import ch.stenzel.tim.polleninfo.resources.error_server_unavailable
@@ -40,6 +43,7 @@ class AppErrorTextTest {
         AppError.InvalidCredentials,
         AppError.SignedOut,
         AppError.TooManyAttempts,
+        AppError.InvalidResetCode,
         AppError.Unknown,
     )
 
@@ -170,5 +174,29 @@ class AppErrorTextTest {
         )
         // Logging in still names both, since the backend never says which was wrong.
         assertEquals(Res.string.error_invalid_credentials, AppError.InvalidCredentials.text(ErrorContext.LOGIN).reason)
+    }
+
+    @Test
+    fun `a failed reset code request says so before the reason`() {
+        assertEquals(
+            ErrorText(Res.string.error_action_send_reset_code, Res.string.error_network),
+            AppError.Network.text(ErrorContext.SEND_RESET_CODE),
+        )
+        assertEquals(
+            ErrorText(Res.string.error_action_send_reset_code, Res.string.error_too_many_attempts),
+            AppError.TooManyAttempts.text(ErrorContext.SEND_RESET_CODE),
+        )
+    }
+
+    @Test
+    fun `a failed reset says so before the reason and a wrong code has its own reason`() {
+        assertEquals(
+            ErrorText(Res.string.error_action_reset_password, Res.string.error_invalid_reset_code),
+            AppError.InvalidResetCode.text(ErrorContext.RESET_PASSWORD),
+        )
+        assertEquals(
+            ErrorText(Res.string.error_action_reset_password, Res.string.error_network),
+            AppError.Network.text(ErrorContext.RESET_PASSWORD),
+        )
     }
 }

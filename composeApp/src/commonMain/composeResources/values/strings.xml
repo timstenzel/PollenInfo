@@ -329,8 +329,11 @@
     <string name="error_action_login">Couldn’t log in.</string>
     <string name="error_action_save_feeling">Your answer couldn’t be saved.</string>
     <string name="error_action_delete_account">Couldn’t delete the account.</string>
+    <string name="error_action_send_reset_code">Couldn’t send the code.</string>
+    <string name="error_action_reset_password">Couldn’t reset the password.</string>
     <string name="error_wrong_password">The password is incorrect.</string>
     <string name="error_too_many_attempts">Too many attempts. Please try again later.</string>
+    <string name="error_invalid_reset_code">The code is wrong or has expired. Check it, or ask for a new code.</string>
     <string name="account_title_login">Log in</string>
     <string name="account_title_register">Create account</string>
     <string name="account_email_label">Email address</string>
@@ -345,7 +348,7 @@
     <string name="account_hide_confirmation">Hide repeated password</string>
     <string name="account_password_shown">Password shown</string>
     <string name="account_password_hidden">Password hidden</string>
-    <string name="account_no_recovery">Keep your password safe: a forgotten password can’t be reset, and the account and its diary are then lost.</string>
+    <string name="account_forgot_password">Forgot password?</string>
     <string name="account_consent">I agree that my daily answers on how I feel are stored in my PollenInfo account.</string>
     <string name="account_switch_to_login">Already have an account? Log in</string>
     <string name="account_switch_to_register">No account yet? Create one</string>
@@ -376,4 +379,22 @@
     <string name="example_type_alder">Alder</string>
     <string name="example_type_olive">Olive</string>
     <string name="example_type_ragweed">Ragweed</string>
+
+    <!-- Password reset -->
+    <string name="reset_title">Reset password</string>
+    <string name="reset_email_intro">Enter the email address of your account. We’ll send you a code to choose a new password.</string>
+    <string name="reset_send_code">Send code</string>
+    <string name="reset_code_sent">If an account exists for %1$s, we’ve sent a six-digit code to it. The code is valid for %2$d minutes.</string>
+    <string name="reset_code_label">Code</string>
+    <string name="reset_code_hint">The %1$d digits from the email</string>
+    <string name="reset_new_password_label">New password</string>
+    <string name="reset_new_confirmation_label">Repeat new password</string>
+    <string name="reset_submit">Reset password</string>
+    <string name="reset_resend">Send new code</string>
+    <string name="reset_resend_countdown">Send new code (%1$s)</string>
+    <plurals name="reset_resend_wait_description">
+        <item quantity="one">Send new code, possible in %1$d second</item>
+        <item quantity="other">Send new code, possible in %1$d seconds</item>
+    </plurals>
+    <string name="reset_change_email">Change email</string>
 </resources>

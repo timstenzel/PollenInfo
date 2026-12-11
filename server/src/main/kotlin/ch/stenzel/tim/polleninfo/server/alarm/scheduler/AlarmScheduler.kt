@@ -1,5 +1,6 @@
 package ch.stenzel.tim.polleninfo.server.alarm.scheduler
 
+import ch.stenzel.tim.polleninfo.server.account.store.PasswordResetStore
 import ch.stenzel.tim.polleninfo.server.account.store.SessionStore
 import ch.stenzel.tim.polleninfo.server.alarm.domain.ALARM_ZONE
 import ch.stenzel.tim.polleninfo.server.alarm.domain.Alarm
@@ -48,6 +49,7 @@ class AlarmScheduler(
     private val alarms: AlarmStore,
     private val devices: DeviceStore,
     private val sessions: SessionStore,
+    private val resets: PasswordResetStore,
     private val log: NotificationLog,
     private val state: SchedulerState,
     private val measurements: MeasurementService,
@@ -70,6 +72,9 @@ class AlarmScheduler(
 
     /** The Swiss date expired sessions were last pruned on, tracked apart like [devicesPrunedFor]. */
     private var sessionsPrunedFor: LocalDate? = null
+
+    /** The Swiss date expired reset codes and old sends were last pruned on, tracked apart likewise. */
+    private var resetsPrunedFor: LocalDate? = null
 
     /**
      * Processes the current minute, after the missed ones no older than [MAX_CATCH_UP]. A minute at or
@@ -100,6 +105,7 @@ class AlarmScheduler(
         pruneLog(now.toLocalDate())
         pruneInactiveDevices(now)
         pruneExpiredSessions(now)
+        pruneExpiredResets(now)
 
         val due = alarms.enabledWithDeliverableDevice()
             .filter { AlarmRules.isDailyDue(it.alarm, now) || AlarmRules.isThresholdActive(it.alarm, now) }
@@ -184,6 +190,25 @@ class AlarmScheduler(
             throw e
         } catch (e: Exception) {
             logger.warn("Removing expired sessions on $today failed", e)
+        }
+    }
+
+    /**
+     * Removes expired password-reset codes and reset sends no longer counted by any limit, on the
+     * first tick of each Swiss day. A failure is retried on the next tick and never costs this
+     * minute's alarms or the other prunes.
+     */
+    private suspend fun pruneExpiredResets(now: ZonedDateTime) {
+        val today = now.toLocalDate()
+        if (resetsPrunedFor == today) return
+        try {
+            val pruned = resets.pruneExpired(clock.instant())
+            resetsPrunedFor = today
+            if (pruned > 0) logger.info("Removed $pruned expired password-reset codes and sends")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.warn("Removing expired password-reset codes on $today failed", e)
         }
     }
 

@@ -24,6 +24,8 @@ import ch.stenzel.tim.polleninfo.core.preferences.DeviceRegistrationRepository
 import ch.stenzel.tim.polleninfo.core.preferences.NotificationPermissionPreferences
 import ch.stenzel.tim.polleninfo.core.preferences.SelectedStationRepository
 import ch.stenzel.tim.polleninfo.core.push.PushTokenUpdater
+import ch.stenzel.tim.polleninfo.core.language.AppDisplayLanguage
+import ch.stenzel.tim.polleninfo.core.language.DisplayLanguage
 import ch.stenzel.tim.polleninfo.core.session.data.local.DataStoreSessionStorage
 import ch.stenzel.tim.polleninfo.core.session.data.local.SessionStorage
 import ch.stenzel.tim.polleninfo.core.session.data.remote.AccountApiService
@@ -53,6 +55,7 @@ import ch.stenzel.tim.polleninfo.feature.example.domain.usecase.GetPollenSnapsho
 import ch.stenzel.tim.polleninfo.feature.example.presentation.ExampleViewModel
 import ch.stenzel.tim.polleninfo.feature.home.presentation.HomeViewModel
 import ch.stenzel.tim.polleninfo.feature.onboarding.presentation.OnboardingViewModel
+import ch.stenzel.tim.polleninfo.feature.passwordreset.presentation.ResetPasswordViewModel
 import ch.stenzel.tim.polleninfo.feature.settings.presentation.ChangeStationViewModel
 import ch.stenzel.tim.polleninfo.feature.settings.presentation.DeleteAccountViewModel
 import ch.stenzel.tim.polleninfo.feature.settings.presentation.SettingsViewModel
@@ -92,7 +95,8 @@ val dataModule = module {
     // The login, in a DataStore file of its own that backups leave out.
     single<SessionStorage> { DataStoreSessionStorage(get(SESSION_DATA_STORE)) }
     single { AccountApiService(get(), get(API_BASE_URL)) }
-    single<SessionRepository> { SessionRepositoryImpl(get(), get()) }
+    single<DisplayLanguage> { AppDisplayLanguage(get(), get()) }
+    single<SessionRepository> { SessionRepositoryImpl(get(), get(), get()) }
     // The answers live in the account; only the prompt's dismissal stays on the device.
     single { DiaryApiService(get(), get(API_BASE_URL)) }
     single<DiaryRepository> { DiaryRepositoryImpl(get(), get()) }
@@ -122,6 +126,7 @@ val presentationModule = module {
     viewModel { AllStationsViewModel(get(), get()) }
     viewModel { DiaryViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { params -> AccountViewModel(params.get(), get(), get()) }
+    viewModel { params -> ResetPasswordViewModel(params.getOrNull(), get(), get()) }
     viewModel { AlarmsViewModel(get(), get(), get(), get()) }
     viewModel { params -> AlarmEditorViewModel(params.getOrNull(), get(), get(), get(), get()) }
     // AppInfo and CrashReporter come from platformModule.

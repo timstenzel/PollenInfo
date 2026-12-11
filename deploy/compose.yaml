@@ -54,6 +54,12 @@ services:
       DB_OWNER_PASSWORD_FILE: /run/secrets/db_owner_password
       DB_APP_PASSWORD_FILE: /run/secrets/db_app_password
       FCM_CREDENTIALS: /run/secrets/fcm_credentials.json
+      # Password-reset emails: Brevo's SMTP relay with STARTTLS (deploy/README.md, "Brevo setup").
+      # The login comes from .env, the SMTP key from its secret file.
+      SMTP_HOST: smtp-relay.brevo.com
+      SMTP_PORT: 587
+      SMTP_USER: ${SMTP_USER:?SMTP_USER must name the Brevo SMTP login (deploy/.env)}
+      SMTP_PASSWORD_FILE: /run/secrets/smtp_password
     secrets:
       - source: server_db_owner_password
         target: db_owner_password
@@ -61,6 +67,8 @@ services:
         target: db_app_password
       - source: fcm_credentials
         target: fcm_credentials.json
+      - source: smtp_password
+        target: smtp_password
     networks:
       - edge
       - db
@@ -123,6 +131,8 @@ secrets:
     file: ${SECRETS_DIR:-/opt/polleninfo/secrets}/server/db_app_password
   fcm_credentials:
     file: ${SECRETS_DIR:-/opt/polleninfo/secrets}/server/fcm_credentials.json
+  smtp_password:
+    file: ${SECRETS_DIR:-/opt/polleninfo/secrets}/server/smtp_password
 
 volumes:
   pgdata:
@@ -130,7 +140,7 @@ volumes:
   caddy_config:
 
 networks:
-  # Caddy and the server; has a route out (certificates, MeteoSwiss, FCM).
+  # Caddy and the server; has a route out (certificates, MeteoSwiss, FCM, Brevo's SMTP on 587).
   edge:
   # The server and Postgres only, with no route out of the machine.
   db:

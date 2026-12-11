@@ -73,12 +73,41 @@ Details live in the ViewModels and their tests; these are the decisions that are
   24-hour dial, Cancel/OK); an invalid window turns the end field red. A save or delete error sits
   in the action bar above Save. Loading is `AlarmEditorSkeleton`, a load error a `StatusCard` with
   Retry. Windows across midnight are out of scope.
-- **Account**: `MeadowTextField`/`PasswordField`s, a request error as a `Banner` (red error icon) under the fields, the no-recovery caution as an icon-less `Banner`, the consent as a raised card with `MeadowCheckbox`; the log-in form opens with a key badge. After a successful login/registration, offer the credentials to `CredentialStore.save`
+- **Account**: `MeadowTextField`/`PasswordField`s, a request error as a `Banner` (red error icon) under the fields (registration has **no** no-recovery caution since a password can be reset), the consent as a raised card with `MeadowCheckbox`; the log-in form opens with a key badge (`core/ui/layout/KeyBadge`) and has a right-aligned `Text` button "Forgot password?" under the password (log-in mode only, `AccountUiState.showsForgotPassword`; `AccountEvent.ForgotPassword(email)` opens `Screen.ResetPassword` with the trimmed address typed so far, `null` when empty). After a successful login/registration, offer the credentials to `CredentialStore.save`
   (except a login made with the credential the manager just handed over); `Done` follows whatever
   happens. In `LOGIN` mode, `offer()` first. `logout()` clears locally **whatever the server
   answers**. A `401` on an authenticated call → `sessions.clear()` (only if the refused session is
   still stored). `AndroidCredentialStore` follows the current `ComponentActivity` via
   `ActivityLifecycleCallbacks` (weakly) and logs exceptions by type only, never with credentials.
+- **Reset password** (`feature/passwordreset`, `Screen.ResetPassword(email)`, non-tab, back button
+  leaves): overline `settings_section_account`, title "Reset password". **Email step:** key badge,
+  intro, the email field pre-filled from the log-in form (`ResetPasswordViewModel.email`, read-only
+  while sending), a request error as a red-icon `Banner` in a polite live region
+  (`ErrorContext.SEND_RESET_CODE`), "Send code" (`Primary`, enabled for a plausible address). Any
+  success moves to the **code step**, which says the same thing for every address: a code was sent
+  if an account exists for it, valid for 15 minutes (`RESET_CODE_VALIDITY_MINUTES`, the server's
+  `RESET_CODE_TTL`). A failure (`429`, offline) keeps the email step. The language sent is
+  `DisplayLanguage` (the chosen one, or the device's if de/fr/it, else `en`). Under the message the
+  code step holds the address as a **read-only** email/user-name field (iOS autofill pairs a new
+  password only with a user name on screen — a deliberate addition to the Figma frame), the code
+  (`MeadowTextField`, digits only up to 6, number keyboard, `ContentType.SmsOtpCode`, a neutral
+  "the 6 digits from the email" hint while incomplete), new password and its repetition
+  (`PasswordField`s, `ContentType.NewPassword`, the registration's hint/too-long/mismatch texts), a
+  request error as a red-icon `Banner` in a polite live region (`ErrorContext.RESET_PASSWORD`;
+  `AppError.InvalidResetCode` for a wrong/expired code) and "Reset password" (`Primary`, enabled by
+  `ResetPasswordFormState.canReset`). Success: the repository stores the session, then
+  `CredentialStore.save(address, newPassword)`, then `ResetPasswordEvent.Done` once, whatever the
+  password manager does; `AppNavigation` pops back past `Screen.Account` (inclusive), so the screen
+  that asked for the login (e.g. the Diary) shows logged in. A failure keeps the code step. Under
+  "Reset password" two `Text` buttons in a `FlowRow` (side by side, or stacked where the labels do
+  not fit, as in French — never a broken label): **"Send new code"**, disabled for
+  `RESEND_WAIT_SECONDS` (60, the server's `RESET_RESEND_INTERVAL`) after each accepted request with
+  "(0:42)" in its text and the remaining seconds in words as its accessible label
+  (`reset_resend_wait_description`, not a live region — it would talk every second); at zero it asks
+  again for `sentTo` and stays on the code step (a failure shows the send error there). **"Change
+  email"** returns to the email step with the address kept. The countdown is the ViewModel's
+  (`delay` on the main dispatcher, so tests drive it with the test dispatcher's time); the server's
+  per-account limits stay silent, so the app cannot tell a dropped email.
 - **Settings** observes the station, the session and the crash-report choice; layout: the green account card (email and "Log out", or "Not logged in" and "Log in"; "Logged in as" is split off `settings_account_logged_in_as` only where the address ends the sentence), then one overline + raised card per group (station, language, privacy, data source, impressum, and "Delete account" in red while logged in, opening the `DeleteAccount` screen: the warning, the password field, a request error as a `Banner`, the `Danger` button; `DeleteAccountViewModel` leaves with `DeleteAccountEvent.Done` once — on success, on a `SignedOutException` and on a logout elsewhere; while it deletes, the back button and the system back do nothing, and a started deletion runs to its end (`NonCancellable`) even if the screen goes, so a deleted account never leaves its session on the phone), each row an icon tile, title, subtitle (the row's action wording) and a chevron or open-link icon, the deletion note under the impressum card, the version line; the station name falls
   back to the stored one, never an error. The Privacy section (crash-report switch, whole row
   `toggleable` with `Role.Switch`) shows only when `CrashReporter.isAvailable`; the switch only writes

@@ -7,9 +7,9 @@ import org.jetbrains.exposed.v1.javatime.date
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 
 /*
- * The Kotlin view of the account tables `db/migration/V1__init.sql` creates — the sibling of the
- * alarm store's `Tables.kt`. As there, the migrations own the schema and nothing here creates or
- * alters a table.
+ * The Kotlin view of the account tables `db/migration/V2__accounts.sql` and
+ * `V3__password_reset.sql` create — the sibling of the alarm store's `Tables.kt`. As there, the
+ * migrations own the schema and nothing here creates or alters a table.
  */
 
 /**
@@ -51,4 +51,24 @@ internal object DiaryEntriesTable : Table("diary_entries") {
     val createdAt = timestampWithTimeZone("created_at")
 
     override val primaryKey = PrimaryKey(userId, date)
+}
+
+/**
+ * The live password-reset code of an account, at most one (`db/migration/V3__password_reset.sql`).
+ * [codeHash] is the SHA-256 over the user id and the code — never the code. Rows go with their user.
+ */
+internal object PasswordResetCodesTable : Table("password_reset_codes") {
+    val userId = reference("user_id", UsersTable.id, onDelete = ReferenceOption.CASCADE)
+    val codeHash = binary("code_hash")
+    val expiresAt = timestampWithTimeZone("expires_at")
+    val failedAttempts = integer("failed_attempts").default(0)
+    val createdAt = timestampWithTimeZone("created_at")
+
+    override val primaryKey = PrimaryKey(userId)
+}
+
+/** One row per reset email sent to an account, for the per-account email limits. Rows go with their user. */
+internal object PasswordResetSendsTable : Table("password_reset_sends") {
+    val userId = reference("user_id", UsersTable.id, onDelete = ReferenceOption.CASCADE)
+    val sentAt = timestampWithTimeZone("sent_at")
 }

@@ -59,6 +59,9 @@ dependencies {
     // Accounts: Argon2id for the passwords, from Bouncy Castle's pure-JVM provider.
     implementation(libs.bouncycastle.bcprov)
 
+    // Password-reset emails over plain SMTP (STARTTLS), so the provider is configuration only.
+    implementation(libs.angus.mail)
+
     testImplementation(kotlin("test"))
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.ktor.client.content.negotiation)

@@ -52,15 +52,24 @@ object AccountValidation {
     fun validateRegistration(email: String, password: String, consent: Boolean): AccountValidationResult {
         val normalized = normalizeEmail(email)
             ?: return AccountValidationResult.Invalid("email must be an email address of at most $MAX_EMAIL_LENGTH characters")
-        val length = password.codePointCount(0, password.length)
-        if (length < MIN_PASSWORD_LENGTH || length > MAX_PASSWORD_LENGTH) {
-            return AccountValidationResult.Invalid(
-                "password must be $MIN_PASSWORD_LENGTH to $MAX_PASSWORD_LENGTH characters long",
-            )
-        }
+        passwordProblem(password)?.let { return AccountValidationResult.Invalid(it) }
         if (!consent) {
             return AccountValidationResult.Invalid("consent to storing the diary is required")
         }
         return AccountValidationResult.Valid(AccountSpec(normalized, password))
+    }
+
+    /**
+     * What is wrong with [password] as a new password — the `400` message — or `null` if it is
+     * acceptable: [MIN_PASSWORD_LENGTH] to [MAX_PASSWORD_LENGTH] code points, never trimmed. The rule
+     * for registration and for a password reset alike.
+     */
+    fun passwordProblem(password: String): String? {
+        val length = password.codePointCount(0, password.length)
+        return if (length < MIN_PASSWORD_LENGTH || length > MAX_PASSWORD_LENGTH) {
+            "password must be $MIN_PASSWORD_LENGTH to $MAX_PASSWORD_LENGTH characters long"
+        } else {
+            null
+        }
     }
 }

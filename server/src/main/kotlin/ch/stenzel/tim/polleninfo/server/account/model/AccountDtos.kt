@@ -21,6 +21,25 @@ class LoginDto(val email: String, val password: String) {
     override fun toString(): String = "LoginDto(…)"
 }
 
+/**
+ * Body of `POST /users/password-reset`. [language] is the language the app is shown in (`en`, `de`,
+ * `fr`, `it`); the email is written in it, in English if it is missing or another one.
+ */
+@Serializable
+class PasswordResetRequestDto(val email: String, val language: String? = null) {
+
+    /** Never prints the email. */
+    override fun toString(): String = "PasswordResetRequestDto(…)"
+}
+
+/** Body of `POST /users/password-reset/confirm`: the emailed [code] and the [newPassword]. */
+@Serializable
+class PasswordResetConfirmDto(val email: String, val code: String, val newPassword: String) {
+
+    /** Never prints the email, the code or the password. */
+    override fun toString(): String = "PasswordResetConfirmDto(…)"
+}
+
 /** Body of `DELETE /users/me`: the account's password, asked again before everything is deleted. */
 @Serializable
 class DeleteAccountDto(val password: String) {
@@ -30,7 +49,7 @@ class DeleteAccountDto(val password: String) {
 }
 
 /**
- * Response of `POST /users` and `POST /users/session`: the session token the app sends as `Authorization: Bearer …` with
+ * Response of `POST /users`, `POST /users/session` and `POST /users/password-reset/confirm`: the session token the app sends as `Authorization: Bearer …` with
  * every later account call. Returned this once; the server keeps only its hash.
  */
 @Serializable

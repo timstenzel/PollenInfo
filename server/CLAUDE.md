@@ -51,7 +51,8 @@ own hourly bands would be guesswork). History uses daily means, so it doesn't sk
 - `SWISS_ZONE` (`pollen/domain`, `Europe/Zurich`) is the one zone for "which day is it";
   `ALARM_ZONE` aliases it so `pollen/` never imports `alarm/`.
 - Packages: `config/`, `plugins/`, `pollen/{domain,upstream,measurement,history,model}`,
-  `alarm/{domain,store,push,scheduler,model}`, `account/{domain,store,model}`. Migrations in
+  `alarm/{domain,store,push,scheduler,model}`, `account/{domain,store,model}`, `email/` (`EmailSender`,
+  `EmailMessage`, `SmtpEmailSender`, `LoggingEmailSender`, `emailSender(config)` wiring). Migrations in
   `server/src/main/resources/db/migration/`.
 
 ## REST API
@@ -74,6 +75,8 @@ own hourly bands would be guesswork). History uses daily means, so it doesn't sk
 | DELETE | `/devices/me/alarms/{alarmId}` | (auth) `204`; `404` as for `PUT` |
 | POST | `/users` | `{email, password, consent: true}` → `201 {sessionToken}`; `400` invalid/no consent; `409` email taken (any case) |
 | POST | `/users/session` | `{email, password}` → `201 {sessionToken}`; `401` identical for wrong password and unknown email |
+| POST | `/users/password-reset` | `{email, language?}` → `202` (empty) **always** — registered, unknown or implausible address alike; `400` malformed body only |
+| POST | `/users/password-reset/confirm` | `{email, code, newPassword}` → `201 {sessionToken}`, every earlier session of the account ended; `400` with the validation message for a refused password (no try counted); `400 {"error":"Invalid or expired code"}` **identical** for a wrong, expired, used or burned code and an unknown address |
 | DELETE | `/users/me/session` | (user auth) `204`; ends the calling session only |
 | DELETE | `/users/me` | (user auth) `{password}` → `204`; account, sessions, diary deleted; `403` wrong password (not `401` — session stays valid) |
 | POST | `/users/me/diary` | (user auth) `{feeling}` → `201 {date, feeling}` first answer of the Swiss day; `200` with the **stored** answer otherwise; `400` unknown feeling |
@@ -120,9 +123,16 @@ throws on non-2xx) → `upstream/PollenCsvParser` → `measurement/TtlCache` →
 `plugins/Security.kt` `configureSecurity(rateLimits, trustedProxy)`:
 
 - Token-bucket limiters: `REGISTER_LIMIT` (`POST /devices`, per address), `ACCOUNT_LIMIT` (`POST
-  /users` and `/users/session` share **one** bucket, per address), `DEVICE_LIMIT` / `USER_LIMIT`
-  (**inside** `authenticate(...)`, keyed on the principal, so unknown tokens never get a bucket),
-  `POLLEN_LIMIT` (per address). Numbers in `RateLimits` (see Configuration).
+  /users`, `/users/session`, `/users/password-reset` and `/users/password-reset/confirm` share **one**
+  bucket, per address, so reset requests and guesses also cost log-ins and registrations),
+  `DEVICE_LIMIT` / `USER_LIMIT` (**inside** `authenticate(...)`, keyed on the principal, so unknown
+  tokens never get a bucket), `POLLEN_LIMIT` (per address). Numbers in `RateLimits` (see Configuration).
+- **Per-account reset emails**, on top of the per-address bucket and **silent** (still `202`, same
+  body): `PasswordResetService` sends none within `RESET_RESEND_INTERVAL` (60 s; exactly 60 s after
+  the last allowed) and at most `MAX_RESET_EMAILS_PER_DAY` (5) per rolling `RESET_EMAIL_WINDOW`
+  (24 h; a send counts while younger), read from `password_reset_sends`. Over a limit no code is
+  issued and the previous one stays valid. Checked before issuing, not in one transaction: two
+  requests at the same instant may both pass, bounded by the bucket (accepted).
 - `XForwardedHeaders` only with `trustedProxy`, using the **last** `X-Forwarded-For` value.
 - `RequestBodyLimit` 16 KB → `413`. `StatusPages` answers client errors with `{error}`; anything else
   is a generic `500`.
@@ -165,9 +175,44 @@ throws on non-2xx) → `upstream/PollenCsvParser` → `measurement/TtlCache` →
 - Diary: the **server picks the date** (Swiss day of the routes' clock). **The first answer of a day
   is final** — `insertIgnore` + read in one transaction (`Recorded` / `AlreadyAnswered`). Range read
   max `MAX_DIARY_RANGE_DAYS` = 366 inclusive, dates parsed strictly.
-- **Accepted limitations** (no email delivery): no verification, no password reset (form says so);
-  registration reveals whether an email exists (`409`), login doesn't; an answer tapped while logged
-  out is not kept through login.
+- **Password reset** (`PasswordResetService`, all rules; the route stays thin): `request(email,
+  language)` normalises the address; an implausible or unknown one gets nothing. Otherwise a code
+  `SecureRandom.nextInt(1_000_000)` zero-padded to `RESET_CODE_LENGTH` 6, stored only as
+  `resetCodeHash` (SHA-256 over user id and code), valid `RESET_CODE_TTL` 15 minutes, **replacing**
+  any earlier code, with a send recorded (`PasswordResetStore.issue`, one transaction) — unless the
+  per-account email limits (see Abuse protection) refuse it silently; then the
+  email is sent **synchronously**. A failed send is logged at `warn` with the exception's class only
+  (no address, no code) and swallowed — the code stays stored and the answer is the same.
+- **Confirming a reset** (`confirm(email, code, newPassword)` → `ConfirmResult` `Reset(token)` |
+  `InvalidPassword(message)` | `InvalidCode`): the new password is checked first with
+  `AccountValidation.passwordProblem` (the registration's rule) and a refusal costs **no try**. No
+  account, no code, expired (exactly `RESET_CODE_TTL` still valid) or `MAX_RESET_ATTEMPTS` (5) wrong
+  tries → `InvalidCode`. A wrong code — anything not matching, six digits or not — is
+  `PasswordResetStore.recordFailure` (one `UPDATE`, only while the code is the one compared, the 5th
+  deletes it). A right one: Argon2id on `Dispatchers.Default`, then `resetPassword` — in **one
+  transaction** deletes the code (conditional on hash, tries and expiry, so a code works once even
+  for two tries at once), sets `users.password_hash` and deletes **every** session — then a new
+  session is created.
+- **Email wording lives on the server** — the one place it words user text (push is worded on the
+  phone): `ResetEmailTemplates` renders `resources/email/password-reset_{en,de,fr,it}.txt` (first
+  line subject with `{code}`, rest body with `{code}` and `{minutes}`; checked at start). Unknown,
+  missing or blank language → English. No links, ever. Outside the app's `checkTranslations`;
+  `ResetEmailTemplatesTest` guards them. Same style as the app: de "du" and "ss" (never "ß"), fr
+  "vous" with U+202F before `:`, it "Lei".
+  `EmailMessage.toString` prints neither field (the subject carries the code).
+- **Email delivery** (`email/EmailWiring.kt` `emailSender(config)`, modelled on `pushSender`):
+  `SmtpEmailSender` when `ServerConfig.smtp` is set — Angus Mail (Jakarta Mail), STARTTLS
+  **required** (no plaintext fallback), 10 s connect/read/write timeouts, plain UTF-8 text from
+  `PollenInfo <MAIL_FROM>`, on `Dispatchers.IO`; plain SMTP so the provider (Brevo) is configuration
+  only; no automated test (thin adapter, checked by hand through Brevo). Without SMTP settings —
+  **development only**, production cannot load — `LoggingEmailSender` with a startup warning: it logs
+  the subject (with the code), never the address. `PasswordResetFlowLoggingTest` runs a whole reset
+  against a production config (real `SmtpEmailSender`, refused connection) and asserts no address,
+  code, password, token or SMTP key reaches the log.
+- **Accepted limitations**: no email verification (a mistyped address cannot be reset); registration
+  reveals whether an email exists (`409`), login doesn't; the reset request's response time may
+  reveal an account (an email is sent only for one); an answer tapped while logged out is not kept
+  through login.
 
 ## Persistence
 
@@ -184,7 +229,9 @@ throws on non-2xx) → `upstream/PollenCsvParser` → `measurement/TtlCache` →
   edit an applied one (`V1__init.sql` is frozen since production; reset the dev DB instead).
 - Tables: `devices`, `alarms` (→ devices, cascade), `notification_log` (→ alarms, cascade),
   `scheduler_state` (one row), `users`, `sessions` (→ users, cascade), `diary_entries`
-  (→ users, cascade, PK `(user_id, date)`). Arrays hold enum names; instants written at UTC.
+  (→ users, cascade, PK `(user_id, date)`), `password_reset_codes` (→ users, cascade, PK `user_id`:
+  one live code per account), `password_reset_sends` (→ users, cascade, per-account email limits).
+  Arrays hold enum names; instants written at UTC.
 - Store interfaces are `suspend`; Exposed impls run on `Dispatchers.IO`. `configureRouting` has no
   database, so `PollenRoutesTest`/`RoutingTest` need no Docker.
 
@@ -203,10 +250,16 @@ throws on non-2xx) → `upstream/PollenCsvParser` → `measurement/TtlCache` →
 | `FCM_CREDENTIALS` | unset → `LoggingPushSender` | required, readable |
 | `RATE_LIMIT_REGISTER_PER_HOUR` / `_DEVICE_PER_MINUTE` / `_POLLEN_PER_MINUTE` / `_ACCOUNT_PER_HOUR` / `_USER_PER_MINUTE` | 5 / 60 / 120 / 10 / 60 | optional, whole number > 0 |
 | `TRUSTED_PROXY` | `false` | `true` by default |
+| `SMTP_HOST` | unset → `LoggingEmailSender` | required (`smtp-relay.brevo.com` in `deploy/compose.yaml`) |
+| `SMTP_PORT` | `587` | optional, 1–65535, default `587` |
+| `SMTP_USER` | required once `SMTP_HOST` is set | required (`deploy/.env`) |
+| `SMTP_PASSWORD_FILE` | required once `SMTP_HOST` is set; readable, non-empty | required, readable, non-empty (the Brevo SMTP key) |
+| `MAIL_FROM` | `noreply@polleninfo.ch` | optional, same default |
 
 Passwords only from files (trimmed), never variables; `DatabaseConfig.toString` omits them.
 `deploy/dev-secrets/` is committed on purpose (`ServerConfigTest` checks it matches
-`ServerConfig.DEV_*_PASSWORD`). A configured but unreadable `FCM_CREDENTIALS` fails in development too.
+`ServerConfig.DEV_*_PASSWORD`). A configured but unreadable `FCM_CREDENTIALS` or `SMTP_PASSWORD_FILE` fails in development too (the
+password file even without `SMTP_HOST`). `SmtpConfig.toString` omits the key.
 
 ## Alarm delivery
 
@@ -220,8 +273,10 @@ Passwords only from files (trimmed), never variables; `DatabaseConfig.toString` 
 - **Catch-up:** finished minutes are stored in `scheduler_state`; a tick processes missed minutes at
   most `MAX_CATCH_UP` (2 min) old, then the current one. Older minutes are **never replayed**. First
   start with no state runs only the current minute.
-- The first tick of each Swiss day runs three independent prunes, each with its own day marker and
-  `try` (never costing the minute's alarms): notification log, `pruneInactive`, `pruneExpired`.
+- The first tick of each Swiss day runs four independent prunes, each with its own day marker and
+  `try` (never costing the minute's alarms or another prune): notification log, devices'
+  `pruneInactive`, sessions' `pruneExpired`, and `PasswordResetStore.pruneExpired` (codes expired
+  before now; sends `RESET_EMAIL_WINDOW` old or older).
 - **`AlarmRules` (pure, `now` passed in) decide; the app words.** `PushMessage` has `kind`,
   `channel`, `station`, `alarmId`, `levels`, `measuredAt` — no text anywhere in `alarm/` (check:
   `grep -rnE '"[^"]*(Pollen in|No current reading|yesterday|No pollen of)' server/src/main/kotlin/ch/stenzel/tim/polleninfo/server/alarm`

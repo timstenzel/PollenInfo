@@ -2,8 +2,13 @@
 # production stack locally"): Caddy serves `localhost` with a certificate from its own local CA,
 # and the server runs the image built from this checkout.
 #
-#   SERVER_TAG=local SECRETS_DIR=./local-secrets \
+#   SERVER_TAG=local SMTP_USER=local SECRETS_DIR=./local-secrets \
 #     docker compose -f deploy/compose.yaml -f deploy/compose.local.yaml up -d
+#
+# SMTP_USER has to come with the command, like SERVER_TAG: compose.yaml requires both while it is
+# interpolated, before this file is merged. Any login does — the fake SMTP key
+# (install-secrets.sh --fake-smtp-key) is refused by Brevo, so a reset email fails and is logged
+# without its address, and the server still starts.
 services:
   caddy:
     environment:

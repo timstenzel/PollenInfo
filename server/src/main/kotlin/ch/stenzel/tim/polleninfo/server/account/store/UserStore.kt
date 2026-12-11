@@ -31,8 +31,8 @@ interface UserStore {
     suspend fun passwordHash(userId: UserId): String?
 
     /**
-     * Deletes [userId]'s account with its sessions and diary answers; `false` if there was no such
-     * account.
+     * Deletes [userId]'s account with its sessions, diary answers and reset codes; `false` if there
+     * was no such account.
      */
     suspend fun delete(userId: UserId): Boolean
 }
@@ -93,7 +93,7 @@ class ExposedUserStore(private val database: Database) : UserStore {
     }
 
     override suspend fun delete(userId: UserId): Boolean = withContext(Dispatchers.IO) {
-        // Sessions and diary answers go with the account through ON DELETE CASCADE.
+        // Sessions, diary answers, reset codes and sends go with the account through ON DELETE CASCADE.
         transaction(database) { UsersTable.deleteWhere { UsersTable.id eq userId.value } > 0 }
     }
 

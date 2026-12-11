@@ -7,11 +7,14 @@ import ch.stenzel.tim.polleninfo.server.account.domain.AccountSpec
 import ch.stenzel.tim.polleninfo.server.account.domain.DiaryEntry
 import ch.stenzel.tim.polleninfo.server.account.domain.DiaryFeeling
 import ch.stenzel.tim.polleninfo.server.account.domain.PasswordHasher
+import ch.stenzel.tim.polleninfo.server.account.domain.PasswordResetService
+import ch.stenzel.tim.polleninfo.server.account.domain.ResetEmailTemplates
 import ch.stenzel.tim.polleninfo.server.account.domain.SessionToken
 import ch.stenzel.tim.polleninfo.server.account.domain.UserId
 import ch.stenzel.tim.polleninfo.server.account.domain.cheapHasher
 import ch.stenzel.tim.polleninfo.server.account.domain.newSessionToken
 import ch.stenzel.tim.polleninfo.server.account.store.DiaryStore
+import ch.stenzel.tim.polleninfo.server.account.store.FakePasswordResetStore
 import ch.stenzel.tim.polleninfo.server.account.store.RecordResult
 import ch.stenzel.tim.polleninfo.server.account.store.RegisterResult
 import ch.stenzel.tim.polleninfo.server.account.store.SessionStore
@@ -28,6 +31,7 @@ import ch.stenzel.tim.polleninfo.server.alarm.store.AlarmWithToken
 import ch.stenzel.tim.polleninfo.server.alarm.store.CreateResult
 import ch.stenzel.tim.polleninfo.server.alarm.store.DeviceStore
 import ch.stenzel.tim.polleninfo.server.config.RateLimits
+import ch.stenzel.tim.polleninfo.server.email.FakeEmailSender
 import ch.stenzel.tim.polleninfo.server.pollen.domain.PollenStation
 import ch.stenzel.tim.polleninfo.server.pollen.domain.PollenThresholds
 import ch.stenzel.tim.polleninfo.server.pollen.history.HistoryService
@@ -120,6 +124,15 @@ class SecurityTest {
                 sessions = sessions,
                 diary = NoDiaryStore,
                 hasher = hasher,
+                passwordReset = PasswordResetService(
+                    users = users,
+                    sessions = sessions,
+                    resets = FakePasswordResetStore(),
+                    hasher = hasher,
+                    email = FakeEmailSender(),
+                    templates = ResetEmailTemplates(),
+                    clock = Clock.systemUTC(),
+                ),
                 clock = Clock.systemUTC(),
             )
         }
@@ -229,6 +242,41 @@ class SecurityTest {
         assertEquals(HttpStatusCode.Created, login().status)
         assertTooManyRequests(login())
         assertTooManyRequests(registerUser())
+    }
+
+    private suspend fun ApplicationTestBuilder.requestReset() = client.post("/users/password-reset") {
+        contentType(ContentType.Application.Json)
+        setBody("""{"email":"${users.existing(hasher)}"}""")
+    }
+
+    private suspend fun ApplicationTestBuilder.confirmReset() = client.post("/users/password-reset/confirm") {
+        contentType(ContentType.Application.Json)
+        setBody("""{"email":"${users.existing(hasher)}","code":"123456","newPassword":"a new password"}""")
+    }
+
+    @Test
+    fun `reset requests confirms registrations and logins share the account bucket`() = testApplication {
+        installApp(RateLimits(accountPerHour = 4))
+
+        assertEquals(HttpStatusCode.Accepted, requestReset().status)
+        assertEquals(HttpStatusCode.BadRequest, confirmReset().status)
+        assertEquals(HttpStatusCode.Created, registerUser().status)
+        assertEquals(HttpStatusCode.Created, login().status)
+
+        assertTooManyRequests(requestReset())
+        assertTooManyRequests(confirmReset())
+        assertTooManyRequests(registerUser())
+        assertTooManyRequests(login())
+    }
+
+    @Test
+    fun `reset requests alone use up the account bucket and then logins are refused`() = testApplication {
+        installApp(RateLimits(accountPerHour = 2))
+
+        repeat(2) { assertEquals(HttpStatusCode.Accepted, requestReset().status) }
+
+        assertTooManyRequests(requestReset())
+        assertTooManyRequests(login())
     }
 
     @Test
