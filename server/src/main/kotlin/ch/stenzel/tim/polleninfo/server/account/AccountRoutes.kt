@@ -25,6 +25,7 @@ import ch.stenzel.tim.polleninfo.server.plugins.ACCOUNT_LIMIT
 import ch.stenzel.tim.polleninfo.server.plugins.USER_AUTH
 import ch.stenzel.tim.polleninfo.server.plugins.USER_LIMIT
 import ch.stenzel.tim.polleninfo.server.plugins.UserPrincipal
+import ch.stenzel.tim.polleninfo.server.plugins.rethrowIfPayloadTooLarge
 import ch.stenzel.tim.polleninfo.server.pollen.domain.SWISS_ZONE
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -85,6 +86,7 @@ fun Route.accountRoutes(
                 val body = try {
                     call.receive<RegisterDto>()
                 } catch (e: BadRequestException) {
+                    e.rethrowIfPayloadTooLarge()
                     return@post call.respond(
                         HttpStatusCode.BadRequest,
                         ErrorDto("Expected {\"email\": \"…\", \"password\": \"…\", \"consent\": true}"),
@@ -115,6 +117,7 @@ fun Route.accountRoutes(
                 val body = try {
                     call.receive<LoginDto>()
                 } catch (e: BadRequestException) {
+                    e.rethrowIfPayloadTooLarge()
                     return@post call.respond(
                         HttpStatusCode.BadRequest,
                         ErrorDto("Expected {\"email\": \"…\", \"password\": \"…\"}"),
@@ -139,6 +142,7 @@ fun Route.accountRoutes(
                 val body = try {
                     call.receive<PasswordResetRequestDto>()
                 } catch (e: BadRequestException) {
+                    e.rethrowIfPayloadTooLarge()
                     return@post call.respond(
                         HttpStatusCode.BadRequest,
                         ErrorDto("Expected {\"email\": \"…\", \"language\": \"…\"}"),
@@ -153,6 +157,7 @@ fun Route.accountRoutes(
                 val body = try {
                     call.receive<PasswordResetConfirmDto>()
                 } catch (e: BadRequestException) {
+                    e.rethrowIfPayloadTooLarge()
                     return@post call.respond(
                         HttpStatusCode.BadRequest,
                         ErrorDto("Expected {\"email\": \"…\", \"code\": \"…\", \"newPassword\": \"…\"}"),
@@ -173,6 +178,7 @@ fun Route.accountRoutes(
                         val body = try {
                             call.receive<DeleteAccountDto>()
                         } catch (e: BadRequestException) {
+                            e.rethrowIfPayloadTooLarge()
                             return@delete call.respond(
                                 HttpStatusCode.BadRequest,
                                 ErrorDto("Expected {\"password\": \"…\"}"),
@@ -209,6 +215,7 @@ fun Route.accountRoutes(
                             val body = try {
                                 call.receive<DiaryAnswerDto>()
                             } catch (e: BadRequestException) {
+                                e.rethrowIfPayloadTooLarge()
                                 return@post call.respond(
                                     HttpStatusCode.BadRequest,
                                     ErrorDto("Expected {\"feeling\": \"…\"}"),
