@@ -1,0 +1,223 @@
+# Tasks: store-release
+
+## Task [01-website-tracer]
+
+polleninfo.ch answers with the landing page in four languages, end to end: hand-written pages in the
+new `:web` module, checked by its tests on every pull request, served by the production stack's
+Caddy next to the unchanged API, copied by the existing deploy command, and documented. The landing
+page explains PollenInfo briefly, carries the MeteoSwiss attribution, and shows both store badges in
+their "Coming soon" state. Privacy, deletion and support pages follow in task 02 (the checks require
+every internal link to resolve, so the footer links them only then).
+
+### Implementation steps
+
+- [ ] Create the `:web` Kotlin/JVM module (included in settings, JDK 21 toolchain, warnings as errors, no main code) with the site folder: four language folders each with a landing page, the shared stylesheet in the Meadow palette (light and dark, colours from `:theme`), the self-hosted font copies from `:theme` with their licence, the app icon, the official store badges per language, a root fallback page and a 404 page
+- [ ] Write the landing page content in English, German, French and Italian (what the app does, the five features in a sentence each, MeteoSwiss attribution with each language's prescribed wording, no medical advice, store badges "Coming soon", language switch, Impressum footer with name and contact address)
+- [ ] Add the site tests with jsoup (new catalog entry): same pages per language, internal links and assets resolve, no script or inline handlers or style attributes, absolute hosts on the allow-list and `mailto:` only to the contact address, `lang`/title/description/hreflang alternates/language switch on every page, internal links of a language page stay in that language, badge states equal across languages and a live badge only to the official URL, fonts byte-identical to `:theme`'s; boundaries from both sides
+- [ ] Serve it: a second Caddy site block for the website address (env with default `polleninfo.ch`, a local value in the local stack) with file server, the API's security headers plus the Content-Security-Policy, no `log` directive, 404 handling, the `Accept-Language` redirect on `/` with English fallback and `Vary`, `www` → apex permanent redirect, written-out HTTP → HTTPS; compose mounts the site read-only into Caddy
+- [ ] Extend `deploy.sh` to copy the site folder (covered by its clean-checkout check, removing deleted files remotely) and to check the website's English landing page after the API health check
+- [ ] Extend `DeployFilesTest`: site mounted read-only, website block carries the CSP and no `log` directive, `deploy.sh` packs the site, still only Caddy publishes ports
+- [ ] CI: `web` component in `changed-components.sh` (web folder and its workflow; shared Gradle/CI paths also trigger it) with cases in its test script, and a `web.yml` workflow running `:web:check` like the other workflows
+- [ ] Docs: `web/CLAUDE.md` (module rules), root `CLAUDE.md` (module, command, rules table), `README.md` (modules table, architecture: Caddy serves the website), `deploy/README.md` (DNS records for apex and `www`, "The website": serving and deploying, a website-only deploy with the current sha; the "CI" section gains `web.yml`), `.claude/rules/build-and-ci.md` (the new workflow)
+
+### Acceptance criteria
+
+- [ ] Each site rule has a test that fails on a deliberately broken input: a page missing in one language, a dangling link, a foreign host, a script tag, a mismatched badge state, a language page linking into another language
+- [ ] On the local production stack, `/` redirects to `/de/`, `/fr/`, `/it/` or `/en/` by `Accept-Language` and to `/en/` for `es`; `www` and plain HTTP end on the HTTPS apex; an unknown path answers 404 with the 404 page
+- [ ] On the local stack the website's responses carry the Content-Security-Policy and the security headers, no `Server`/`Via` header and no `Set-Cookie`; the API's `/health` and a pollen request answer as before
+- [ ] Screenshots of the landing page at 360 px width in all four languages show no horizontal scroll; with `prefers-color-scheme: dark` the dark palette applies; both badges are non-links in the "Coming soon" state
+- [ ] A change touching only `web/` sets `web=true` and every other component `false` in `changed-components.sh` (pinned in its test script)
+
+### Quality gates
+
+- [ ] `./gradlew :web:check :server:test` pass (server tests with Docker)
+- [ ] No Kotlin compiler warning and no new Gradle deprecation
+- [ ] `bash .github/scripts/changed-components-test.sh` passes; `shellcheck` clean on the changed scripts
+- [ ] `git diff` contains no secret, no private address and no personal identifier besides the published contact
+
+## Task [02-privacy-and-account-pages-live]
+
+The website gains the pages the stores require — privacy policy, account deletion and support — in
+all four languages, linked from every page's footer and the landing page, and goes live in
+production at https://polleninfo.ch. The privacy policy is written from what the app and backend
+actually do (Swiss data protection law), carries one version and effective date across the four
+languages, and the site checks enforce that. The privacy page links the deletion page in the same
+language, so the app's privacy link also leads to the deletion instructions.
+
+### Implementation steps
+
+- [ ] Collect the facts from the code and instruction files before writing: every kind of stored data, its purpose and retention (sessions, reset codes, devices, notification log, account and diary, crash reports), processors and countries, and the data-collection declaration agreed in the requirements
+- [ ] Write the English privacy policy (controller and contact; overview; per function: readings, alarms, account, diary with explicit consent, password reset, crash reports and their switch; retention; processors with Firebase's transfer to the USA; rights and the FDPIC; children under 16; the website sets no cookies and keeps no access log; changes; version and effective date)
+- [ ] Write the delete-account page (in the app; by email from the account's address; what is deleted; alarms belong to the install) and the support page (contact address, what to include)
+- [ ] Get the maintainer's approval of the English privacy policy, then translate all three pages into German, French and Italian
+- [ ] Link the new pages from every page's footer and the landing page; link the deletion page from the privacy page
+- [ ] Extend the site tests: the four privacy pages share one version and effective date (pinned from both sides); the allow-list gains the FDPIC and the processors' privacy pages
+- [ ] Document the versioning rule (any content change raises version and date in all four languages) in `web/CLAUDE.md`
+- [ ] Go live: the maintainer sets the DNS records documented in task 01 and runs `deploy/deploy.sh` with the currently deployed sha; restart Caddy as documented
+
+### Acceptance criteria
+
+- [ ] `/<lang>/privacy/`, `/<lang>/delete-account/` and `/<lang>/support/` exist for all four languages and are reachable from every page of the same language
+- [ ] Each of the four privacy policies names every item of acceptance test 13 of the requirements (checked per language, recorded in the task's evidence), and every retention period matches the server code (each cited with its source)
+- [ ] A privacy page with a different version or date than the others fails `:web:check`; four matching pages pass
+- [ ] The maintainer approved the English privacy policy (recorded)
+- [ ] In production, `curl -I` shows `https://polleninfo.ch/en/` and `/en/privacy/` answering 200 with a valid certificate, `https://www.polleninfo.ch` and `http://polleninfo.ch` redirecting to the HTTPS apex, and `https://api.polleninfo.ch/health` still answering `OK`
+
+### Quality gates
+
+- [ ] `./gradlew :web:check` passes
+- [ ] No Kotlin compiler warning
+- [ ] The contact address on every page is `app.dev.t3s@gmail.com` (grep over the site)
+
+## Task [03-privacy-policy-in-app]
+
+People reach the privacy policy from inside the app, on Android and iPhone, in the app's language:
+a "Privacy policy" row in Settings (the Privacy section is now always shown) and a link on the
+registration consent card. The iPhone build also declares that it uses only exempt encryption, so
+App Store Connect stops asking about export compliance.
+
+### Implementation steps
+
+- [ ] Figma: add the Settings row and the consent-card link to the Settings and "Account · Create account" frames, light and dark; get the maintainer's approval
+- [ ] Add the strings (row title, its action, per-language privacy URL pointing at task 02's pages, consent-card link text) in English, German, French and Italian
+- [ ] Settings: always show the Privacy section, keep the crash-report switch conditional on crash reporting being available, add the policy row with the open-link trailing and its click label
+- [ ] Registration: add the link under the consent text as its own touch target that does not toggle the consent
+- [ ] iPhone `Info.plist`: declare non-exempt encryption as not used; record the key in the iOS wrapper rules
+- [ ] Update `.claude/rules/screens.md` (Settings and Account) for the new row and link
+
+### Acceptance criteria
+
+- [ ] The privacy URL string is `https://polleninfo.ch/<lang>/privacy/` in each of the four languages' resources (`en` in the default); with the app set to French the Settings row opens `/fr/privacy/` on the Android emulator and on the iPhone Simulator; with "System default" on a Spanish phone it opens `/en/privacy/`
+- [ ] With crash reporting unavailable (e.g. a debug build where `CrashReporter.isAvailable` is false), Settings still shows the Privacy section with the policy row and without the crash switch (screenshot)
+- [ ] Tapping the consent-card link opens the policy in the app's language and leaves the consent checkbox unchanged; tapping the card elsewhere still toggles it
+- [ ] The row and the link are announced as links with meaningful labels (accessibility tree)
+- [ ] Settings and registration on Android and iPhone, light and dark, show the row and link with the icon, text and position of the Figma frames the maintainer approved (approval recorded); the built iPhone app's `Info.plist` contains the export-compliance key set to false
+
+### Quality gates
+
+- [ ] `./gradlew :composeApp:testAndroidHostTest :composeApp:checkTranslations :composeApp:compileTestKotlinIosSimulatorArm64` pass
+- [ ] `./gradlew :androidApp:lintRelease` passes
+- [ ] Unsigned Simulator `xcodebuild` passes for Debug and Release
+- [ ] No Kotlin compiler warning
+
+## Task [04-store-listing-texts]
+
+The store texts and every questionnaire answer live in the new `:store` module, checked by its
+tests on every pull request: listing texts for Google Play and the App Store in four locales, the
+data-collection, content-rating, target-audience, health-declaration and app-access answers, the
+reviewer notes and the closed-test feedback log template — ready to paste into the consoles.
+
+### Implementation steps
+
+- [ ] Create the `:store` Kotlin/JVM module (included in settings, JDK 21 toolchain, warnings as errors, no main code) with the listing folders per locale (en-US default, de-DE, fr-FR, it-IT) and per store
+- [ ] Write the listing texts in English (Play title, short and full description; App Store name, subtitle, keywords, promotional text, description; release notes) with the MeteoSwiss attribution, the independence statement and the no-medical-advice sentence, then translate them
+- [ ] Write the forms: Play Data safety and App Store App Privacy exactly as agreed (and consistent with the privacy policy from task 02), content rating, target audience 16+, Play health-apps declaration, app access (review account without password), each mapped to the console's questions
+- [ ] Write the reviewer notes per store and the closed-test feedback log template
+- [ ] Add the listing tests: every file present and non-blank for all locales; length limits (code points; Apple keywords in bytes, no space after a comma, no duplicates) pinned at and over each limit
+- [ ] CI: `store` component in `changed-components.sh` with test cases, and a `store.yml` workflow running `:store:check`
+- [ ] Docs: `store/README.md` (each file and where it goes in which console), root `CLAUDE.md` and `README.md` (module, command), `.claude/rules/build-and-ci.md` and the "CI" section of `deploy/README.md` (the new workflow), and the App Store privacy label in "iPhone: crash reporting" pointing to the form so they cannot drift (the Play section is rewritten in task 07)
+
+### Acceptance criteria
+
+- [ ] A text one character over its limit, a missing locale file and a keyword list with a space after a comma each fail `:store:check`; texts exactly at the limit pass
+- [ ] The Play title per locale is "PollenInfo – Swiss Pollen / Pollen Schweiz / Pollen Suisse / Pollini Svizzera"; the App Store name is "PollenInfo" in every locale; every full description names MeteoSwiss as the source, PollenInfo's independence and that it gives no medical advice
+- [ ] The Data safety and App Privacy forms match the requirements' declaration table row by row and contradict nothing in the privacy policy; the content-rating, target-audience (16 and over, not for children), health-declaration and app-access forms exist with every console question answered
+- [ ] The reviewer notes explain winter "None" readings, alarms without an account, the daily report for a test push and one diary answer per day; the feedback log template exists; no file in the module contains a password, and the only contact address is `app.dev.t3s@gmail.com`
+- [ ] A change touching only `store/` sets `store=true` and every other component `false` (pinned in the test script)
+
+### Quality gates
+
+- [ ] `./gradlew :store:check` passes
+- [ ] `bash .github/scripts/changed-components-test.sh` passes
+- [ ] No Kotlin compiler warning and no new Gradle deprecation
+
+## Task [05-demo-backend-for-screenshots]
+
+The local backend can show a staged spring day and a year of pollen history, and a demo account
+with a year of diary answers, so the app's five screenshot screens look meaningful in any season.
+Production refuses to start with the demo switch on, and the deploy never ships the seeding script.
+The capture procedure for both platforms and all four languages is written down.
+
+### Implementation steps
+
+- [ ] Add a development-only implementation of the upstream pollen source that generates deterministic files in MeteoSwiss's format: today's hourly readings with a spring profile per station, the year-to-date daily file and the earlier years' daily file with seasonal curves per species
+- [ ] Add the demo switch to the server configuration: accepted in development, a reported problem in production; wire the demo source in when it is on, with a startup warning
+- [ ] Tests: generated files parse with the real parser, the hourly file ends today at the current hour under a fixed clock, birch and grasses classify High or above at the chosen stations, output is deterministic, daily files end on the right day; configuration accepts the switch in development and refuses it in production
+- [ ] Add the seeding script for the dev database: registers the demo account through the local API, inserts a year of diary answers following the demo curve, safe to run twice, never packed by `deploy.sh` (pinned in `DeployFilesTest`)
+- [ ] Write the capture procedure in `store/README.md`: demo backend and seed, debug app, light mode, emulator with clean status bar, 6.9-inch Simulator with status bar override, language switched in the app, the five screens (Home, All stations, Diary year view, Alarms with three alarms, alarm editor)
+- [ ] Document the switch in `server/CLAUDE.md` (configuration table) and `README.md` (getting started)
+
+### Acceptance criteria
+
+- [ ] With the demo switch on, the Android emulator shows Home with a current reading and birch or grasses High or Very high, and All stations with coloured dots on the map (screenshots)
+- [ ] After seeding, the demo account's Diary year view shows answers across 12 months; Alarms shows three alarms and the alarm editor opens on one (screenshots)
+- [ ] Starting the server in production configuration with the demo switch set fails with a message naming the switch (`ServerConfigTest`)
+- [ ] After running the seeding script twice, the demo account has exactly 365 diary entries (`SELECT count(*)`)
+- [ ] The same five screens appear on the iPhone Simulator against the demo backend (screenshots)
+
+### Quality gates
+
+- [ ] `./gradlew :server:test` passes (with Docker)
+- [ ] `shellcheck` clean on the seeding script
+- [ ] No Kotlin compiler warning
+- [ ] No test contacts MeteoSwiss and none sleeps
+
+## Task [06-store-graphics]
+
+Both stores' graphics exist in all four languages and pass the size checks: five designed
+screenshots per language and store (caption over a real capture from the demo backend), the Google
+Play icon and feature graphic — designed on a new "Store" page in the Figma file and exported into
+the `:store` module.
+
+### Implementation steps
+
+- [ ] Capture the five screens per language on the emulator and the Simulator following the procedure from task 05
+- [ ] Figma: create the "Store" page — feature graphic, Play icon from the "App Icon" page, and one frame per screenshot × language × store (caption in the app's title font over the Meadow background, the capture in a simple device outline); captions written in English and translated
+- [ ] Get the maintainer's approval of the English set, then build the other languages
+- [ ] Export everything at 1× into the store graphics folders (Play screenshots 1080×1920, App Store 1320×2868 without alpha, Play icon 512×512, feature graphic 1024×500 without alpha)
+- [ ] Add graphics tests to `:store`: every expected image exists per store and language with its exact size, and the ones that must not have alpha have none
+- [ ] Record the Figma page and export steps in `store/README.md`
+
+### Acceptance criteria
+
+- [ ] A wrongly sized image and an App Store screenshot with alpha each fail `:store:check`
+- [ ] 40 screenshots exist (5 screens × 4 languages × 2 stores), plus the Play icon and the feature graphic
+- [ ] In every screenshot the caption and the app screen are in the same language; every Home screenshot shows birch or grasses High or Very high
+- [ ] The maintainer approved the English set in Figma (recorded)
+
+### Quality gates
+
+- [ ] `./gradlew :store:check` passes
+- [ ] No Kotlin compiler warning
+- [ ] All images are PNG; no screenshot exceeds 8 MB and the Play icon does not exceed 1 MB
+
+## Task [07-publishing-runbook]
+
+The maintainer can publish by hand on both stores by following the runbook, and the release
+procedure includes the store uploads and the switch of the website's store badges. Google Play:
+signing, app creation, listing and forms from `:store`, the closed track open in Switzerland and
+North Macedonia, testers, the 14-day rule, the feedback log, the production-access application and
+production in Switzerland only. App Store: app record, privacy label, age rating, archive and
+upload from Xcode, TestFlight, review information with the review account, Switzerland only. This
+task closes the feature with every gate.
+
+### Implementation steps
+
+- [ ] Replace "Before a public Play release" in `deploy/README.md` with "Publishing to Google Play" (Play App Signing with the existing keystore as upload key, creating the app, listing and graphics from `:store`, every App content form, closed track countries and testers, opt-in link, 14 days, feedback log, production-access questionnaire, production for Switzerland only, R8 mapping); fix every link to the old anchor
+- [ ] Add "Publishing to the App Store" (app record with bundle id, App Privacy and age rating from the forms, availability Switzerland only, Xcode Archive → Distribute, TestFlight, review information with the review account and notes, submission, release)
+- [ ] Extend "Cutting a release" with the store uploads and the release notes from `:store`
+- [ ] Document switching a store badge from "Coming soon" to live on the website, then deploying the website
+- [ ] Update `README.md` (release overview mentions the manual store publishing) and check every instruction file touched by this feature is in step with the code
+
+### Acceptance criteria
+
+- [ ] Each step of acceptance tests 27 and 28 of the requirements maps to a numbered step in the runbook (checked and recorded in the evidence)
+- [ ] "Cutting a release" lists the Play upload, the App Store upload and pasting the release notes from the store module
+- [ ] Switching the Play badge to live in all four languages with the official URL passes `:web:check`; switching it in only one language fails it
+- [ ] The runbook names no password, no team id and no personal identifier besides the published contact
+
+### Quality gates
+
+- [ ] `./gradlew :composeApp:testAndroidHostTest :server:test :web:check :store:check :composeApp:checkTranslations :composeApp:compileTestKotlinIosSimulatorArm64` pass
+- [ ] `./gradlew :androidApp:lintRelease` passes; unsigned Simulator `xcodebuild` passes for Debug and Release
+- [ ] Every Markdown link and anchor in the changed files resolves
