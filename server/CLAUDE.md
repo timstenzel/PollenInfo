@@ -51,7 +51,8 @@ own hourly bands would be guesswork). History uses daily means, so it doesn't sk
 - `SWISS_ZONE` (`pollen/domain`, `Europe/Zurich`) is the one zone for "which day is it";
   `ALARM_ZONE` aliases it so `pollen/` never imports `alarm/`.
 - Packages: `config/`, `plugins/`, `pollen/{domain,upstream,measurement,history,model}`,
-  `alarm/{domain,store,push,scheduler,model}`, `account/{domain,store,model}`. Migrations in
+  `alarm/{domain,store,push,scheduler,model}`, `account/{domain,store,model}`, `email/` (`EmailSender`,
+  `EmailMessage`, `LoggingEmailSender`). Migrations in
   `server/src/main/resources/db/migration/`.
 
 ## REST API
@@ -74,6 +75,7 @@ own hourly bands would be guesswork). History uses daily means, so it doesn't sk
 | DELETE | `/devices/me/alarms/{alarmId}` | (auth) `204`; `404` as for `PUT` |
 | POST | `/users` | `{email, password, consent: true}` → `201 {sessionToken}`; `400` invalid/no consent; `409` email taken (any case) |
 | POST | `/users/session` | `{email, password}` → `201 {sessionToken}`; `401` identical for wrong password and unknown email |
+| POST | `/users/password-reset` | `{email, language?}` → `202` (empty) **always** — registered, unknown or implausible address alike; `400` malformed body only |
 | DELETE | `/users/me/session` | (user auth) `204`; ends the calling session only |
 | DELETE | `/users/me` | (user auth) `{password}` → `204`; account, sessions, diary deleted; `403` wrong password (not `401` — session stays valid) |
 | POST | `/users/me/diary` | (user auth) `{feeling}` → `201 {date, feeling}` first answer of the Swiss day; `200` with the **stored** answer otherwise; `400` unknown feeling |
@@ -120,9 +122,9 @@ throws on non-2xx) → `upstream/PollenCsvParser` → `measurement/TtlCache` →
 `plugins/Security.kt` `configureSecurity(rateLimits, trustedProxy)`:
 
 - Token-bucket limiters: `REGISTER_LIMIT` (`POST /devices`, per address), `ACCOUNT_LIMIT` (`POST
-  /users` and `/users/session` share **one** bucket, per address), `DEVICE_LIMIT` / `USER_LIMIT`
-  (**inside** `authenticate(...)`, keyed on the principal, so unknown tokens never get a bucket),
-  `POLLEN_LIMIT` (per address). Numbers in `RateLimits` (see Configuration).
+  /users`, `/users/session` and `/users/password-reset` share **one** bucket, per address),
+  `DEVICE_LIMIT` / `USER_LIMIT` (**inside** `authenticate(...)`, keyed on the principal, so unknown
+  tokens never get a bucket), `POLLEN_LIMIT` (per address). Numbers in `RateLimits` (see Configuration).
 - `XForwardedHeaders` only with `trustedProxy`, using the **last** `X-Forwarded-For` value.
 - `RequestBodyLimit` 16 KB → `413`. `StatusPages` answers client errors with `{error}`; anything else
   is a generic `500`.
@@ -165,9 +167,26 @@ throws on non-2xx) → `upstream/PollenCsvParser` → `measurement/TtlCache` →
 - Diary: the **server picks the date** (Swiss day of the routes' clock). **The first answer of a day
   is final** — `insertIgnore` + read in one transaction (`Recorded` / `AlreadyAnswered`). Range read
   max `MAX_DIARY_RANGE_DAYS` = 366 inclusive, dates parsed strictly.
-- **Accepted limitations** (no email delivery): no verification, no password reset (form says so);
-  registration reveals whether an email exists (`409`), login doesn't; an answer tapped while logged
-  out is not kept through login.
+- **Password reset** (`PasswordResetService`, all rules; the route stays thin): `request(email,
+  language)` normalises the address; an implausible or unknown one gets nothing. Otherwise a code
+  `SecureRandom.nextInt(1_000_000)` zero-padded to `RESET_CODE_LENGTH` 6, stored only as
+  `resetCodeHash` (SHA-256 over user id and code), valid `RESET_CODE_TTL` 15 minutes, **replacing**
+  any earlier code, with a send recorded (`PasswordResetStore.issue`, one transaction); then the
+  email is sent **synchronously**. A failed send is logged at `warn` with the exception's class only
+  (no address, no code) and swallowed — the code stays stored and the answer is the same.
+- **Email wording lives on the server** — the one place it words user text (push is worded on the
+  phone): `ResetEmailTemplates` renders `resources/email/password-reset_{en,de,fr,it}.txt` (first
+  line subject with `{code}`, rest body with `{code}` and `{minutes}`; checked at start). Unknown,
+  missing or blank language → English. No links, ever. Outside the app's `checkTranslations`;
+  `ResetEmailTemplatesTest` guards them. Same style as the app: de "du" and "ss" (never "ß"), fr
+  "vous" with U+202F before `:`, it "Lei".
+  `EmailMessage.toString` prints neither field (the subject carries the code).
+- **`LoggingEmailSender` is development only**: it logs the subject (with the code), never the
+  address. Until SMTP is wired it is used in every environment (temporary, password-reset task 05).
+- **Accepted limitations**: no email verification (a mistyped address cannot be reset); registration
+  reveals whether an email exists (`409`), login doesn't; the reset request's response time may
+  reveal an account (an email is sent only for one); an answer tapped while logged out is not kept
+  through login.
 
 ## Persistence
 
@@ -184,7 +203,9 @@ throws on non-2xx) → `upstream/PollenCsvParser` → `measurement/TtlCache` →
   edit an applied one (`V1__init.sql` is frozen since production; reset the dev DB instead).
 - Tables: `devices`, `alarms` (→ devices, cascade), `notification_log` (→ alarms, cascade),
   `scheduler_state` (one row), `users`, `sessions` (→ users, cascade), `diary_entries`
-  (→ users, cascade, PK `(user_id, date)`). Arrays hold enum names; instants written at UTC.
+  (→ users, cascade, PK `(user_id, date)`), `password_reset_codes` (→ users, cascade, PK `user_id`:
+  one live code per account), `password_reset_sends` (→ users, cascade, per-account email limits).
+  Arrays hold enum names; instants written at UTC.
 - Store interfaces are `suspend`; Exposed impls run on `Dispatchers.IO`. `configureRouting` has no
   database, so `PollenRoutesTest`/`RoutingTest` need no Docker.
 

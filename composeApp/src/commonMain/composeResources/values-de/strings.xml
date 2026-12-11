@@ -294,6 +294,7 @@
     <string name="error_action_login">Die Anmeldung ist fehlgeschlagen.</string>
     <string name="error_action_save_feeling">Deine Antwort konnte nicht gespeichert werden.</string>
     <string name="error_action_delete_account">Das Konto konnte nicht gelöscht werden.</string>
+    <string name="error_action_send_reset_code">Der Code konnte nicht gesendet werden.</string>
     <string name="error_wrong_password">Das Passwort ist falsch.</string>
     <string name="error_too_many_attempts">Zu viele Versuche. Bitte versuche es später erneut.</string>
     <string name="account_title_login">Anmelden</string>
@@ -310,6 +311,7 @@
     <string name="account_hide_confirmation">Wiederholtes Passwort verbergen</string>
     <string name="account_password_shown">Passwort sichtbar</string>
     <string name="account_password_hidden">Passwort verborgen</string>
+    <string name="account_forgot_password">Passwort vergessen?</string>
     <string name="account_no_recovery">Bewahre dein Passwort gut auf: Ein vergessenes Passwort lässt sich nicht zurücksetzen, und das Konto mit seinem Tagebuch ist dann verloren.</string>
     <string name="account_consent">Ich bin einverstanden, dass meine täglichen Antworten zu meinem Befinden in meinem PollenInfo-Konto gespeichert werden.</string>
     <string name="account_switch_to_login">Schon ein Konto? Anmelden</string>
@@ -320,4 +322,10 @@
     <string name="diary_gate_point_phone">Sie bleiben erhalten, wenn du dein Telefon verlierst oder ersetzt.</string>
     <string name="diary_gate_point_devices">Sie erscheinen auf jedem Telefon, auf dem du dich anmeldest.</string>
     <string name="diary_gate_point_email">Deine E-Mail-Adresse wird nur für die Anmeldung verwendet.</string>
+
+    <!-- Password reset -->
+    <string name="reset_title">Passwort zurücksetzen</string>
+    <string name="reset_email_intro">Gib die E-Mail-Adresse deines Kontos ein. Wir senden dir einen Code, mit dem du ein neues Passwort wählen kannst.</string>
+    <string name="reset_send_code">Code senden</string>
+    <string name="reset_code_sent">Falls es für %1$s ein Konto gibt, haben wir einen sechsstelligen Code an diese Adresse gesendet. Der Code ist %2$d Minuten gültig.</string>
 </resources>

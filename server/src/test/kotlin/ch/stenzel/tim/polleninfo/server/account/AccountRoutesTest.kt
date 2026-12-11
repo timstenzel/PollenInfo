@@ -1,5 +1,7 @@
 package ch.stenzel.tim.polleninfo.server.account
 
+import ch.stenzel.tim.polleninfo.server.account.domain.PasswordResetService
+import ch.stenzel.tim.polleninfo.server.account.domain.ResetEmailTemplates
 import ch.stenzel.tim.polleninfo.server.account.domain.SESSION_TOKEN_LENGTH
 import ch.stenzel.tim.polleninfo.server.account.domain.SessionToken
 import ch.stenzel.tim.polleninfo.server.account.domain.cheapHasher
@@ -9,6 +11,7 @@ import ch.stenzel.tim.polleninfo.server.account.model.SessionDto
 import ch.stenzel.tim.polleninfo.server.account.model.DiaryEntryDto
 import ch.stenzel.tim.polleninfo.server.account.store.DiaryEntriesTable
 import ch.stenzel.tim.polleninfo.server.account.store.ExposedDiaryStore
+import ch.stenzel.tim.polleninfo.server.account.store.ExposedPasswordResetStore
 import ch.stenzel.tim.polleninfo.server.account.store.ExposedSessionStore
 import ch.stenzel.tim.polleninfo.server.account.store.ExposedUserStore
 import ch.stenzel.tim.polleninfo.server.account.store.SessionsTable
@@ -19,6 +22,7 @@ import ch.stenzel.tim.polleninfo.server.alarm.store.ExposedAlarmStore
 import ch.stenzel.tim.polleninfo.server.alarm.store.ExposedDeviceStore
 import ch.stenzel.tim.polleninfo.server.alarm.store.TestPostgres
 import ch.stenzel.tim.polleninfo.server.config.RateLimits
+import ch.stenzel.tim.polleninfo.server.email.FakeEmailSender
 import ch.stenzel.tim.polleninfo.server.plugins.configureAccountRouting
 import ch.stenzel.tim.polleninfo.server.plugins.configureAlarmRouting
 import ch.stenzel.tim.polleninfo.server.plugins.configureSecurity
@@ -61,13 +65,23 @@ class AccountRoutesTest {
     private val diary = ExposedDiaryStore(database)
     private val hasher = cheapHasher()
     private val clock = MutableClock(Instant.parse("2026-10-12T08:30:00Z"))
+    private val emails = FakeEmailSender()
+    private val passwordReset =
+        PasswordResetService(users, ExposedPasswordResetStore(database), emails, ResetEmailTemplates(), clock)
 
     private fun ApplicationTestBuilder.installApp() {
         application {
             configureSerialization()
             // Generous, so the route tests never meet the account limiter; SecurityTest pins it.
             configureSecurity(RateLimits(accountPerHour = 1_000))
-            configureAccountRouting(users = users, sessions = sessions, diary = diary, hasher = hasher, clock = clock)
+            configureAccountRouting(
+                users = users,
+                sessions = sessions,
+                diary = diary,
+                hasher = hasher,
+                passwordReset = passwordReset,
+                clock = clock,
+            )
         }
     }
 
@@ -322,7 +336,14 @@ class AccountRoutesTest {
             configureSerialization()
             configureSecurity(RateLimits(accountPerHour = 1_000))
             configureAlarmRouting(devices = ExposedDeviceStore(database), alarms = ExposedAlarmStore(database))
-            configureAccountRouting(users = users, sessions = sessions, diary = diary, hasher = hasher, clock = clock)
+            configureAccountRouting(
+                users = users,
+                sessions = sessions,
+                diary = diary,
+                hasher = hasher,
+                passwordReset = passwordReset,
+                clock = clock,
+            )
         }
         val session = register(registration()).sessionToken()
         val device = client.post("/devices") {
@@ -334,6 +355,77 @@ class AccountRoutesTest {
         assertEquals(HttpStatusCode.Unauthorized, client.get("/devices/me/alarms") { bearerAuth(session) }.status)
         assertEquals(HttpStatusCode.Unauthorized, logout(device).status)
         assertEquals(HttpStatusCode.NoContent, logout(session).status)
+    }
+
+    // --- Password reset ---
+
+    private suspend fun ApplicationTestBuilder.requestReset(body: String): HttpResponse =
+        client.post("/users/password-reset") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+
+    @Test
+    fun `a reset request is 202 with the same body for a registered and an unregistered address`() = testApplication {
+        installApp()
+        register(registration(email = "tim@example.com"))
+
+        val known = requestReset("""{"email":"Tim@Example.com","language":"fr"}""")
+        val unknown = requestReset("""{"email":"anna@example.com","language":"fr"}""")
+
+        assertEquals(HttpStatusCode.Accepted, known.status)
+        assertEquals(HttpStatusCode.Accepted, unknown.status)
+        assertEquals(known.bodyAsText(), unknown.bodyAsText())
+        assertEquals(known.headers[HttpHeaders.ContentType], unknown.headers[HttpHeaders.ContentType])
+        // Only the registered address gets an email: exactly one, to it, with a six-digit code.
+        val sent = emails.sent.single()
+        assertEquals("tim@example.com", sent.to)
+        val code = assertNotNull(Regex("\\b\\d{6}\\b").find(sent.message.subject)).value
+        assertTrue(code in sent.message.body)
+        assertTrue("PollenInfo" in sent.message.subject)
+        assertEquals(ResetEmailTemplates().render("fr", code), sent.message)
+    }
+
+    @Test
+    fun `a reset request without a language is 202 and the email is English`() = testApplication {
+        installApp()
+        register(registration())
+
+        assertEquals(HttpStatusCode.Accepted, requestReset("""{"email":"tim@example.com"}""").status)
+
+        val sent = emails.sent.single().message
+        val code = assertNotNull(Regex("\\d{6}").find(sent.subject)).value
+        assertEquals(ResetEmailTemplates().render("en", code), sent)
+    }
+
+    @Test
+    fun `a reset request for an address that cannot be one is 202 and sends nothing`() = testApplication {
+        installApp()
+
+        assertEquals(HttpStatusCode.Accepted, requestReset("""{"email":"not an address"}""").status)
+        assertTrue(emails.sent.isEmpty())
+    }
+
+    @Test
+    fun `a malformed reset request is 400 and sends nothing`() = testApplication {
+        installApp()
+        register(registration())
+
+        listOf("", "{}", "not json", """{"email":42}""", """{"language":"de"}""").forEach { body ->
+            val response = requestReset(body)
+            assertEquals(HttpStatusCode.BadRequest, response.status, body)
+            assertTrue(response.errorText().startsWith("Expected"), body)
+        }
+        assertTrue(emails.sent.isEmpty())
+    }
+
+    @Test
+    fun `a reset request answers 202 even when the email cannot be sent`() = testApplication {
+        installApp()
+        register(registration())
+        emails.failure = IllegalStateException("provider down")
+
+        assertEquals(HttpStatusCode.Accepted, requestReset("""{"email":"tim@example.com"}""").status)
     }
 
     // --- Diary ---

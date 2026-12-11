@@ -24,6 +24,7 @@ import ch.stenzel.tim.polleninfo.feature.diary.presentation.DiaryScreen
 import ch.stenzel.tim.polleninfo.feature.example.presentation.ExampleScreen
 import ch.stenzel.tim.polleninfo.feature.home.presentation.HomeScreen
 import ch.stenzel.tim.polleninfo.feature.onboarding.presentation.OnboardingScreen
+import ch.stenzel.tim.polleninfo.feature.passwordreset.presentation.ResetPasswordScreen
 import ch.stenzel.tim.polleninfo.feature.settings.presentation.ChangeStationScreen
 import ch.stenzel.tim.polleninfo.feature.settings.presentation.DeleteAccountScreen
 import ch.stenzel.tim.polleninfo.feature.settings.presentation.SettingsScreen
@@ -114,6 +115,14 @@ private fun AppNavHost(
             AccountScreen(
                 initialMode = entry.toRoute<Screen.Account>().mode,
                 onDone = { navController.popBackStack() },
+                onForgotPassword = { email -> navController.navigate(Screen.ResetPassword(email.ifEmpty { null })) },
+            )
+        }
+
+        composable<Screen.ResetPassword> { entry ->
+            ResetPasswordScreen(
+                initialEmail = entry.toRoute<Screen.ResetPassword>().email,
+                onBack = { navController.popBackStack() },
             )
         }
 

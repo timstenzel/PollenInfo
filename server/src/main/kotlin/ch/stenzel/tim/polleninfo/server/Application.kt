@@ -1,6 +1,9 @@
 package ch.stenzel.tim.polleninfo.server
 
 import ch.stenzel.tim.polleninfo.server.account.domain.Argon2PasswordHasher
+import ch.stenzel.tim.polleninfo.server.account.domain.PasswordResetService
+import ch.stenzel.tim.polleninfo.server.account.domain.ResetEmailTemplates
+import ch.stenzel.tim.polleninfo.server.account.store.ExposedPasswordResetStore
 import ch.stenzel.tim.polleninfo.server.account.store.ExposedDiaryStore
 import ch.stenzel.tim.polleninfo.server.account.store.ExposedSessionStore
 import ch.stenzel.tim.polleninfo.server.account.store.ExposedUserStore
@@ -14,6 +17,7 @@ import ch.stenzel.tim.polleninfo.server.alarm.store.ExposedSchedulerState
 import ch.stenzel.tim.polleninfo.server.alarm.store.PollenInfoDatabase
 import ch.stenzel.tim.polleninfo.server.config.ConfigException
 import ch.stenzel.tim.polleninfo.server.config.ServerConfig
+import ch.stenzel.tim.polleninfo.server.email.LoggingEmailSender
 import ch.stenzel.tim.polleninfo.server.plugins.configureAccountRouting
 import ch.stenzel.tim.polleninfo.server.plugins.configureAlarmRouting
 import ch.stenzel.tim.polleninfo.server.plugins.configureLogging
@@ -94,11 +98,21 @@ fun Application.module(config: ServerConfig) {
 
     val clock = Clock.systemUTC()
     val sessions = ExposedSessionStore(database.database)
+    val users = ExposedUserStore(database.database)
     configureAccountRouting(
-        users = ExposedUserStore(database.database),
+        users = users,
         sessions = sessions,
         diary = ExposedDiaryStore(database.database),
         hasher = Argon2PasswordHasher(),
+        passwordReset = PasswordResetService(
+            users = users,
+            resets = ExposedPasswordResetStore(database.database),
+            // Development only, in every environment for now: SMTP delivery comes with the
+            // password-reset feature's last task, whose PasswordResetFlowLoggingTest guards production.
+            email = LoggingEmailSender(),
+            templates = ResetEmailTemplates(),
+            clock = clock,
+        ),
         clock = clock,
     )
 

@@ -21,6 +21,17 @@ class LoginDto(val email: String, val password: String) {
     override fun toString(): String = "LoginDto(…)"
 }
 
+/**
+ * Body of `POST /users/password-reset`. [language] is the language the app is shown in (`en`, `de`,
+ * `fr`, `it`); the email is written in it, in English if it is missing or another one.
+ */
+@Serializable
+class PasswordResetRequestDto(val email: String, val language: String? = null) {
+
+    /** Never prints the email. */
+    override fun toString(): String = "PasswordResetRequestDto(…)"
+}
+
 /** Body of `DELETE /users/me`: the account's password, asked again before everything is deleted. */
 @Serializable
 class DeleteAccountDto(val password: String) {

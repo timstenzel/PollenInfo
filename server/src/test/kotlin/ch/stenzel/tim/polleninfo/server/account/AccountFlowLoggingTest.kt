@@ -4,12 +4,16 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.classic.spi.ThrowableProxyUtil
 import ch.qos.logback.core.read.ListAppender
+import ch.stenzel.tim.polleninfo.server.account.domain.PasswordResetService
+import ch.stenzel.tim.polleninfo.server.account.domain.ResetEmailTemplates
 import ch.stenzel.tim.polleninfo.server.account.domain.cheapHasher
 import ch.stenzel.tim.polleninfo.server.account.model.SessionDto
 import ch.stenzel.tim.polleninfo.server.account.store.ExposedDiaryStore
+import ch.stenzel.tim.polleninfo.server.account.store.ExposedPasswordResetStore
 import ch.stenzel.tim.polleninfo.server.account.store.ExposedSessionStore
 import ch.stenzel.tim.polleninfo.server.account.store.ExposedUserStore
 import ch.stenzel.tim.polleninfo.server.alarm.store.TestPostgres
+import ch.stenzel.tim.polleninfo.server.email.FakeEmailSender
 import ch.stenzel.tim.polleninfo.server.plugins.configureAccountRouting
 import ch.stenzel.tim.polleninfo.server.plugins.configureLogging
 import ch.stenzel.tim.polleninfo.server.plugins.configureSecurity
@@ -67,11 +71,19 @@ class AccountFlowLoggingTest {
             configureSerialization()
             configureSecurity()
             configureLogging()
+            val users = ExposedUserStore(database)
             configureAccountRouting(
-                users = ExposedUserStore(database),
+                users = users,
                 sessions = ExposedSessionStore(database),
                 diary = ExposedDiaryStore(database),
                 hasher = cheapHasher(),
+                passwordReset = PasswordResetService(
+                    users = users,
+                    resets = ExposedPasswordResetStore(database),
+                    email = FakeEmailSender(),
+                    templates = ResetEmailTemplates(),
+                    clock = Clock.systemUTC(),
+                ),
                 clock = Clock.systemUTC(),
             )
         }
@@ -88,6 +100,14 @@ class AccountFlowLoggingTest {
             setBody("""{"email":"$email","password":"$password","consent":true}""")
         }
         assertEquals(HttpStatusCode.Conflict, taken.status)
+        // A reset code asked for, for the account and for an address without one.
+        listOf(email, "nobody-$email").forEach {
+            val reset = client.post("/users/password-reset") {
+                contentType(ContentType.Application.Json)
+                setBody("""{"email":"$it","language":"de"}""")
+            }
+            assertEquals(HttpStatusCode.Accepted, reset.status)
+        }
         // A failed and a successful login, then logging both sessions out.
         val refused = client.post("/users/session") {
             contentType(ContentType.Application.Json)

@@ -11,6 +11,7 @@ import ch.stenzel.tim.polleninfo.resources.error_action_register
 import ch.stenzel.tim.polleninfo.resources.error_action_resume_alarm
 import ch.stenzel.tim.polleninfo.resources.error_action_save_alarm
 import ch.stenzel.tim.polleninfo.resources.error_action_save_feeling
+import ch.stenzel.tim.polleninfo.resources.error_action_send_reset_code
 import ch.stenzel.tim.polleninfo.resources.error_alarm_limit_reached
 import ch.stenzel.tim.polleninfo.resources.error_alarm_not_found
 import ch.stenzel.tim.polleninfo.resources.error_email_taken
@@ -41,6 +42,7 @@ enum class ErrorContext {
     LOGIN,
     SAVE_FEELING,
     DELETE_ACCOUNT,
+    SEND_RESET_CODE,
 }
 
 /** The contexts that act on one alarm, where the only thing that can be missing is that alarm. */
@@ -84,6 +86,7 @@ fun AppError.text(context: ErrorContext): ErrorText {
         ErrorContext.LOGIN -> Res.string.error_action_login
         ErrorContext.SAVE_FEELING -> Res.string.error_action_save_feeling
         ErrorContext.DELETE_ACCOUNT -> Res.string.error_action_delete_account
+        ErrorContext.SEND_RESET_CODE -> Res.string.error_action_send_reset_code
     }
     return ErrorText(action, reason)
 }

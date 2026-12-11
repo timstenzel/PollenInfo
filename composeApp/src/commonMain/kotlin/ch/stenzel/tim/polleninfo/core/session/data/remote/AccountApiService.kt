@@ -3,6 +3,7 @@ package ch.stenzel.tim.polleninfo.core.session.data.remote
 import ch.stenzel.tim.polleninfo.core.network.checkSuccess
 import ch.stenzel.tim.polleninfo.core.session.data.remote.dto.DeleteAccountRequestDto
 import ch.stenzel.tim.polleninfo.core.session.data.remote.dto.LoginRequestDto
+import ch.stenzel.tim.polleninfo.core.session.data.remote.dto.PasswordResetRequestDto
 import ch.stenzel.tim.polleninfo.core.session.data.remote.dto.RegisterRequestDto
 import ch.stenzel.tim.polleninfo.core.session.data.remote.dto.SessionResponseDto
 import ch.stenzel.tim.polleninfo.core.session.domain.model.EmailTakenException
@@ -26,7 +27,7 @@ import io.ktor.http.contentType
  * Account statuses are mapped here before [checkSuccess]: a `409` on registration is
  * [EmailTakenException], a `401` on login and a `403` on deleting the account (a wrong password)
  * [InvalidCredentialsException], a `401` on a call made with a session token [SignedOutException],
- * and a `429` — the backend's rate limit — on registration, login or deletion
+ * and a `429` — the backend's rate limit — on registration, login, deletion or a reset request
  * [TooManyAttemptsException]. The token travels only in the `Authorization` header.
  */
 class AccountApiService(
@@ -56,6 +57,19 @@ class AccountApiService(
             HttpStatusCode.TooManyRequests -> throw TooManyAttemptsException()
         }
         return response.checkSuccess().body()
+    }
+
+    /**
+     * Asks for a password-reset code for [email], written in [language]. The backend answers `202`
+     * whether or not the address has an account, so success says nothing about one.
+     */
+    suspend fun requestPasswordReset(email: String, language: String) {
+        val response = client.post("$baseUrl/users/password-reset") {
+            contentType(ContentType.Application.Json)
+            setBody(PasswordResetRequestDto(email = email, language = language))
+        }
+        if (response.status == HttpStatusCode.TooManyRequests) throw TooManyAttemptsException()
+        response.checkSuccess()
     }
 
     /** Ends the session [token] belongs to on the backend — this phone's only. */

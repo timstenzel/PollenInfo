@@ -7,11 +7,14 @@ import ch.stenzel.tim.polleninfo.server.account.domain.AccountSpec
 import ch.stenzel.tim.polleninfo.server.account.domain.DiaryEntry
 import ch.stenzel.tim.polleninfo.server.account.domain.DiaryFeeling
 import ch.stenzel.tim.polleninfo.server.account.domain.PasswordHasher
+import ch.stenzel.tim.polleninfo.server.account.domain.PasswordResetService
+import ch.stenzel.tim.polleninfo.server.account.domain.ResetEmailTemplates
 import ch.stenzel.tim.polleninfo.server.account.domain.SessionToken
 import ch.stenzel.tim.polleninfo.server.account.domain.UserId
 import ch.stenzel.tim.polleninfo.server.account.domain.cheapHasher
 import ch.stenzel.tim.polleninfo.server.account.domain.newSessionToken
 import ch.stenzel.tim.polleninfo.server.account.store.DiaryStore
+import ch.stenzel.tim.polleninfo.server.account.store.FakePasswordResetStore
 import ch.stenzel.tim.polleninfo.server.account.store.RecordResult
 import ch.stenzel.tim.polleninfo.server.account.store.RegisterResult
 import ch.stenzel.tim.polleninfo.server.account.store.SessionStore
@@ -28,6 +31,7 @@ import ch.stenzel.tim.polleninfo.server.alarm.store.AlarmWithToken
 import ch.stenzel.tim.polleninfo.server.alarm.store.CreateResult
 import ch.stenzel.tim.polleninfo.server.alarm.store.DeviceStore
 import ch.stenzel.tim.polleninfo.server.config.RateLimits
+import ch.stenzel.tim.polleninfo.server.email.FakeEmailSender
 import ch.stenzel.tim.polleninfo.server.pollen.domain.PollenStation
 import ch.stenzel.tim.polleninfo.server.pollen.domain.PollenThresholds
 import ch.stenzel.tim.polleninfo.server.pollen.history.HistoryService
@@ -120,6 +124,13 @@ class SecurityTest {
                 sessions = sessions,
                 diary = NoDiaryStore,
                 hasher = hasher,
+                passwordReset = PasswordResetService(
+                    users = users,
+                    resets = FakePasswordResetStore(),
+                    email = FakeEmailSender(),
+                    templates = ResetEmailTemplates(),
+                    clock = Clock.systemUTC(),
+                ),
                 clock = Clock.systemUTC(),
             )
         }

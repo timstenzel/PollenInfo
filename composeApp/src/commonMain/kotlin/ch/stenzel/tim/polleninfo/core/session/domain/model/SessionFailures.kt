@@ -16,8 +16,8 @@ class InvalidCredentialsException : Exception("Email or password is incorrect")
 class SignedOutException : Exception("The session is no longer valid")
 
 /**
- * The backend's rate limit refused the call (`429` on registration, login or deleting the account):
- * too many attempts from this address or account in a short time.
+ * The backend's rate limit refused the call (`429` on registration, login, deleting the account or
+ * asking for a reset code): too many attempts from this address or account in a short time.
  */
 class TooManyAttemptsException : Exception("Too many attempts")
 

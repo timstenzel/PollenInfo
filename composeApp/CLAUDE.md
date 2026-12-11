@@ -23,7 +23,9 @@ full Loading/Content(isRefreshing)/Error cycle; `HomeViewModelTest` + `FakeStati
 for intermediate states), `allstations` (fan-out use case emitting a growing list;
 `PerStationMeasurementRepository` fake), `diary` (pure chart geometry + canvas), `alarms` (complete
 slice with writes; pure `AlarmFormState`, repository recovering from a lost device), `settings`
-(no Loading/Error, text all from resources), `account` (pure `AccountFormState`).
+(no Loading/Error, text all from resources), `account` (pure `AccountFormState`), `passwordreset`
+(pure `ResetPasswordFormState` with `ResetStep`, no data layer of its own — it goes through
+`SessionRepository`).
 
 **A feature never imports another feature**; nothing in `core/` imports a feature except the DI
 module. Code moves to `core/<area>` (same `data/`/`domain/` layering) once a second feature needs it.
@@ -34,16 +36,16 @@ module. Code moves to `core/<area>` (same `data/`/`domain/` layering) once a sec
 | `measurement` | Reading models, `ReadingAge`, repository, `GetStationMeasurementUseCase` (worst severity, `drivenBy`, display order) |
 | `history` | `HistoryRange`, `StationHistory`/`HistoryDay`, `GET …/history` |
 | `diary` | `Feeling` (with `level`), `DiaryRepository` (`record`, `today`, `entries`), `swissToday(clock)`, `FeelingPromptPreferences` |
-| `session` | `Session`, `SessionRepository` (register/login/logout/deleteAccount/clear), `AccountApiService`, `SessionStorage`, `toSessionAppError()` |
+| `session` | `Session`, `SessionRepository` (register/login/requestPasswordReset/logout/deleteAccount/clear), `AccountApiService`, `SessionStorage`, `toSessionAppError()`, `isPlausibleEmail` + `MAX_EMAIL_LENGTH` (account and reset forms) |
 | `push` | `PushTokenProvider`, `PushTokenUpdater`, `parseAlarmPayload`, `notificationText`, `wordAlarmNotification` (payload + explicit `AppLanguage` + `NotificationWordsLoader` → text; the iPhone extension's path), `NotificationWordsSnapshot` (all `notification_`/`species_`/`severity_`/`date_` texts of one language, JSON, from `Res.allStringResources`); Android channels + messaging service in `androidMain`; `SharedNotificationLanguage` (App Group), `ExtensionNotificationWords`, `IosPushBridge` (Swift's Firebase Messaging), `IosPushTokenProvider` and `forwardPushAddressChanges` in `iosMain` |
 | `preferences` | `SelectedStationRepository`, `NotificationPermissionPreferences`, `CrashReportingPreferences`, `DeviceRegistrationRepository` |
 | `crashreporting` | `CrashReporter` (platform-bound: `FirebaseCrashReporter` / iOS `IosCrashReporter` over `IosCrashBridge`, Swift's Crashlytics), `CrashReportingSync`; `installKotlinCrashReporting` (CrashKiOS) in `iosMain` |
 | `stationpicker` | `StationPicker` state holder + `StationPickerContent`, `FindNearestStationUseCase` |
 | `map` | `SWISS_BORDER`, `GeoPoint`, `SwissMapProjection` (All stations' map, the tab icon, onboarding's illustration) |
-| `location`, `notifications`, `language`, `credentials`, `appinfo` | Platform-bound interfaces (see below) |
+| `location`, `notifications`, `language`, `credentials`, `appinfo` | Platform-bound interfaces (see below); `language` also has `DisplayLanguage` (`AppDisplayLanguage`: the language the UI shows, `en`/`de`/`fr`/`it`, over `LanguageRepository` and the platform's `DeviceLanguage`) |
 | `result`, `network`, `di`, `startup` | `Result`/`AppError`; `API_BASE_URL`, `createHttpClient`, `checkSuccess()`; Koin; startup gate |
 | `ui/severity`, `ui/species`, `ui/feeling`, `ui/format`, `ui/error`, `ui/password` | Shared composables and wording: `SeverityBar`, `SeverityGauge`, `SpeciesTile`/`SpeciesTileGrid`/`SpeciesListHeading`, `ReadingAgePill`, `speciesColor`/`speciesName`/`speciesIcon`, `Feeling.label()`/`icon()`, `DateWording`, `ResourceText`, `AppError.message()`, `PasswordField` |
-| `ui/layout` | `TabScreenFrame`, `ScreenFrame` (non-tab), `GlassBar`, `ScreenHeader`, `TabCenteredContent`, `TabPullToRefreshBox`, `LocalBottomBarPadding`, `MeadowCard` (raised card with Figma's card shadow) |
+| `ui/layout` | `TabScreenFrame`, `ScreenFrame` (non-tab), `GlassBar`, `ScreenHeader`, `TabCenteredContent`, `TabPullToRefreshBox`, `LocalBottomBarPadding`, `MeadowCard` (raised card with Figma's card shadow), `KeyBadge` (log-in and reset emblem) |
 | `ui/selection` | `SegmentedToggle` (single choice as a pill, e.g. Week/Month/Year), `DropdownPill` (compact dropdown in a row of controls; its label is only spoken), `MeadowFilterChip` + `ChipLabel` (pill chips, filled `primary` when selected, no check mark), `MeadowCheckbox` (the box only; the row around it is `toggleable` with `Role.Checkbox`) |
 | `ui/field` | `SelectField` (label above value on raised with a hairline edge and a trailing icon, for values picked from a menu or picker; red edge and label on error), `MeadowTextField` (the same box for typed text in a `TextFieldState`: `primary` 2 dp edge while focused, hint or error below, `readOnly` dimmed like disabled; with an `obfuscation` mode a `BasicSecureTextField`, which `PasswordField` builds on, its eye switching `Visible`/`Hidden`) |
 | `ui/status` | `StatusCard` + `StatusTone` (error, empty and gate states; `Neutral` adds pollen-gold grains (`grains = true` on any tone, e.g. Alarms' notifications gate), `centered = false` for a gate that lists points), `Banner` (warning that is not an error; `icon = null` for a caution, `iconTint = error` for a failed action, e.g. Account's log-in error), `ShimmerBox` + `SkeletonBlock`/`SkeletonCanvas` (loading skeletons) |
@@ -84,7 +86,7 @@ get(API_BASE_URL)) }`) so tests point them at a `MockEngine` host.
 - **Every API service calls `HttpResponse.checkSuccess()` before `body()`** (throws
   `HttpStatusException`). Services map their own statuses to typed exceptions first
   (`AlarmApiService`: 400/401/409/404-on-single-alarm; `AccountApiService`: 409 register, 401 login →
-  `InvalidCredentials`, 401 with a session → `SignedOut`, 429 on register/login/delete →
+  `InvalidCredentials`, 401 with a session → `SignedOut`, 429 on register/login/delete/reset request →
   `TooManyAttempts`).
 - **UI states carry an `AppError`, never a string.** `Throwable.toAppError()`: any
   `kotlinx.io.IOException` → `Network`, 5xx → `ServerUnavailable`, 404 → `NotFound`, else `Unknown`.
@@ -93,8 +95,8 @@ get(API_BASE_URL)) }`) so tests point them at a `MockEngine` host.
 - **Screens word errors** with `core/ui/error/AppErrorText.kt`: `AppError.message(context)` /
   `loadMessage(context)`; the pure `AppError.text(context)` → `ErrorText(action, reason)` is tested in
   `AppErrorTextTest`. `ErrorContext` is `LOAD` or an action (`SAVE_ALARM`, `REGISTER`, `LOGIN`,
-  `SAVE_FEELING`, `DELETE_ACCOUNT`, …) that prefixes "Couldn't …". No exception text, host or status
-  ever reaches a screen.
+  `SAVE_FEELING`, `DELETE_ACCOUNT`, `SEND_RESET_CODE`, …) that prefixes "Couldn't …". No exception
+  text, host or status ever reaches a screen.
 
 ## UI state and events
 
@@ -155,7 +157,7 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
   `toRoute` + `parametersOf`.
 - Platform-built bindings go in `core/di/PlatformModule.kt` (`expect val platformModule`, first in
   `appModules`): the DataStores, `CoarseLocationProvider`, `PushTokenProvider`, `AppInfo`,
-  `LanguageRepository`, `CredentialStore`, `CrashReporter`. These are plain platform classes, not `expect`/`actual`
+  `LanguageRepository`, `DeviceLanguage`, `CredentialStore`, `CrashReporter`. These are plain platform classes, not `expect`/`actual`
   (only the implementation differs). iOS uses `Dispatchers.Default` (`Dispatchers.IO` is internal on
   Native).
 - Things that need an activity-scoped launcher are **`@Composable expect fun`**:
@@ -197,7 +199,7 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
 - **Tabs** are `navigation/TopLevelDestination` (enum in display order: HOME, ALL_STATIONS, DIARY,
   ALARMS, SETTINGS). Icon-only, so the `nav_*` `contentDescription` is the only name. The bar shows
   exactly when `TopLevelDestination.current(isOnRoute)` is non-null; non-tab screens (`Onboarding`,
-  `AlarmEditor`, `ChangeStation`, `Account`, `DeleteAccount`, `Example`) hide it.
+  `AlarmEditor`, `ChangeStation`, `Account`, `ResetPassword`, `DeleteAccount`, `Example`) hide it.
 - **Glass bar** (`navigation/GlassNavigationBar` on `core/ui/layout/GlassBar`, shared with the
   non-tab action bar): 36 dp upper corners, `meadowColors.glass` tint, `outline` hairline along the
   top; the current tab sits on a 60×44 `primary` pill. Each tab is a `Role.Tab` `selectable` named
@@ -268,7 +270,7 @@ the compat one (see `libs.versions.toml`).
   `:androidApp`, untranslatable.
 - Keys are `<area>_<thing>`: `nav_`, `settings_`, `error_`, `home_`, `onboarding_`,
   `change_station_`, `station_picker_`, `species_`, `severity_`, `feeling_`, `date_`, `alarm_`,
-  `all_stations_`, `diary_`, `account_`, `reading_`, `notification_`, `common_` (shared words).
+  `all_stations_`, `diary_`, `account_`, `reset_`, `reading_`, `notification_`, `common_` (shared words).
   `example_` is reserved, `values/` only.
 - **Style:** German is Swiss Standard German ("ss", never "ß"), "du". French/Italian formal
   ("vous"/"Lei"); French uses U+202F before `? ! ;` and « ». Typographic apostrophes (’).

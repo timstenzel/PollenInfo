@@ -73,12 +73,21 @@ Details live in the ViewModels and their tests; these are the decisions that are
   24-hour dial, Cancel/OK); an invalid window turns the end field red. A save or delete error sits
   in the action bar above Save. Loading is `AlarmEditorSkeleton`, a load error a `StatusCard` with
   Retry. Windows across midnight are out of scope.
-- **Account**: `MeadowTextField`/`PasswordField`s, a request error as a `Banner` (red error icon) under the fields, the no-recovery caution as an icon-less `Banner`, the consent as a raised card with `MeadowCheckbox`; the log-in form opens with a key badge. After a successful login/registration, offer the credentials to `CredentialStore.save`
+- **Account**: `MeadowTextField`/`PasswordField`s, a request error as a `Banner` (red error icon) under the fields, the no-recovery caution as an icon-less `Banner`, the consent as a raised card with `MeadowCheckbox`; the log-in form opens with a key badge (`core/ui/layout/KeyBadge`) and has a right-aligned `Text` button "Forgot password?" under the password (log-in mode only, `AccountUiState.showsForgotPassword`; `AccountEvent.ForgotPassword(email)` opens `Screen.ResetPassword` with the trimmed address typed so far, `null` when empty). After a successful login/registration, offer the credentials to `CredentialStore.save`
   (except a login made with the credential the manager just handed over); `Done` follows whatever
   happens. In `LOGIN` mode, `offer()` first. `logout()` clears locally **whatever the server
   answers**. A `401` on an authenticated call → `sessions.clear()` (only if the refused session is
   still stored). `AndroidCredentialStore` follows the current `ComponentActivity` via
   `ActivityLifecycleCallbacks` (weakly) and logs exceptions by type only, never with credentials.
+- **Reset password** (`feature/passwordreset`, `Screen.ResetPassword(email)`, non-tab, back button
+  leaves): overline `settings_section_account`, title "Reset password". **Email step:** key badge,
+  intro, the email field pre-filled from the log-in form (`ResetPasswordViewModel.email`, read-only
+  while sending), a request error as a red-icon `Banner` in a polite live region
+  (`ErrorContext.SEND_RESET_CODE`), "Send code" (`Primary`, enabled for a plausible address). Any
+  success moves to the **code step**, which says the same thing for every address: a code was sent
+  if an account exists for it, valid for 15 minutes (`RESET_CODE_VALIDITY_MINUTES`, the server's
+  `RESET_CODE_TTL`). A failure (`429`, offline) keeps the email step. The language sent is
+  `DisplayLanguage` (the chosen one, or the device's if de/fr/it, else `en`).
 - **Settings** observes the station, the session and the crash-report choice; layout: the green account card (email and "Log out", or "Not logged in" and "Log in"; "Logged in as" is split off `settings_account_logged_in_as` only where the address ends the sentence), then one overline + raised card per group (station, language, privacy, data source, impressum, and "Delete account" in red while logged in, opening the `DeleteAccount` screen: the warning, the password field, a request error as a `Banner`, the `Danger` button; `DeleteAccountViewModel` leaves with `DeleteAccountEvent.Done` once — on success, on a `SignedOutException` and on a logout elsewhere; while it deletes, the back button and the system back do nothing, and a started deletion runs to its end (`NonCancellable`) even if the screen goes, so a deleted account never leaves its session on the phone), each row an icon tile, title, subtitle (the row's action wording) and a chevron or open-link icon, the deletion note under the impressum card, the version line; the station name falls
   back to the stored one, never an error. The Privacy section (crash-report switch, whole row
   `toggleable` with `Role.Switch`) shows only when `CrashReporter.isAvailable`; the switch only writes

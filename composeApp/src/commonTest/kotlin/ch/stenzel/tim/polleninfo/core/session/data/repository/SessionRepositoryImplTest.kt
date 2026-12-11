@@ -1,5 +1,8 @@
 package ch.stenzel.tim.polleninfo.core.session.data.repository
 
+import ch.stenzel.tim.polleninfo.core.language.AppDisplayLanguage
+import ch.stenzel.tim.polleninfo.core.language.AppLanguage
+import ch.stenzel.tim.polleninfo.core.language.FakeLanguageRepository
 import ch.stenzel.tim.polleninfo.core.network.createHttpClient
 import ch.stenzel.tim.polleninfo.core.result.AppError
 import ch.stenzel.tim.polleninfo.core.result.Result
@@ -46,6 +49,10 @@ class SessionRepositoryImplTest {
     private val jsonHeaders = headersOf("Content-Type" to listOf("application/json"))
     private val storage = FakeSessionStorage()
     private val recorded = mutableListOf<HttpRequestData>()
+    private val languages = FakeLanguageRepository()
+
+    /** The device's language as `Locale.current` would report it. */
+    private var deviceLanguage: String? = "en"
 
     private fun repository(
         handler: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData,
@@ -54,7 +61,11 @@ class SessionRepositoryImplTest {
             recorded += request
             handler(request)
         }
-        return SessionRepositoryImpl(AccountApiService(createHttpClient(engine), "http://backend.test:8080"), storage)
+        return SessionRepositoryImpl(
+            api = AccountApiService(createHttpClient(engine), "http://backend.test:8080"),
+            storage = storage,
+            displayLanguage = AppDisplayLanguage(languages) { deviceLanguage },
+        )
     }
 
     private val issuesToken: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData = {
@@ -378,6 +389,97 @@ class SessionRepositoryImplTest {
         assertNull(repository.session.first())
         assertEquals(emptyList(), recorded)
     }
+
+    // --- Password reset ---
+
+    private val accepted: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData = {
+        respond("", HttpStatusCode.Accepted)
+    }
+
+    private fun sentBody() = Json.parseToJsonElement((recorded.last().body as TextContent).text).jsonObject
+
+    @Test
+    fun `requestPasswordReset posts the trimmed email and the language and succeeds on 202`() = runTest {
+        languages.current = AppLanguage.DE
+        val repository = repository(accepted)
+
+        val result = repository.requestPasswordReset("  Tim@Example.com ")
+
+        assertIs<Result.Success<Unit>>(result)
+        val request = recorded.single()
+        assertEquals(HttpMethod.Post, request.method)
+        assertEquals("http://backend.test:8080/users/password-reset", request.url.toString())
+        assertEquals(JsonPrimitive("Tim@Example.com"), sentBody()["email"])
+        assertEquals(JsonPrimitive("de"), sentBody()["language"])
+    }
+
+    @Test
+    fun `requestPasswordReset sends the chosen language whatever the device language`() = runTest {
+        deviceLanguage = "it"
+        val repository = repository(accepted)
+
+        mapOf(AppLanguage.DE to "de", AppLanguage.FR to "fr", AppLanguage.IT to "it", AppLanguage.EN to "en")
+            .forEach { (language, tag) ->
+                languages.current = language
+                repository.requestPasswordReset("tim@example.com")
+                assertEquals(JsonPrimitive(tag), sentBody()["language"], language.name)
+            }
+    }
+
+    @Test
+    fun `requestPasswordReset sends the device language for the system setting when the app has it`() = runTest {
+        languages.current = AppLanguage.SYSTEM
+        val repository = repository(accepted)
+
+        listOf("de" to "de", "fr" to "fr", "it" to "it", "en" to "en").forEach { (device, sent) ->
+            deviceLanguage = device
+            repository.requestPasswordReset("tim@example.com")
+            assertEquals(JsonPrimitive(sent), sentBody()["language"], device)
+        }
+    }
+
+    @Test
+    fun `requestPasswordReset sends English for the system setting with another device language`() = runTest {
+        languages.current = AppLanguage.SYSTEM
+        val repository = repository(accepted)
+
+        listOf("es", "pt", "rm", "", null).forEach { device ->
+            deviceLanguage = device
+            repository.requestPasswordReset("tim@example.com")
+            assertEquals(JsonPrimitive("en"), sentBody()["language"], "$device")
+        }
+    }
+
+    @Test
+    fun `a 429 on requestPasswordReset is TooManyAttempts`() = runTest {
+        val repository = repository(rateLimited)
+
+        val failure = assertIs<Result.Failure>(repository.requestPasswordReset("tim@example.com"))
+
+        assertIs<TooManyAttemptsException>(failure.exception)
+        assertEquals(AppError.TooManyAttempts, failure.exception.toSessionAppError())
+    }
+
+    @Test
+    fun `a network failure on requestPasswordReset is a Network failure and logs nobody in or out`() = runTest {
+        storage.store(Session(token = "session-token-1", email = "tim@example.com"))
+        val repository = repository { throw IOException("no route to host") }
+
+        val failure = assertIs<Result.Failure>(repository.requestPasswordReset("tim@example.com"))
+
+        assertEquals(AppError.Network, failure.exception.toSessionAppError())
+        assertEquals(Session(token = "session-token-1", email = "tim@example.com"), repository.session.first())
+    }
+
+    @Test
+    fun `a successful requestPasswordReset stores no session`() = runTest {
+        val repository = repository(accepted)
+
+        repository.requestPasswordReset("tim@example.com")
+
+        assertFalse(storage.everStored)
+    }
+
 }
 
 /** In-memory [SessionStorage]. */

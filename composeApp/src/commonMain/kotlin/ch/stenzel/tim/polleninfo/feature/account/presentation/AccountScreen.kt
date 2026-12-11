@@ -2,7 +2,6 @@ package ch.stenzel.tim.polleninfo.feature.account.presentation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -19,8 +17,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,6 +40,7 @@ import ch.stenzel.tim.polleninfo.core.ui.button.PillButtonStyle
 import ch.stenzel.tim.polleninfo.core.ui.error.ErrorContext
 import ch.stenzel.tim.polleninfo.core.ui.error.message
 import ch.stenzel.tim.polleninfo.core.ui.field.MeadowTextField
+import ch.stenzel.tim.polleninfo.core.ui.layout.KeyBadge
 import ch.stenzel.tim.polleninfo.core.ui.layout.ScreenFrame
 import ch.stenzel.tim.polleninfo.core.ui.layout.ScreenHeader
 import ch.stenzel.tim.polleninfo.core.ui.password.PasswordField
@@ -56,6 +53,7 @@ import ch.stenzel.tim.polleninfo.resources.Res
 import ch.stenzel.tim.polleninfo.resources.account_confirmation_label
 import ch.stenzel.tim.polleninfo.resources.account_consent
 import ch.stenzel.tim.polleninfo.resources.account_email_label
+import ch.stenzel.tim.polleninfo.resources.account_forgot_password
 import ch.stenzel.tim.polleninfo.resources.account_hide_confirmation
 import ch.stenzel.tim.polleninfo.resources.account_hide_password
 import ch.stenzel.tim.polleninfo.resources.account_no_recovery
@@ -83,11 +81,15 @@ import org.koin.core.parameter.parametersOf
  * Logging in asks for the email and the password. Registration asks for the email, the password
  * twice (each field with its own show/hide button), the consent to storing the diary, and says
  * plainly that a forgotten password cannot be recovered.
+ *
+ * Under the log-in form's password, "Forgot password?" opens the password reset with the email typed
+ * so far ([onForgotPassword]).
  */
 @Composable
 fun AccountScreen(
     initialMode: AccountMode,
     onDone: () -> Unit,
+    onForgotPassword: (email: String) -> Unit,
     viewModel: AccountViewModel = koinViewModel(parameters = { parametersOf(initialMode) }),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -96,6 +98,7 @@ fun AccountScreen(
         viewModel.events.collect { event ->
             when (event) {
                 AccountEvent.Done -> onDone()
+                is AccountEvent.ForgotPassword -> onForgotPassword(event.email)
             }
         }
     }
@@ -135,27 +138,9 @@ fun AccountScreen(
     }
 }
 
-/** The log-in form's emblem above its title, as in Figma: a key on a sage tile. Decorative. */
-@Composable
-private fun KeyBadge() {
-    Box(
-        modifier = Modifier
-            .padding(top = 12.dp)
-            .size(64.dp)
-            .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.large),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Default.Key,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(32.dp),
-        )
-    }
-}
-
 /**
- * The fields, then — once an attempt failed — its error as a banner under them, then the button.
+ * The fields — logging in, "Forgot password?" under the password — then, once an attempt failed, its
+ * error as a banner under them, then the button.
  */
 @Composable
 private fun AccountForm(uiState: AccountUiState, viewModel: AccountViewModel) {
@@ -194,6 +179,16 @@ private fun AccountForm(uiState: AccountUiState, viewModel: AccountViewModel) {
             imeAction = if (registering) ImeAction.Next else ImeAction.Done,
             contentType = if (registering) ContentType.NewPassword else ContentType.Password,
         )
+        if (uiState.showsForgotPassword) {
+            PillButton(
+                onClick = viewModel::onForgotPassword,
+                style = PillButtonStyle.Text,
+                enabled = enabled,
+                modifier = Modifier.align(Alignment.End),
+            ) {
+                Text(stringResource(Res.string.account_forgot_password))
+            }
+        }
         if (registering) RegisterFields(uiState, viewModel)
         uiState.error?.let { error ->
             Banner(
