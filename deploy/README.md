@@ -319,7 +319,8 @@ time), runs `docker compose pull server && docker compose up -d --wait`, waits u
 `/health` and prints the tag it replaced. **Rollback is the same command with that tag** — mind that
 it also copies this checkout's stack files, so roll those back in git first if they changed. Only the
 server is replaced; Postgres and Caddy are recreated only when their entry in `compose.yaml`
-changes. A changed `caddy/Caddyfile` or `postgres/pg_hba.conf` is a mounted file compose does not
+changes — **a new major Postgres version needs "Upgrading Postgres to a new major version" below
+first**, or the deploy leaves the API down. A changed `caddy/Caddyfile` or `postgres/pg_hba.conf` is a mounted file compose does not
 compare, so restart that service afterwards:
 `ssh tim@api.polleninfo.ch 'cd /opt/polleninfo/deploy && docker compose restart caddy'`. `POLLENINFO_SSH`
 overrides the login (default `tim@api.polleninfo.ch`).
@@ -349,6 +350,65 @@ database" for the logins):
 ssh -t tim@api.polleninfo.ch 'cd /opt/polleninfo/deploy && docker compose exec -u postgres postgres sh -c \
   "PGPASSWORD=\$(cat /run/secrets/db_app_password) psql -U polleninfo_app -d polleninfo"'
 ```
+
+### Upgrading Postgres to a new major version
+
+**A major bump (`postgres:19.x` → `20.x`) cannot go out with a plain `deploy.sh`.** Since 18 the
+image keeps its data in `/var/lib/postgresql/<major>/docker`, and a new major refuses to start while
+an older cluster's directory holds data ("there appears to be PostgreSQL data in
+/var/lib/postgresql/19/docker … upgrading the Docker image without upgrading the underlying
+database"). `deploy.sh` has then already recreated Postgres and the server, and the API is down
+(`dependency failed to start: container polleninfo-postgres-1 is unhealthy`) — that happened with
+the 18 → 19 bump on 2026-12-11, when production's empty database made it a two-minute outage.
+
+A minor bump (`19.0` → `19.1`) needs nothing: same directory, same data format. A Dependabot pull
+request for a major tag changes `compose.yaml`, `compose.dev.yaml` and `TestPostgres.IMAGE`
+together (`DeployFilesTest`); merge it only with the steps below planned for the deploy.
+
+Dump and restore (minutes for this database; new major = `<new>`, old = `<old>`, e.g. 20 and 19).
+These steps have not been rehearsed yet — try them once on "Try the production stack locally"
+first:
+
+1. **Dump** with the running old version (as in "Backups"), so there is a copy before anything
+   changes. Then stop the server, so nothing writes, and dump again — this one is restored:
+
+   ```sh
+   ssh tim@api.polleninfo.ch 'cd /opt/polleninfo/deploy && docker compose stop server'
+   ssh tim@api.polleninfo.ch 'cd /opt/polleninfo/deploy && docker compose exec -T -u postgres postgres \
+     pg_dump -Fc -d polleninfo' > polleninfo-pre-<new>.dump
+   ```
+
+2. **Park the old cluster** inside the volume, where the new image does not look for it (it checks
+   `*/docker` only), and stop Postgres:
+
+   ```sh
+   ssh tim@api.polleninfo.ch 'cd /opt/polleninfo/deploy && docker compose stop postgres && \
+     docker run --rm -v polleninfo_pgdata:/var/lib/postgresql --entrypoint sh postgres:<old> -c \
+     "mv /var/lib/postgresql/<old>/docker /var/lib/postgresql/<old>/docker-pre-<new>"'
+   ```
+
+3. **Deploy** the release with the bumped `compose.yaml`: `deploy/deploy.sh <sha>`. The new
+   Postgres starts an empty cluster (the role script creates both logins from the existing secret
+   files) and the server migrates an empty schema.
+4. **Restore** over it, with the server stopped, then start it again:
+
+   ```sh
+   ssh tim@api.polleninfo.ch 'cd /opt/polleninfo/deploy && docker compose stop server'
+   ssh tim@api.polleninfo.ch 'cd /opt/polleninfo/deploy && docker compose exec -T -u postgres postgres \
+     pg_restore --clean --if-exists -d polleninfo' < polleninfo-pre-<new>.dump
+   ssh tim@api.polleninfo.ch 'cd /opt/polleninfo/deploy && docker compose start server'
+   ```
+
+   `--clean --if-exists` replaces the freshly migrated tables, `flyway_schema_history` included, so
+   Flyway finds the schema it left. Check the row counts against the old cluster, and that
+   `/health` answers.
+5. **Rollback** while the old cluster is parked: stop Postgres, rename `docker-pre-<new>` back to
+   `docker`, and deploy the previous tag from a checkout with the old `compose.yaml`. Once the new
+   version has run for a while, delete the parked directory (`rm -rf /var/lib/postgresql/<old>`
+   through the same `docker run`) and the dump files.
+
+The development database hits the same refusal: after a major bump, reset it with
+`docker compose -f deploy/compose.dev.yaml down -v`.
 
 ### Only Caddy publishes ports
 
