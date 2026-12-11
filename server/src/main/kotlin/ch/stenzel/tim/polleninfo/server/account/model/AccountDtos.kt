@@ -32,6 +32,14 @@ class PasswordResetRequestDto(val email: String, val language: String? = null) {
     override fun toString(): String = "PasswordResetRequestDto(…)"
 }
 
+/** Body of `POST /users/password-reset/confirm`: the emailed [code] and the [newPassword]. */
+@Serializable
+class PasswordResetConfirmDto(val email: String, val code: String, val newPassword: String) {
+
+    /** Never prints the email, the code or the password. */
+    override fun toString(): String = "PasswordResetConfirmDto(…)"
+}
+
 /** Body of `DELETE /users/me`: the account's password, asked again before everything is deleted. */
 @Serializable
 class DeleteAccountDto(val password: String) {
@@ -41,7 +49,7 @@ class DeleteAccountDto(val password: String) {
 }
 
 /**
- * Response of `POST /users` and `POST /users/session`: the session token the app sends as `Authorization: Bearer …` with
+ * Response of `POST /users`, `POST /users/session` and `POST /users/password-reset/confirm`: the session token the app sends as `Authorization: Bearer …` with
  * every later account call. Returned this once; the server keeps only its hash.
  */
 @Serializable

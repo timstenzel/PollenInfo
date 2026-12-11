@@ -16,6 +16,10 @@ enum class AccountMode { LOGIN, REGISTER }
 const val MIN_PASSWORD_LENGTH = 8
 const val MAX_PASSWORD_LENGTH = 128
 
+/** [text]'s length in code points, as the backend counts a password, so an emoji counts once. */
+fun codePointLength(text: String): Int =
+    text.length - text.indices.count { i -> i > 0 && text[i].isLowSurrogate() && text[i - 1].isHighSurrogate() }
+
 /**
  * Everything typed into the account form, and every rule about it. Pure: field changes return a new
  * state, and what the screen derives — hints, whether the button is enabled — is computed here, so
@@ -37,10 +41,7 @@ data class AccountFormState(
     override fun toString(): String = "AccountFormState(mode=$mode)"
 
     /** The password's length in code points, as the backend counts it, so an emoji counts once. */
-    val passwordLength: Int
-        get() = password.length - password.indices.count { i ->
-            i > 0 && password[i].isLowSurrogate() && password[i - 1].isHighSurrogate()
-        }
+    val passwordLength: Int get() = codePointLength(password)
 
     /** Below [MIN_PASSWORD_LENGTH]; the hint names the minimum from the start. */
     val passwordTooShort: Boolean get() = passwordLength < MIN_PASSWORD_LENGTH

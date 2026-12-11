@@ -4,6 +4,7 @@ import ch.stenzel.tim.polleninfo.server.account.domain.AccountSpec
 import ch.stenzel.tim.polleninfo.server.account.domain.PasswordResetService
 import ch.stenzel.tim.polleninfo.server.account.domain.ResetEmailTemplates
 import ch.stenzel.tim.polleninfo.server.account.domain.UserId
+import ch.stenzel.tim.polleninfo.server.account.domain.cheapHasher
 import ch.stenzel.tim.polleninfo.server.account.domain.resetCodeHash
 import ch.stenzel.tim.polleninfo.server.alarm.store.TestPostgres
 import ch.stenzel.tim.polleninfo.server.email.FakeEmailSender
@@ -18,6 +19,9 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -94,7 +98,7 @@ class ExposedPasswordResetStoreTest {
         val id = registered()
         val sender = FakeEmailSender()
         val clock = MutableClock(now)
-        val service = PasswordResetService(users, resets, sender, ResetEmailTemplates(), clock)
+        val service = PasswordResetService(users, ExposedSessionStore(database), resets, cheapHasher(), sender, ResetEmailTemplates(), clock)
 
         service.request("tim@example.com", "en")
 
@@ -121,5 +125,89 @@ class ExposedPasswordResetStoreTest {
         assertNull(resets.current(id))
         assertEquals(1, codeRows(other).size)
         assertEquals(1, sendRows(other).size)
+    }
+
+    private fun sessionCount(userId: UserId) = transaction(database) {
+        SessionsTable.selectAll().where { SessionsTable.userId eq userId.value }.count()
+    }
+
+    private fun storedPasswordHash(userId: UserId) = transaction(database) {
+        UsersTable.selectAll().where { UsersTable.id eq userId.value }.single()[UsersTable.passwordHash]
+    }
+
+    @Test
+    fun `a failure counts one try and the try that reaches the cap deletes the code`() = runTest {
+        val id = registered()
+        val hash = resetCodeHash(id, "123456")
+        resets.issue(id, hash, now.plusSeconds(900), now)
+
+        repeat(4) { resets.recordFailure(id, hash, burnAt = 5) }
+        assertEquals(4, assertNotNull(resets.current(id)).failedAttempts)
+
+        resets.recordFailure(id, hash, burnAt = 5)
+        assertNull(resets.current(id))
+    }
+
+    @Test
+    fun `parallel failures are all counted`() = runTest {
+        val id = registered()
+        val hash = resetCodeHash(id, "123456")
+        resets.issue(id, hash, now.plusSeconds(900), now)
+
+        coroutineScope { repeat(4) { launch(Dispatchers.IO) { resets.recordFailure(id, hash, burnAt = 5) } } }
+
+        assertEquals(4, assertNotNull(resets.current(id)).failedAttempts)
+    }
+
+    @Test
+    fun `a failure against a code that was replaced leaves the new code alone`() = runTest {
+        val id = registered()
+        val old = resetCodeHash(id, "111111")
+        resets.issue(id, old, now.plusSeconds(900), now)
+        resets.issue(id, resetCodeHash(id, "222222"), now.plusSeconds(960), now.plusSeconds(60))
+
+        resets.recordFailure(id, old, burnAt = 1)
+
+        assertEquals(0, assertNotNull(resets.current(id)).failedAttempts)
+    }
+
+    @Test
+    fun `a reset sets the password ends every session of the account only and uses the code`() = runTest {
+        val id = registered()
+        val other = registered("anna@example.com")
+        val sessions = ExposedSessionStore(database)
+        repeat(2) { sessions.create(id, now) }
+        sessions.create(other, now)
+        val hash = resetCodeHash(id, "123456")
+        resets.issue(id, hash, now.plusSeconds(900), now)
+
+        assertTrue(resets.resetPassword(id, hash, maxFailedAttempts = 5, now = now, newPasswordHash = "new hash"))
+
+        assertEquals("new hash", storedPasswordHash(id))
+        assertEquals(0, sessionCount(id))
+        assertEquals(1, sessionCount(other))
+        assertNull(resets.current(id))
+        assertFalse(resets.resetPassword(id, hash, maxFailedAttempts = 5, now = now, newPasswordHash = "again"))
+        assertEquals("new hash", storedPasswordHash(id))
+    }
+
+    @Test
+    fun `a reset is refused for another code an expired code or a burned one and changes nothing`() = runTest {
+        val id = registered()
+        ExposedSessionStore(database).create(id, now)
+        val hash = resetCodeHash(id, "123456")
+        val expiresAt = now.plusSeconds(900)
+        resets.issue(id, hash, expiresAt, now)
+
+        assertFalse(resets.resetPassword(id, resetCodeHash(id, "654321"), 5, now, "x"))
+        assertFalse(resets.resetPassword(id, hash, 5, expiresAt.plusSeconds(1), "x"))
+        repeat(3) { resets.recordFailure(id, hash, burnAt = 5) }
+        assertFalse(resets.resetPassword(id, hash, maxFailedAttempts = 3, now = now, newPasswordHash = "x"))
+
+        assertEquals("hash", storedPasswordHash(id))
+        assertEquals(1, sessionCount(id))
+        assertNotNull(resets.current(id))
+        // Exactly at the expiry the code still works.
+        assertTrue(resets.resetPassword(id, hash, 5, expiresAt, "x"))
     }
 }

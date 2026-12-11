@@ -10,6 +10,7 @@ import ch.stenzel.tim.polleninfo.core.session.data.local.SessionStorage
 import ch.stenzel.tim.polleninfo.core.session.data.remote.AccountApiService
 import ch.stenzel.tim.polleninfo.core.session.domain.model.EmailTakenException
 import ch.stenzel.tim.polleninfo.core.session.domain.model.InvalidCredentialsException
+import ch.stenzel.tim.polleninfo.core.session.domain.model.InvalidResetCodeException
 import ch.stenzel.tim.polleninfo.core.session.domain.model.SignedOutException
 import ch.stenzel.tim.polleninfo.core.session.domain.model.Session
 import ch.stenzel.tim.polleninfo.core.session.domain.model.TooManyAttemptsException
@@ -45,6 +46,8 @@ import kotlinx.serialization.json.jsonObject
  * routes is under test alongside what the repository stores.
  */
 class SessionRepositoryImplTest {
+
+    private val testStoredSession = Session(token = "stored-token", email = "tim@example.com")
 
     private val jsonHeaders = headersOf("Content-Type" to listOf("application/json"))
     private val storage = FakeSessionStorage()
@@ -480,6 +483,81 @@ class SessionRepositoryImplTest {
         assertFalse(storage.everStored)
     }
 
+
+    // --- Reset with a code ---
+
+    @Test
+    fun `resetPassword posts the trimmed email the code and the new password as typed`() = runTest {
+        val repository = repository(issuesToken)
+
+        repository.resetPassword("  Tim@Example.com ", "012345", "  new password ")
+
+        val request = recorded.single()
+        assertEquals(HttpMethod.Post, request.method)
+        assertEquals("http://backend.test:8080/users/password-reset/confirm", request.url.toString())
+        val body = Json.parseToJsonElement((request.body as TextContent).text).jsonObject
+        assertEquals(JsonPrimitive("Tim@Example.com"), body["email"])
+        assertEquals(JsonPrimitive("012345"), body["code"])
+        assertEquals(JsonPrimitive("  new password "), body["newPassword"])
+    }
+
+    @Test
+    fun `a 201 on resetPassword stores the new session as a login does`() = runTest {
+        storage.store(Session(token = "old-token", email = "anna@example.com"))
+        val repository = repository(issuesToken)
+
+        val result = repository.resetPassword("Tim@Example.com", "123456", "a new password")
+
+        assertIs<Result.Success<Unit>>(result)
+        assertEquals(Session(token = "session-token-1", email = "tim@example.com"), repository.session.first())
+    }
+
+    @Test
+    fun `a 400 invalid code on resetPassword is InvalidResetCode and keeps the session`() = runTest {
+        storage.store(testStoredSession)
+        val repository = repository {
+            respond("""{"error":"Invalid or expired code"}""", HttpStatusCode.BadRequest, jsonHeaders)
+        }
+
+        val failure = assertIs<Result.Failure>(repository.resetPassword("tim@example.com", "123456", "a new password"))
+
+        assertIs<InvalidResetCodeException>(failure.exception)
+        assertEquals(AppError.InvalidResetCode, failure.exception.toSessionAppError())
+        assertEquals(testStoredSession, repository.session.first())
+    }
+
+    @Test
+    fun `another 400 on resetPassword is not an invalid code`() = runTest {
+        val repository = repository {
+            respond("""{"error":"password must be 8 to 128 characters long"}""", HttpStatusCode.BadRequest, jsonHeaders)
+        }
+
+        val failure = assertIs<Result.Failure>(repository.resetPassword("tim@example.com", "123456", "short"))
+
+        assertEquals(AppError.Unknown, failure.exception.toSessionAppError())
+        assertFalse(storage.everStored)
+    }
+
+    @Test
+    fun `a 429 on resetPassword is TooManyAttempts and stores nothing`() = runTest {
+        val repository = repository { respondError(HttpStatusCode.TooManyRequests) }
+
+        val failure = assertIs<Result.Failure>(repository.resetPassword("tim@example.com", "123456", "a new password"))
+
+        assertIs<TooManyAttemptsException>(failure.exception)
+        assertFalse(storage.everStored)
+    }
+
+    @Test
+    fun `a network failure on resetPassword is Network and keeps the session`() = runTest {
+        storage.store(testStoredSession)
+        val repository = repository { throw IOException("offline") }
+
+        val failure = assertIs<Result.Failure>(repository.resetPassword("tim@example.com", "123456", "a new password"))
+
+        assertEquals(AppError.Network, failure.exception.toSessionAppError())
+        assertEquals(testStoredSession, repository.session.first())
+    }
 }
 
 /** In-memory [SessionStorage]. */

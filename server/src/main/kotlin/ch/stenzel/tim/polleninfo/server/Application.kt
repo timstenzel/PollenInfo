@@ -99,14 +99,17 @@ fun Application.module(config: ServerConfig) {
     val clock = Clock.systemUTC()
     val sessions = ExposedSessionStore(database.database)
     val users = ExposedUserStore(database.database)
+    val hasher = Argon2PasswordHasher()
     configureAccountRouting(
         users = users,
         sessions = sessions,
         diary = ExposedDiaryStore(database.database),
-        hasher = Argon2PasswordHasher(),
+        hasher = hasher,
         passwordReset = PasswordResetService(
             users = users,
+            sessions = sessions,
             resets = ExposedPasswordResetStore(database.database),
+            hasher = hasher,
             // Development only, in every environment for now: SMTP delivery comes with the
             // password-reset feature's last task, whose PasswordResetFlowLoggingTest guards production.
             email = LoggingEmailSender(),

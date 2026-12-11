@@ -76,6 +76,7 @@ own hourly bands would be guesswork). History uses daily means, so it doesn't sk
 | POST | `/users` | `{email, password, consent: true}` → `201 {sessionToken}`; `400` invalid/no consent; `409` email taken (any case) |
 | POST | `/users/session` | `{email, password}` → `201 {sessionToken}`; `401` identical for wrong password and unknown email |
 | POST | `/users/password-reset` | `{email, language?}` → `202` (empty) **always** — registered, unknown or implausible address alike; `400` malformed body only |
+| POST | `/users/password-reset/confirm` | `{email, code, newPassword}` → `201 {sessionToken}`, every earlier session of the account ended; `400` with the validation message for a refused password (no try counted); `400 {"error":"Invalid or expired code"}` **identical** for a wrong, expired, used or burned code and an unknown address |
 | DELETE | `/users/me/session` | (user auth) `204`; ends the calling session only |
 | DELETE | `/users/me` | (user auth) `{password}` → `204`; account, sessions, diary deleted; `403` wrong password (not `401` — session stays valid) |
 | POST | `/users/me/diary` | (user auth) `{feeling}` → `201 {date, feeling}` first answer of the Swiss day; `200` with the **stored** answer otherwise; `400` unknown feeling |
@@ -122,7 +123,8 @@ throws on non-2xx) → `upstream/PollenCsvParser` → `measurement/TtlCache` →
 `plugins/Security.kt` `configureSecurity(rateLimits, trustedProxy)`:
 
 - Token-bucket limiters: `REGISTER_LIMIT` (`POST /devices`, per address), `ACCOUNT_LIMIT` (`POST
-  /users`, `/users/session` and `/users/password-reset` share **one** bucket, per address),
+  /users`, `/users/session`, `/users/password-reset` and `/users/password-reset/confirm` share **one**
+  bucket, per address),
   `DEVICE_LIMIT` / `USER_LIMIT` (**inside** `authenticate(...)`, keyed on the principal, so unknown
   tokens never get a bucket), `POLLEN_LIMIT` (per address). Numbers in `RateLimits` (see Configuration).
 - `XForwardedHeaders` only with `trustedProxy`, using the **last** `X-Forwarded-For` value.
@@ -174,6 +176,16 @@ throws on non-2xx) → `upstream/PollenCsvParser` → `measurement/TtlCache` →
   any earlier code, with a send recorded (`PasswordResetStore.issue`, one transaction); then the
   email is sent **synchronously**. A failed send is logged at `warn` with the exception's class only
   (no address, no code) and swallowed — the code stays stored and the answer is the same.
+- **Confirming a reset** (`confirm(email, code, newPassword)` → `ConfirmResult` `Reset(token)` |
+  `InvalidPassword(message)` | `InvalidCode`): the new password is checked first with
+  `AccountValidation.passwordProblem` (the registration's rule) and a refusal costs **no try**. No
+  account, no code, expired (exactly `RESET_CODE_TTL` still valid) or `MAX_RESET_ATTEMPTS` (5) wrong
+  tries → `InvalidCode`. A wrong code — anything not matching, six digits or not — is
+  `PasswordResetStore.recordFailure` (one `UPDATE`, only while the code is the one compared, the 5th
+  deletes it). A right one: Argon2id on `Dispatchers.Default`, then `resetPassword` — in **one
+  transaction** deletes the code (conditional on hash, tries and expiry, so a code works once even
+  for two tries at once), sets `users.password_hash` and deletes **every** session — then a new
+  session is created.
 - **Email wording lives on the server** — the one place it words user text (push is worded on the
   phone): `ResetEmailTemplates` renders `resources/email/password-reset_{en,de,fr,it}.txt` (first
   line subject with `{code}`, rest body with `{code}` and `{minutes}`; checked at start). Unknown,

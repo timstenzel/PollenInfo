@@ -126,7 +126,7 @@ val presentationModule = module {
     viewModel { AllStationsViewModel(get(), get()) }
     viewModel { DiaryViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { params -> AccountViewModel(params.get(), get(), get()) }
-    viewModel { params -> ResetPasswordViewModel(params.getOrNull(), get()) }
+    viewModel { params -> ResetPasswordViewModel(params.getOrNull(), get(), get()) }
     viewModel { AlarmsViewModel(get(), get(), get(), get()) }
     viewModel { params -> AlarmEditorViewModel(params.getOrNull(), get(), get(), get(), get()) }
     // AppInfo and CrashReporter come from platformModule.

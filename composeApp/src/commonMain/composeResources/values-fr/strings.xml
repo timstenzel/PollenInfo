@@ -298,8 +298,10 @@
     <string name="error_action_save_feeling">Votre réponse n’a pas pu être enregistrée.</string>
     <string name="error_action_delete_account">Impossible de supprimer le compte.</string>
     <string name="error_action_send_reset_code">Impossible d’envoyer le code.</string>
+    <string name="error_action_reset_password">Impossible de réinitialiser le mot de passe.</string>
     <string name="error_wrong_password">Le mot de passe est incorrect.</string>
     <string name="error_too_many_attempts">Trop de tentatives. Veuillez réessayer plus tard.</string>
+    <string name="error_invalid_reset_code">Le code est erroné ou a expiré. Vérifiez-le ou demandez un nouveau code.</string>
     <string name="account_title_login">Se connecter</string>
     <string name="account_title_register">Créer un compte</string>
     <string name="account_email_label">Adresse e-mail</string>
@@ -315,7 +317,6 @@
     <string name="account_password_shown">Mot de passe affiché</string>
     <string name="account_password_hidden">Mot de passe masqué</string>
     <string name="account_forgot_password">Mot de passe oublié ?</string>
-    <string name="account_no_recovery">Conservez bien votre mot de passe : un mot de passe oublié ne peut pas être réinitialisé, et le compte est alors perdu avec son journal.</string>
     <string name="account_consent">J’accepte que mes réponses quotidiennes sur mon état soient enregistrées dans mon compte PollenInfo.</string>
     <string name="account_switch_to_login">Vous avez déjà un compte ? Se connecter</string>
     <string name="account_switch_to_register">Pas encore de compte ? En créer un</string>
@@ -331,4 +332,9 @@
     <string name="reset_email_intro">Saisissez l’adresse e-mail de votre compte. Nous vous enverrons un code pour choisir un nouveau mot de passe.</string>
     <string name="reset_send_code">Envoyer le code</string>
     <string name="reset_code_sent">Si un compte existe pour %1$s, nous y avons envoyé un code à six chiffres. Le code est valable %2$d minutes.</string>
+    <string name="reset_code_label">Code</string>
+    <string name="reset_code_hint">Les %1$d chiffres de l’e-mail</string>
+    <string name="reset_new_password_label">Nouveau mot de passe</string>
+    <string name="reset_new_confirmation_label">Répéter le nouveau mot de passe</string>
+    <string name="reset_submit">Réinitialiser le mot de passe</string>
 </resources>

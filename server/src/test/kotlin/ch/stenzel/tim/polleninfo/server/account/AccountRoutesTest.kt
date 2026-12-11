@@ -67,7 +67,7 @@ class AccountRoutesTest {
     private val clock = MutableClock(Instant.parse("2026-10-12T08:30:00Z"))
     private val emails = FakeEmailSender()
     private val passwordReset =
-        PasswordResetService(users, ExposedPasswordResetStore(database), emails, ResetEmailTemplates(), clock)
+        PasswordResetService(users, sessions, ExposedPasswordResetStore(database), hasher, emails, ResetEmailTemplates(), clock)
 
     private fun ApplicationTestBuilder.installApp() {
         application {
@@ -426,6 +426,156 @@ class AccountRoutesTest {
         emails.failure = IllegalStateException("provider down")
 
         assertEquals(HttpStatusCode.Accepted, requestReset("""{"email":"tim@example.com"}""").status)
+    }
+
+    private suspend fun ApplicationTestBuilder.confirmReset(body: String): HttpResponse =
+        client.post("/users/password-reset/confirm") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+
+    private fun confirmation(code: String, newPassword: String = "a new password", email: String = "tim@example.com") =
+        """{"email":"$email","code":"$code","newPassword":"$newPassword"}"""
+
+    /** Asks for a code for tim@example.com and returns the one emailed. */
+    private suspend fun ApplicationTestBuilder.emailedCode(): String {
+        assertEquals(HttpStatusCode.Accepted, requestReset("""{"email":"tim@example.com"}""").status)
+        return assertNotNull(Regex("\\d{6}").find(emails.sent.last().message.subject)).value
+    }
+
+    /** A six-digit code other than [code]. */
+    private fun wrong(code: String): String = ((code.toInt() + 1) % 1_000_000).toString().padStart(6, '0')
+
+    private suspend fun HttpResponse.assertInvalidCode() {
+        assertEquals(HttpStatusCode.BadRequest, status)
+        assertEquals("Invalid or expired code", errorText())
+    }
+
+    @Test
+    fun `a confirm with the right code is 201 with a working session and ends every earlier one`() = testApplication {
+        installApp()
+        val first = register(registration()).sessionToken()
+        val second = login(credentials()).sessionToken()
+        val code = emailedCode()
+
+        val response = confirmReset(confirmation(code, newPassword = "a new password"))
+
+        assertEquals(HttpStatusCode.Created, response.status)
+        val token = response.sessionToken()
+        assertEquals(SESSION_TOKEN_LENGTH, token.length)
+        assertEquals(HttpStatusCode.NoContent, today(token).status)
+        assertEquals(HttpStatusCode.Unauthorized, today(first).status)
+        assertEquals(HttpStatusCode.Unauthorized, today(second).status)
+        assertEquals(HttpStatusCode.Unauthorized, login(credentials(password = "correct horse")).status)
+        assertEquals(HttpStatusCode.Created, login(credentials(password = "a new password")).status)
+    }
+
+    @Test
+    fun `a code is accepted 15 minutes after it was issued`() = testApplication {
+        installApp()
+        register(registration())
+        val code = emailedCode()
+
+        clock.advanceBy(Duration.ofMinutes(15))
+
+        assertEquals(HttpStatusCode.Created, confirmReset(confirmation(code)).status)
+    }
+
+    @Test
+    fun `a code is refused 15 minutes and one second after it was issued and the password stays`() =
+        testApplication {
+            installApp()
+            register(registration())
+            val code = emailedCode()
+
+            clock.advanceBy(Duration.ofMinutes(15).plusSeconds(1))
+
+            confirmReset(confirmation(code)).assertInvalidCode()
+            assertEquals(HttpStatusCode.Created, login(credentials(password = "correct horse")).status)
+        }
+
+    @Test
+    fun `four wrong codes and then the right one succeed`() = testApplication {
+        installApp()
+        register(registration())
+        val code = emailedCode()
+
+        repeat(4) { confirmReset(confirmation(wrong(code))).assertInvalidCode() }
+
+        assertEquals(HttpStatusCode.Created, confirmReset(confirmation(code)).status)
+    }
+
+    @Test
+    fun `five wrong codes and then the right one all fail with the same answer`() = testApplication {
+        installApp()
+        register(registration())
+        val code = emailedCode()
+
+        repeat(5) { confirmReset(confirmation(wrong(code))).assertInvalidCode() }
+
+        confirmReset(confirmation(code)).assertInvalidCode()
+        assertEquals(HttpStatusCode.Created, login(credentials(password = "correct horse")).status)
+    }
+
+    @Test
+    fun `a used code is refused with the same answer`() = testApplication {
+        installApp()
+        register(registration())
+        val code = emailedCode()
+        assertEquals(HttpStatusCode.Created, confirmReset(confirmation(code)).status)
+
+        confirmReset(confirmation(code, newPassword = "yet another one")).assertInvalidCode()
+    }
+
+    @Test
+    fun `a confirm for an address without an account is the same invalid code answer`() = testApplication {
+        installApp()
+
+        confirmReset(confirmation("123456", email = "anna@example.com")).assertInvalidCode()
+    }
+
+    @Test
+    fun `an invalid new password is 400 with the validation message and the code still works`() = testApplication {
+        installApp()
+        register(registration())
+        val code = emailedCode()
+
+        val response = confirmReset(confirmation(code, newPassword = "1234567"))
+
+        assertEquals(HttpStatusCode.BadRequest, response.status)
+        assertEquals("password must be 8 to 128 characters long", response.errorText())
+        assertEquals(HttpStatusCode.Created, confirmReset(confirmation(code, newPassword = "12345678")).status)
+    }
+
+    @Test
+    fun `a malformed confirm is 400 and changes nothing`() = testApplication {
+        installApp()
+        register(registration())
+        emailedCode()
+
+        listOf("", "{}", "not json", """{"email":"tim@example.com","code":"123456"}""").forEach { body ->
+            val response = confirmReset(body)
+            assertEquals(HttpStatusCode.BadRequest, response.status, body)
+            assertTrue(response.errorText().startsWith("Expected"), body)
+        }
+        assertEquals(HttpStatusCode.Created, login(credentials(password = "correct horse")).status)
+    }
+
+    @Test
+    fun `an error body of a confirm never repeats the email the code or the password`() = testApplication {
+        installApp()
+        register(registration())
+        val code = emailedCode()
+
+        listOf(
+            confirmReset(confirmation(wrong(code), newPassword = "secret password")),
+            confirmReset(confirmation(code, newPassword = "short")),
+        ).forEach { response ->
+            val text = response.bodyAsText()
+            listOf("tim@example.com", code, wrong(code), "secret password", "short").forEach {
+                assertFalse(it in text, text)
+            }
+        }
     }
 
     // --- Diary ---

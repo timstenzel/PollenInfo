@@ -126,7 +126,9 @@ class SecurityTest {
                 hasher = hasher,
                 passwordReset = PasswordResetService(
                     users = users,
+                    sessions = sessions,
                     resets = FakePasswordResetStore(),
+                    hasher = hasher,
                     email = FakeEmailSender(),
                     templates = ResetEmailTemplates(),
                     clock = Clock.systemUTC(),

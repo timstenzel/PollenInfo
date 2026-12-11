@@ -72,14 +72,17 @@ class AccountFlowLoggingTest {
             configureSecurity()
             configureLogging()
             val users = ExposedUserStore(database)
+            val sessions = ExposedSessionStore(database)
             configureAccountRouting(
                 users = users,
-                sessions = ExposedSessionStore(database),
+                sessions = sessions,
                 diary = ExposedDiaryStore(database),
                 hasher = cheapHasher(),
                 passwordReset = PasswordResetService(
                     users = users,
+                    sessions = sessions,
                     resets = ExposedPasswordResetStore(database),
+                    hasher = cheapHasher(),
                     email = FakeEmailSender(),
                     templates = ResetEmailTemplates(),
                     clock = Clock.systemUTC(),

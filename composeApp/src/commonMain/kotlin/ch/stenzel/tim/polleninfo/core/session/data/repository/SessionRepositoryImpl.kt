@@ -33,6 +33,11 @@ class SessionRepositoryImpl(
         api.requestPasswordReset(email.trim(), displayLanguage.tag)
     }
 
+    override suspend fun resetPassword(email: String, code: String, newPassword: String): Result<Unit> = safeCall {
+        val response = api.resetPassword(email.trim(), code, newPassword)
+        storage.store(Session(token = response.sessionToken, email = normalizeEmail(email)))
+    }
+
     override suspend fun logout(): Result<Unit> {
         val session = storage.session.first() ?: return Result.Success(Unit)
         // Its outcome does not matter: a 401 means the backend has ended the session already, and

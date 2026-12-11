@@ -3,11 +3,15 @@ package ch.stenzel.tim.polleninfo.server.account.store
 import ch.stenzel.tim.polleninfo.server.account.domain.UserId
 import java.time.Instant
 
-/** Reset codes and sends in memory, for tests that need no database. */
-class FakePasswordResetStore : PasswordResetStore {
+/**
+ * Reset codes and sends in memory, for tests that need no database. [resetPassword] records the new
+ * password hash in [passwords] and calls [onReset] where the real store deletes the sessions.
+ */
+class FakePasswordResetStore(private val onReset: (UserId) -> Unit = {}) : PasswordResetStore {
 
     val codes = mutableMapOf<UserId, StoredResetCode>()
     val sends = mutableListOf<Pair<UserId, Instant>>()
+    val passwords = mutableMapOf<UserId, String>()
 
     override suspend fun issue(userId: UserId, codeHash: ByteArray, expiresAt: Instant, now: Instant) {
         codes[userId] = StoredResetCode(codeHash.copyOf(), expiresAt, failedAttempts = 0, createdAt = now)
@@ -15,4 +19,32 @@ class FakePasswordResetStore : PasswordResetStore {
     }
 
     override suspend fun current(userId: UserId): StoredResetCode? = codes[userId]
+
+    override suspend fun recordFailure(userId: UserId, codeHash: ByteArray, burnAt: Int) {
+        val code = codes[userId]?.takeIf { it.codeHash.contentEquals(codeHash) } ?: return
+        val failed = code.failedAttempts + 1
+        if (failed >= burnAt) {
+            codes.remove(userId)
+        } else {
+            codes[userId] = StoredResetCode(code.codeHash, code.expiresAt, failed, code.createdAt)
+        }
+    }
+
+    override suspend fun resetPassword(
+        userId: UserId,
+        codeHash: ByteArray,
+        maxFailedAttempts: Int,
+        now: Instant,
+        newPasswordHash: String,
+    ): Boolean {
+        val code = codes[userId] ?: return false
+        val usable = code.codeHash.contentEquals(codeHash) &&
+            code.failedAttempts < maxFailedAttempts &&
+            !code.expiresAt.isBefore(now)
+        if (!usable) return false
+        codes.remove(userId)
+        passwords[userId] = newPasswordHash
+        onReset(userId)
+        return true
+    }
 }

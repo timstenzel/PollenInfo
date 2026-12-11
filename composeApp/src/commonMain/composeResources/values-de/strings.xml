@@ -295,8 +295,10 @@
     <string name="error_action_save_feeling">Deine Antwort konnte nicht gespeichert werden.</string>
     <string name="error_action_delete_account">Das Konto konnte nicht gelöscht werden.</string>
     <string name="error_action_send_reset_code">Der Code konnte nicht gesendet werden.</string>
+    <string name="error_action_reset_password">Das Passwort konnte nicht zurückgesetzt werden.</string>
     <string name="error_wrong_password">Das Passwort ist falsch.</string>
     <string name="error_too_many_attempts">Zu viele Versuche. Bitte versuche es später erneut.</string>
+    <string name="error_invalid_reset_code">Der Code ist falsch oder abgelaufen. Prüfe ihn oder fordere einen neuen Code an.</string>
     <string name="account_title_login">Anmelden</string>
     <string name="account_title_register">Konto erstellen</string>
     <string name="account_email_label">E-Mail-Adresse</string>
@@ -312,7 +314,6 @@
     <string name="account_password_shown">Passwort sichtbar</string>
     <string name="account_password_hidden">Passwort verborgen</string>
     <string name="account_forgot_password">Passwort vergessen?</string>
-    <string name="account_no_recovery">Bewahre dein Passwort gut auf: Ein vergessenes Passwort lässt sich nicht zurücksetzen, und das Konto mit seinem Tagebuch ist dann verloren.</string>
     <string name="account_consent">Ich bin einverstanden, dass meine täglichen Antworten zu meinem Befinden in meinem PollenInfo-Konto gespeichert werden.</string>
     <string name="account_switch_to_login">Schon ein Konto? Anmelden</string>
     <string name="account_switch_to_register">Noch kein Konto? Jetzt erstellen</string>
@@ -328,4 +329,9 @@
     <string name="reset_email_intro">Gib die E-Mail-Adresse deines Kontos ein. Wir senden dir einen Code, mit dem du ein neues Passwort wählen kannst.</string>
     <string name="reset_send_code">Code senden</string>
     <string name="reset_code_sent">Falls es für %1$s ein Konto gibt, haben wir einen sechsstelligen Code an diese Adresse gesendet. Der Code ist %2$d Minuten gültig.</string>
+    <string name="reset_code_label">Code</string>
+    <string name="reset_code_hint">Die %1$d Ziffern aus der E-Mail</string>
+    <string name="reset_new_password_label">Neues Passwort</string>
+    <string name="reset_new_confirmation_label">Neues Passwort wiederholen</string>
+    <string name="reset_submit">Passwort zurücksetzen</string>
 </resources>

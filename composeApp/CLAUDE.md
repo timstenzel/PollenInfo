@@ -36,7 +36,7 @@ module. Code moves to `core/<area>` (same `data/`/`domain/` layering) once a sec
 | `measurement` | Reading models, `ReadingAge`, repository, `GetStationMeasurementUseCase` (worst severity, `drivenBy`, display order) |
 | `history` | `HistoryRange`, `StationHistory`/`HistoryDay`, `GET …/history` |
 | `diary` | `Feeling` (with `level`), `DiaryRepository` (`record`, `today`, `entries`), `swissToday(clock)`, `FeelingPromptPreferences` |
-| `session` | `Session`, `SessionRepository` (register/login/requestPasswordReset/logout/deleteAccount/clear), `AccountApiService`, `SessionStorage`, `toSessionAppError()`, `isPlausibleEmail` + `MAX_EMAIL_LENGTH` (account and reset forms) |
+| `session` | `Session`, `SessionRepository` (register/login/requestPasswordReset/resetPassword/logout/deleteAccount/clear; `resetPassword` stores the session as `login` does), `AccountApiService`, `SessionStorage`, `toSessionAppError()`, `isPlausibleEmail` + `MAX_EMAIL_LENGTH` (account and reset forms) |
 | `push` | `PushTokenProvider`, `PushTokenUpdater`, `parseAlarmPayload`, `notificationText`, `wordAlarmNotification` (payload + explicit `AppLanguage` + `NotificationWordsLoader` → text; the iPhone extension's path), `NotificationWordsSnapshot` (all `notification_`/`species_`/`severity_`/`date_` texts of one language, JSON, from `Res.allStringResources`); Android channels + messaging service in `androidMain`; `SharedNotificationLanguage` (App Group), `ExtensionNotificationWords`, `IosPushBridge` (Swift's Firebase Messaging), `IosPushTokenProvider` and `forwardPushAddressChanges` in `iosMain` |
 | `preferences` | `SelectedStationRepository`, `NotificationPermissionPreferences`, `CrashReportingPreferences`, `DeviceRegistrationRepository` |
 | `crashreporting` | `CrashReporter` (platform-bound: `FirebaseCrashReporter` / iOS `IosCrashReporter` over `IosCrashBridge`, Swift's Crashlytics), `CrashReportingSync`; `installKotlinCrashReporting` (CrashKiOS) in `iosMain` |
@@ -86,8 +86,9 @@ get(API_BASE_URL)) }`) so tests point them at a `MockEngine` host.
 - **Every API service calls `HttpResponse.checkSuccess()` before `body()`** (throws
   `HttpStatusException`). Services map their own statuses to typed exceptions first
   (`AlarmApiService`: 400/401/409/404-on-single-alarm; `AccountApiService`: 409 register, 401 login →
-  `InvalidCredentials`, 401 with a session → `SignedOut`, 429 on register/login/delete/reset request →
-  `TooManyAttempts`).
+  `InvalidCredentials`, 401 with a session → `SignedOut`, 400 "Invalid or expired code" on the reset
+  confirm → `InvalidResetCode` (another 400 stays generic), 429 on register/login/delete/both reset
+  calls → `TooManyAttempts`).
 - **UI states carry an `AppError`, never a string.** `Throwable.toAppError()`: any
   `kotlinx.io.IOException` → `Network`, 5xx → `ServerUnavailable`, 404 → `NotFound`, else `Unknown`.
   Feature-specific mappers (`toAlarmAppError()`, `toSessionAppError()`) handle their exceptions and
@@ -95,7 +96,7 @@ get(API_BASE_URL)) }`) so tests point them at a `MockEngine` host.
 - **Screens word errors** with `core/ui/error/AppErrorText.kt`: `AppError.message(context)` /
   `loadMessage(context)`; the pure `AppError.text(context)` → `ErrorText(action, reason)` is tested in
   `AppErrorTextTest`. `ErrorContext` is `LOAD` or an action (`SAVE_ALARM`, `REGISTER`, `LOGIN`,
-  `SAVE_FEELING`, `DELETE_ACCOUNT`, `SEND_RESET_CODE`, …) that prefixes "Couldn't …". No exception
+  `SAVE_FEELING`, `DELETE_ACCOUNT`, `SEND_RESET_CODE`, `RESET_PASSWORD`, …) that prefixes "Couldn't …". No exception
   text, host or status ever reaches a screen.
 
 ## UI state and events
@@ -112,7 +113,9 @@ get(API_BASE_URL)) }`) so tests point them at a `MockEngine` host.
   field changes are ignored while saving, and a save sends the form as it was when tapped.
 - **Typed text lives in a `TextFieldState` owned by the ViewModel** (the state-based text field;
   the `value`/`onValueChange` ones are deprecated since Compose 1.13): `AccountViewModel.email`/
-  `password`/`confirmation`, `DeleteAccountViewModel.password`. The ViewModel follows the text with
+  `password`/`confirmation`, `ResetPasswordViewModel.email`/`code`/`password`/`confirmation`,
+  `DeleteAccountViewModel.password`. What may be typed at all is a `MeadowTextField(inputTransformation = …)`
+  (the reset code: digits only, `maxLengthReject(6)`). The ViewModel follows the text with
   `snapshotFlow` (into `AccountFormState`, clearing the error on each edit), reads the fields' text
   itself when the user submits, and fills or clears them with `setTextAndPlaceCursorAtEnd`/`clearText`.
   While saving, the fields are `readOnly`. Tests type with `commonTest`'s `TextFieldState.type(text)`
@@ -304,7 +307,8 @@ the compat one (see `libs.versions.toml`).
 - **No hard-coded text.** Review with
   `grep -rnE '"[A-Z][a-z]+( [a-z]+)+' composeApp/src/commonMain composeApp/src/androidMain composeApp/src/iosMain --include='*.kt'`
   (ignoring comments and `feature/example`). Allowed hits only: exception messages
-  (`HttpStatusException`, `AlarmFailures.kt`, `SessionFailures.kt`, `AlarmApiService` fallback, the
+  (`HttpStatusException`, `AlarmFailures.kt`, `SessionFailures.kt`, `AlarmApiService` fallback, `AccountApiService`'s `INVALID_RESET_CODE` (the
+  backend's `{error}` it matches, never shown), the
   activity `error(...)` in `NotificationPermissionController.android.kt`, the iOS storage
   `requireNotNull`s in `PlatformModule.ios.kt`), log lines (`PollenFirebaseMessagingService`,
   `AndroidCredentialStore`) and the

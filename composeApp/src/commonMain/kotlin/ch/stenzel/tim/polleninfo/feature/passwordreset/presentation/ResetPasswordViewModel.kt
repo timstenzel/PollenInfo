@@ -4,15 +4,20 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ch.stenzel.tim.polleninfo.core.credentials.CredentialStore
 import ch.stenzel.tim.polleninfo.core.result.Result
 import ch.stenzel.tim.polleninfo.core.session.domain.model.toSessionAppError
 import ch.stenzel.tim.polleninfo.core.session.domain.repository.SessionRepository
 import ch.stenzel.tim.polleninfo.feature.passwordreset.domain.model.ResetPasswordFormState
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Resetting a forgotten password. Opens on the email step with [initialEmail] — what the log-in form
@@ -20,27 +25,40 @@ import kotlinx.coroutines.launch
  * says that a code was sent if the address has an account (the backend never tells which). A
  * failure keeps the email step and shows its error.
  *
- * The typed email lives in [email], which the screen's field edits; it reaches the form through
- * `snapshotFlow`, and every edit clears the last error. The field is read-only while sending.
+ * On the code step the user types the emailed code and a new password twice; "Reset password" sets
+ * it, and the repository stores the new session exactly as after a log-in. The phone's password
+ * manager ([CredentialStore]) is then offered the new password, and [ResetPasswordEvent.Done] follows
+ * once, whatever the user answers. A failure keeps the code step and shows its error.
+ *
+ * The typed text lives in [email], [code], [password] and [confirmation], which the screen's fields
+ * edit; it reaches the form through `snapshotFlow`, and every edit clears the last error. The fields
+ * are read-only while a request runs.
  */
 class ResetPasswordViewModel(
     initialEmail: String?,
     private val sessionRepository: SessionRepository,
+    private val credentialStore: CredentialStore,
 ) : ViewModel() {
 
     val email = TextFieldState(initialEmail.orEmpty())
+    val code = TextFieldState()
+    val password = TextFieldState()
+    val confirmation = TextFieldState()
 
     private val _uiState = MutableStateFlow(ResetPasswordUiState(ResetPasswordFormState(email = initialEmail.orEmpty())))
     val uiState: StateFlow<ResetPasswordUiState> = _uiState.asStateFlow()
 
+    private val _events = Channel<ResetPasswordEvent>(Channel.BUFFERED)
+    val events: Flow<ResetPasswordEvent> = _events.receiveAsFlow()
+
     init {
         viewModelScope.launch {
-            snapshotFlow { email.text.toString() }.collect { text ->
+            snapshotFlow { currentText() }.collect { text ->
                 _uiState.update { state ->
-                    val form = state.form.withEmail(text)
+                    val form = state.form.withText(text)
                     when {
                         form == state.form -> state
-                        state.isSending -> state.copy(form = form)
+                        state.isBusy -> state.copy(form = form)
                         else -> state.copy(form = form, error = null)
                     }
                 }
@@ -50,8 +68,8 @@ class ResetPasswordViewModel(
 
     /** Ignored unless an address could be one and nothing is being sent yet. */
     fun sendCode() {
-        // The field's text now, not the form's last copy of it, which `snapshotFlow` may not have updated yet.
-        val form = _uiState.value.form.withEmail(email.text.toString())
+        // The fields' text now, not the form's last copy of it, which `snapshotFlow` may not have updated yet.
+        val form = _uiState.value.form.withText(currentText())
         if (!_uiState.value.copy(form = form).canSendCode) return
 
         val address = form.email.trim()
@@ -67,4 +85,55 @@ class ResetPasswordViewModel(
             }
         }
     }
+
+    /** Only what is shown changes, so it is allowed while resetting and keeps the error. */
+    fun onPasswordVisibilityToggled() = _uiState.update { it.copy(form = it.form.togglePasswordVisible()) }
+
+    fun onConfirmationVisibilityToggled() =
+        _uiState.update { it.copy(form = it.form.toggleConfirmationVisible()) }
+
+    /** Ignored unless the code step can be sent and nothing is being sent yet. */
+    fun reset() {
+        val form = _uiState.value.form.withText(currentText())
+        val state = _uiState.value.copy(form = form)
+        val address = state.sentTo
+        if (!state.canReset || address == null) return
+
+        _uiState.update { it.copy(form = form, isResetting = true, error = null) }
+        viewModelScope.launch {
+            when (val result = sessionRepository.resetPassword(address, form.code, form.password)) {
+                is Result.Success -> {
+                    saveLogin(address, form.password)
+                    _events.send(ResetPasswordEvent.Done)
+                }
+                is Result.Failure -> _uiState.update {
+                    it.copy(isResetting = false, error = result.exception.toSessionAppError())
+                }
+            }
+        }
+    }
+
+    /** The store promises never to throw; should one break that, the user is still logged in and leaves. */
+    private suspend fun saveLogin(email: String, password: String) {
+        try {
+            credentialStore.save(email, password)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Nothing to show: saving was only an offer.
+        }
+    }
+
+    private val ResetPasswordUiState.isBusy: Boolean get() = isSending || isResetting
+
+    private fun currentText() =
+        FormText(email.text.toString(), code.text.toString(), password.text.toString(), confirmation.text.toString())
+
+    private fun ResetPasswordFormState.withText(text: FormText) =
+        withEmail(text.email).withCode(text.code).withPassword(text.password).withConfirmation(text.confirmation)
+}
+
+/** What the four fields hold at one moment. Kept out of logs: nothing typed is printed. */
+private data class FormText(val email: String, val code: String, val password: String, val confirmation: String) {
+    override fun toString() = "FormText"
 }

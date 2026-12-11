@@ -13,7 +13,7 @@ val testSession = Session(token = "session-token-1", email = "tim@example.com")
 
 /**
  * In-memory [SessionRepository]: a settable [current] session, gates to hold a registration or a
- * login, a reset request or a deletion in flight and scripted results. A successful registration or login logs in;
+ * login, a reset request, a reset or a deletion in flight and scripted results. A successful registration, login or reset logs in;
  * [logout] logs out and counts the calls; a successful [deleteAccount] logs out.
  */
 class FakeSessionRepository(initial: Session? = null) : SessionRepository {
@@ -67,6 +67,20 @@ class FakeSessionRepository(initial: Session? = null) : SessionRepository {
         resetRequests += email
         resetRequestGate?.await()
         return resetRequestResult
+    }
+
+    var resetResult: Result<Unit> = Result.Success(Unit)
+    var resetGate: CompletableDeferred<Unit>? = null
+
+    /** Every reset asked for, as email, code and new password. */
+    val resets = mutableListOf<Triple<String, String, String>>()
+
+    override suspend fun resetPassword(email: String, code: String, newPassword: String): Result<Unit> {
+        resets += Triple(email, code, newPassword)
+        resetGate?.await()
+        return resetResult.also {
+            if (it is Result.Success) _session.value = Session(token = "reset-token", email = email)
+        }
     }
 
     var logoutCount = 0

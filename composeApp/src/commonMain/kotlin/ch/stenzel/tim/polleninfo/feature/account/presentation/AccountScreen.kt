@@ -56,7 +56,6 @@ import ch.stenzel.tim.polleninfo.resources.account_email_label
 import ch.stenzel.tim.polleninfo.resources.account_forgot_password
 import ch.stenzel.tim.polleninfo.resources.account_hide_confirmation
 import ch.stenzel.tim.polleninfo.resources.account_hide_password
-import ch.stenzel.tim.polleninfo.resources.account_no_recovery
 import ch.stenzel.tim.polleninfo.resources.account_password_hint
 import ch.stenzel.tim.polleninfo.resources.account_password_label
 import ch.stenzel.tim.polleninfo.resources.account_password_too_long
@@ -79,8 +78,7 @@ import org.koin.core.parameter.parametersOf
  * leaves logged in ([onDone] for both).
  *
  * Logging in asks for the email and the password. Registration asks for the email, the password
- * twice (each field with its own show/hide button), the consent to storing the diary, and says
- * plainly that a forgotten password cannot be recovered.
+ * twice (each field with its own show/hide button) and the consent to storing the diary.
  *
  * Under the log-in form's password, "Forgot password?" opens the password reset with the email typed
  * so far ([onForgotPassword]).
@@ -211,7 +209,7 @@ private fun AccountForm(uiState: AccountUiState, viewModel: AccountViewModel) {
     }
 }
 
-/** What only registration asks for: the password again, the warning and the consent. */
+/** What only registration asks for: the password again and the consent. */
 @Composable
 private fun RegisterFields(uiState: AccountUiState, viewModel: AccountViewModel) {
     val form = uiState.form
@@ -229,8 +227,6 @@ private fun RegisterFields(uiState: AccountUiState, viewModel: AccountViewModel)
         imeAction = ImeAction.Done,
         contentType = ContentType.NewPassword,
     )
-    // A caution rather than a problem, so without the warning sign.
-    Banner(text = stringResource(Res.string.account_no_recovery), icon = null, modifier = Modifier.fillMaxWidth())
     // One toggleable focus stop: the checkbox and its sentence are read and switched together.
     Row(
         verticalAlignment = Alignment.Top,

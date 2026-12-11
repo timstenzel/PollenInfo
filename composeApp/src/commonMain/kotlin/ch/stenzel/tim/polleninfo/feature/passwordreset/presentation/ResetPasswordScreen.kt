@@ -9,12 +9,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.maxLengthReject
+import androidx.compose.foundation.text.input.then
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -34,14 +38,30 @@ import ch.stenzel.tim.polleninfo.core.ui.field.MeadowTextField
 import ch.stenzel.tim.polleninfo.core.ui.layout.KeyBadge
 import ch.stenzel.tim.polleninfo.core.ui.layout.ScreenFrame
 import ch.stenzel.tim.polleninfo.core.ui.layout.ScreenHeader
+import ch.stenzel.tim.polleninfo.core.ui.password.PasswordField
 import ch.stenzel.tim.polleninfo.core.ui.status.Banner
+import ch.stenzel.tim.polleninfo.feature.account.domain.model.MAX_PASSWORD_LENGTH
+import ch.stenzel.tim.polleninfo.feature.account.domain.model.MIN_PASSWORD_LENGTH
+import ch.stenzel.tim.polleninfo.feature.passwordreset.domain.model.RESET_CODE_LENGTH
 import ch.stenzel.tim.polleninfo.feature.passwordreset.domain.model.RESET_CODE_VALIDITY_MINUTES
 import ch.stenzel.tim.polleninfo.feature.passwordreset.domain.model.ResetStep
 import ch.stenzel.tim.polleninfo.resources.Res
 import ch.stenzel.tim.polleninfo.resources.account_email_label
+import ch.stenzel.tim.polleninfo.resources.account_hide_confirmation
+import ch.stenzel.tim.polleninfo.resources.account_hide_password
+import ch.stenzel.tim.polleninfo.resources.account_password_hint
+import ch.stenzel.tim.polleninfo.resources.account_password_too_long
+import ch.stenzel.tim.polleninfo.resources.account_passwords_mismatch
+import ch.stenzel.tim.polleninfo.resources.account_show_confirmation
+import ch.stenzel.tim.polleninfo.resources.account_show_password
+import ch.stenzel.tim.polleninfo.resources.reset_code_hint
+import ch.stenzel.tim.polleninfo.resources.reset_code_label
 import ch.stenzel.tim.polleninfo.resources.reset_code_sent
 import ch.stenzel.tim.polleninfo.resources.reset_email_intro
+import ch.stenzel.tim.polleninfo.resources.reset_new_confirmation_label
+import ch.stenzel.tim.polleninfo.resources.reset_new_password_label
 import ch.stenzel.tim.polleninfo.resources.reset_send_code
+import ch.stenzel.tim.polleninfo.resources.reset_submit
 import ch.stenzel.tim.polleninfo.resources.reset_title
 import ch.stenzel.tim.polleninfo.resources.settings_section_account
 import org.jetbrains.compose.resources.stringResource
@@ -53,15 +73,25 @@ import org.koin.core.parameter.parametersOf
  * typed there. Not a tab, so the bottom bar is hidden; back leaves it ([onBack]).
  *
  * The email step asks for the address and sends the code; the code step then says — the same way
- * for every address — that a code was sent if an account exists, and for how long it is valid.
+ * for every address — that a code was sent if an account exists, and for how long it is valid —
+ * and takes the code with a new password typed twice. A successful reset leaves logged in ([onDone]).
  */
 @Composable
 fun ResetPasswordScreen(
     initialEmail: String?,
     onBack: () -> Unit,
+    onDone: () -> Unit,
     viewModel: ResetPasswordViewModel = koinViewModel(parameters = { parametersOf(initialEmail) }),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                ResetPasswordEvent.Done -> onDone()
+            }
+        }
+    }
 
     ScreenFrame(onBack = onBack) { contentPadding ->
         Column(
@@ -78,7 +108,7 @@ fun ResetPasswordScreen(
             )
             when (uiState.form.step) {
                 ResetStep.EMAIL -> EmailStep(uiState, viewModel)
-                ResetStep.CODE -> CodeStep(uiState)
+                ResetStep.CODE -> CodeStep(uiState, viewModel)
             }
         }
     }
@@ -100,14 +130,7 @@ private fun EmailStep(uiState: ResetPasswordUiState, viewModel: ResetPasswordVie
             ),
             modifier = Modifier.semantics { contentType = ContentType.EmailAddress + ContentType.Username },
         )
-        uiState.error?.let { error ->
-            Banner(
-                text = error.message(ErrorContext.SEND_RESET_CODE),
-                icon = Icons.Default.ErrorOutline,
-                iconTint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-            )
-        }
+        uiState.error?.let { ErrorBanner(it.message(ErrorContext.SEND_RESET_CODE)) }
     }
     Spacer(Modifier.height(24.dp))
     PillButton(
@@ -121,13 +144,104 @@ private fun EmailStep(uiState: ResetPasswordUiState, viewModel: ResetPasswordVie
     }
 }
 
-/** What happened, in the words used for every address: a code was sent if an account exists. */
+/**
+ * What happened, in the words used for every address — a code was sent if an account exists — then
+ * the code, the new password twice, any error, and "Reset password".
+ *
+ * The address stays as a read-only user-name field above the code: iOS's password autofill saves a
+ * new password only paired with the user name it sees on the screen.
+ */
 @Composable
-private fun CodeStep(uiState: ResetPasswordUiState) {
+private fun CodeStep(uiState: ResetPasswordUiState, viewModel: ResetPasswordViewModel) {
+    val form = uiState.form
+    val readOnly = uiState.isResetting
     Intro(
         stringResource(Res.string.reset_code_sent, uiState.sentTo.orEmpty(), RESET_CODE_VALIDITY_MINUTES),
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
+    Column(verticalArrangement = Arrangement.spacedBy(FIELD_GAP)) {
+        MeadowTextField(
+            state = viewModel.email,
+            label = stringResource(Res.string.account_email_label),
+            readOnly = true,
+            modifier = Modifier.semantics { contentType = ContentType.EmailAddress + ContentType.Username },
+        )
+        MeadowTextField(
+            state = viewModel.code,
+            label = stringResource(Res.string.reset_code_label),
+            readOnly = readOnly,
+            // A neutral hint while it is incomplete: an error would flash at every digit typed.
+            supportingText = if (form.code.isNotEmpty() && !form.isCodeComplete) {
+                stringResource(Res.string.reset_code_hint, RESET_CODE_LENGTH)
+            } else {
+                null
+            },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.NumberPassword,
+                imeAction = ImeAction.Next,
+                autoCorrectEnabled = false,
+            ),
+            inputTransformation = CodeInput,
+            modifier = Modifier.semantics { contentType = ContentType.SmsOtpCode },
+        )
+        PasswordField(
+            state = viewModel.password,
+            label = Res.string.reset_new_password_label,
+            visible = form.passwordVisible,
+            onToggleVisible = viewModel::onPasswordVisibilityToggled,
+            showLabel = Res.string.account_show_password,
+            hideLabel = Res.string.account_hide_password,
+            readOnly = readOnly,
+            isError = form.passwordTooLong,
+            supportingText = if (form.passwordTooLong) {
+                stringResource(Res.string.account_password_too_long, MAX_PASSWORD_LENGTH)
+            } else {
+                stringResource(Res.string.account_password_hint, MIN_PASSWORD_LENGTH)
+            },
+            imeAction = ImeAction.Next,
+            contentType = ContentType.NewPassword,
+        )
+        PasswordField(
+            state = viewModel.confirmation,
+            label = Res.string.reset_new_confirmation_label,
+            visible = form.confirmationVisible,
+            onToggleVisible = viewModel::onConfirmationVisibilityToggled,
+            showLabel = Res.string.account_show_confirmation,
+            hideLabel = Res.string.account_hide_confirmation,
+            readOnly = readOnly,
+            isError = form.passwordsMismatch,
+            supportingText = if (form.passwordsMismatch) stringResource(Res.string.account_passwords_mismatch) else null,
+            imeAction = ImeAction.Done,
+            contentType = ContentType.NewPassword,
+        )
+        uiState.error?.let { ErrorBanner(it.message(ErrorContext.RESET_PASSWORD)) }
+    }
+    Spacer(Modifier.height(24.dp))
+    PillButton(
+        onClick = viewModel::reset,
+        style = PillButtonStyle.Primary,
+        enabled = uiState.canReset,
+        busy = uiState.isResetting,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(stringResource(Res.string.reset_submit))
+    }
+}
+
+/** A failed request, said once when it appears, as on the Account screen. */
+@Composable
+private fun ErrorBanner(text: String) {
+    Banner(
+        text = text,
+        icon = Icons.Default.ErrorOutline,
+        iconTint = MaterialTheme.colorScheme.error,
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+/** Digits only, at most [RESET_CODE_LENGTH]: anything else typed or pasted is refused as a whole. */
+private val CodeInput = InputTransformation.maxLengthReject(RESET_CODE_LENGTH).then {
+    if (asCharSequence().any { it !in '0'..'9' }) revertAllChanges()
 }
 
 @Composable

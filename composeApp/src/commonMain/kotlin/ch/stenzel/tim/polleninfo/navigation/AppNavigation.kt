@@ -123,6 +123,9 @@ private fun AppNavHost(
             ResetPasswordScreen(
                 initialEmail = entry.toRoute<Screen.ResetPassword>().email,
                 onBack = { navController.popBackStack() },
+                // Logged in: the log-in form has done its job too, so both close and the screen
+                // that asked for the login (e.g. the Diary) shows logged in.
+                onDone = { navController.popBackStack<Screen.Account>(inclusive = true) },
             )
         }
 
