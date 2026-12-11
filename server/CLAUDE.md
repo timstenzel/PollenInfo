@@ -52,7 +52,7 @@ own hourly bands would be guesswork). History uses daily means, so it doesn't sk
   `ALARM_ZONE` aliases it so `pollen/` never imports `alarm/`.
 - Packages: `config/`, `plugins/`, `pollen/{domain,upstream,measurement,history,model}`,
   `alarm/{domain,store,push,scheduler,model}`, `account/{domain,store,model}`, `email/` (`EmailSender`,
-  `EmailMessage`, `LoggingEmailSender`). Migrations in
+  `EmailMessage`, `SmtpEmailSender`, `LoggingEmailSender`, `emailSender(config)` wiring). Migrations in
   `server/src/main/resources/db/migration/`.
 
 ## REST API
@@ -200,8 +200,15 @@ throws on non-2xx) → `upstream/PollenCsvParser` → `measurement/TtlCache` →
   `ResetEmailTemplatesTest` guards them. Same style as the app: de "du" and "ss" (never "ß"), fr
   "vous" with U+202F before `:`, it "Lei".
   `EmailMessage.toString` prints neither field (the subject carries the code).
-- **`LoggingEmailSender` is development only**: it logs the subject (with the code), never the
-  address. Until SMTP is wired it is used in every environment (temporary, password-reset task 05).
+- **Email delivery** (`email/EmailWiring.kt` `emailSender(config)`, modelled on `pushSender`):
+  `SmtpEmailSender` when `ServerConfig.smtp` is set — Angus Mail (Jakarta Mail), STARTTLS
+  **required** (no plaintext fallback), 10 s connect/read/write timeouts, plain UTF-8 text from
+  `PollenInfo <MAIL_FROM>`, on `Dispatchers.IO`; plain SMTP so the provider (Brevo) is configuration
+  only; no automated test (thin adapter, checked by hand through Brevo). Without SMTP settings —
+  **development only**, production cannot load — `LoggingEmailSender` with a startup warning: it logs
+  the subject (with the code), never the address. `PasswordResetFlowLoggingTest` runs a whole reset
+  against a production config (real `SmtpEmailSender`, refused connection) and asserts no address,
+  code, password, token or SMTP key reaches the log.
 - **Accepted limitations**: no email verification (a mistyped address cannot be reset); registration
   reveals whether an email exists (`409`), login doesn't; the reset request's response time may
   reveal an account (an email is sent only for one); an answer tapped while logged out is not kept
@@ -243,10 +250,16 @@ throws on non-2xx) → `upstream/PollenCsvParser` → `measurement/TtlCache` →
 | `FCM_CREDENTIALS` | unset → `LoggingPushSender` | required, readable |
 | `RATE_LIMIT_REGISTER_PER_HOUR` / `_DEVICE_PER_MINUTE` / `_POLLEN_PER_MINUTE` / `_ACCOUNT_PER_HOUR` / `_USER_PER_MINUTE` | 5 / 60 / 120 / 10 / 60 | optional, whole number > 0 |
 | `TRUSTED_PROXY` | `false` | `true` by default |
+| `SMTP_HOST` | unset → `LoggingEmailSender` | required (`smtp-relay.brevo.com` in `deploy/compose.yaml`) |
+| `SMTP_PORT` | `587` | optional, 1–65535, default `587` |
+| `SMTP_USER` | required once `SMTP_HOST` is set | required (`deploy/.env`) |
+| `SMTP_PASSWORD_FILE` | required once `SMTP_HOST` is set; readable, non-empty | required, readable, non-empty (the Brevo SMTP key) |
+| `MAIL_FROM` | `noreply@polleninfo.ch` | optional, same default |
 
 Passwords only from files (trimmed), never variables; `DatabaseConfig.toString` omits them.
 `deploy/dev-secrets/` is committed on purpose (`ServerConfigTest` checks it matches
-`ServerConfig.DEV_*_PASSWORD`). A configured but unreadable `FCM_CREDENTIALS` fails in development too.
+`ServerConfig.DEV_*_PASSWORD`). A configured but unreadable `FCM_CREDENTIALS` or `SMTP_PASSWORD_FILE` fails in development too (the
+password file even without `SMTP_HOST`). `SmtpConfig.toString` omits the key.
 
 ## Alarm delivery
 

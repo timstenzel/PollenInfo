@@ -39,6 +39,8 @@ firebaseCrashlyticsPlugin = "3.0.8"
 crashkios = "0.10.1"
 googleAuth = "1.54.0"
 bouncycastle = "1.86"
+# Jakarta Mail implementation: the password-reset emails over SMTP.
+angusMail = "2.0.5"
 # Built for slf4j 2.0, which is what Ktor brings.
 logback = "1.6.5"
 
@@ -123,6 +125,9 @@ google-auth-oauth2 = { module = "com.google.auth:google-auth-library-oauth2-http
 
 # Server accounts — Argon2id password hashing, pure JVM
 bouncycastle-bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+
+# Server email — the password-reset code over SMTP (Brevo), no vendor SDK
+angus-mail = { module = "org.eclipse.angus:angus-mail", version.ref = "angusMail" }
 
 # Firebase (android only) — the FCM token for push notifications
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }

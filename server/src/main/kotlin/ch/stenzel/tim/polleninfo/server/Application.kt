@@ -17,7 +17,7 @@ import ch.stenzel.tim.polleninfo.server.alarm.store.ExposedSchedulerState
 import ch.stenzel.tim.polleninfo.server.alarm.store.PollenInfoDatabase
 import ch.stenzel.tim.polleninfo.server.config.ConfigException
 import ch.stenzel.tim.polleninfo.server.config.ServerConfig
-import ch.stenzel.tim.polleninfo.server.email.LoggingEmailSender
+import ch.stenzel.tim.polleninfo.server.email.emailSender
 import ch.stenzel.tim.polleninfo.server.plugins.configureAccountRouting
 import ch.stenzel.tim.polleninfo.server.plugins.configureAlarmRouting
 import ch.stenzel.tim.polleninfo.server.plugins.configureLogging
@@ -111,9 +111,7 @@ fun Application.module(config: ServerConfig) {
             sessions = sessions,
             resets = resets,
             hasher = hasher,
-            // Development only, in every environment for now: SMTP delivery comes with the
-            // password-reset feature's last task, whose PasswordResetFlowLoggingTest guards production.
-            email = LoggingEmailSender(),
+            email = emailSender(config),
             templates = ResetEmailTemplates(),
             clock = clock,
         ),

@@ -167,26 +167,26 @@ runbook explains the Brevo setup. Nothing about the reset reaches the production
 
 ### Implementation steps
 
-- [ ] Add Eclipse Angus Mail to the version catalog and `:server`.
-- [ ] `ServerConfig`: `SmtpConfig?` from `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_USER`, `SMTP_PASSWORD_FILE`, `MAIL_FROM` (default `noreply@polleninfo.ch`); required in production; a configured but unreadable password file fails in development too; `toString` hides the password.
-- [ ] `SmtpEmailSender` (STARTTLS required, connect/read timeouts, UTF-8 plain text, `Dispatchers.IO`) and the wiring (modelled on `PushWiring`): SMTP when configured, else `LoggingEmailSender` with a startup warning (development only).
-- [ ] `deploy/compose.yaml`: `SMTP_HOST: smtp-relay.brevo.com`, `SMTP_PORT: 587`, `SMTP_USER: ${SMTP_USER:?…}`, `SMTP_PASSWORD_FILE` and the `smtp_password` secret from `${SECRETS_DIR}/server/smtp_password`; `deploy/compose.local.yaml`: `SMTP_USER: local`.
-- [ ] `deploy/install-secrets.sh`: `--smtp-key <file>` and `--fake-smtp-key`, writing `<dir>/server/smtp_password` (uid 10001, `0400`) and re-asserting ownership of an existing one, like the FCM key; `deploy/secrets.example/server/smtp_password` placeholder and its line in `deploy/secrets.example/README.md`.
-- [ ] Docs: `server/CLAUDE.md` Configuration table; `deploy/README.md` Brevo setup (account, sender domain, SPF/DKIM/DMARC at Hostpoint, SMTP key, tracking off), secrets layout, `SMTP_USER` in `deploy/.env`, outbound TCP 587; `README.md` if it lists configuration.
-- [ ] Handover items for the maintainer ("For the reviewer"): add `SMTP_USER=` to `deploy/.env.example` and the server's `deploy/.env` (blocked for the assistant); set up Brevo and the DNS records; install the key with `--smtp-key`; send one real reset and confirm SPF/DKIM/DMARC pass.
-- [ ] `PasswordResetFlowLoggingTest` and the config tests.
+- [x] Add Eclipse Angus Mail to the version catalog and `:server`.
+- [x] `ServerConfig`: `SmtpConfig?` from `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_USER`, `SMTP_PASSWORD_FILE`, `MAIL_FROM` (default `noreply@polleninfo.ch`); required in production; a configured but unreadable password file fails in development too; `toString` hides the password.
+- [x] `SmtpEmailSender` (STARTTLS required, connect/read timeouts, UTF-8 plain text, `Dispatchers.IO`) and the wiring (modelled on `PushWiring`): SMTP when configured, else `LoggingEmailSender` with a startup warning (development only).
+- [x] `deploy/compose.yaml`: `SMTP_HOST: smtp-relay.brevo.com`, `SMTP_PORT: 587`, `SMTP_USER: ${SMTP_USER:?…}`, `SMTP_PASSWORD_FILE` and the `smtp_password` secret from `${SECRETS_DIR}/server/smtp_password`; `deploy/compose.local.yaml`: `SMTP_USER: local`. *(Deviation: compose interpolates `${SMTP_USER:?…}` in `compose.yaml` before merging `compose.local.yaml`, so an override there cannot satisfy it. `SMTP_USER=local` goes on the command line next to `SERVER_TAG=local` instead, documented in `compose.local.yaml` and the runbook; the `:?` stays so a production `.env` without it stops `deploy.sh` before anything is replaced.)*
+- [x] `deploy/install-secrets.sh`: `--smtp-key <file>` and `--fake-smtp-key`, writing `<dir>/server/smtp_password` (uid 10001, `0400`) and re-asserting ownership of an existing one, like the FCM key; `deploy/secrets.example/server/smtp_password` placeholder and its line in `deploy/secrets.example/README.md`.
+- [x] Docs: `server/CLAUDE.md` Configuration table; `deploy/README.md` Brevo setup (account, sender domain, SPF/DKIM/DMARC at Hostpoint, SMTP key, tracking off), secrets layout, `SMTP_USER` in `deploy/.env`, outbound TCP 587; `README.md` if it lists configuration.
+- [x] Handover items for the maintainer ("For the reviewer"): add `SMTP_USER=` to `deploy/.env.example` and the server's `deploy/.env` (blocked for the assistant); set up Brevo and the DNS records; install the key with `--smtp-key`; send one real reset and confirm SPF/DKIM/DMARC pass.
+- [x] `PasswordResetFlowLoggingTest` and the config tests.
 
 ### Acceptance criteria
 
-- [ ] Production without `SMTP_HOST`, `SMTP_USER` or `SMTP_PASSWORD_FILE` fails to load with each missing one named; development without `SMTP_HOST` loads with no SMTP config; an unreadable password file fails in both; an invalid port fails; `SmtpConfig.toString` contains no password (`ServerConfigTest`).
-- [ ] A full request and confirm in production mode logs no email address, code, password or session token (`PasswordResetFlowLoggingTest`).
-- [ ] `docker compose -f deploy/compose.yaml -f deploy/compose.local.yaml config` with `SERVER_TAG=local SECRETS_DIR=./local-secrets` succeeds and shows the SMTP variables and the `smtp_password` secret on the server.
-- [ ] `bash -n deploy/install-secrets.sh` passes and its usage line lists `--smtp-key` and `--fake-smtp-key`.
-- [ ] The runbook's Brevo section names every step from account to DNS records to the secret file, `server/CLAUDE.md`'s Configuration table lists all five variables, and the handover lists the maintainer's manual items.
+- [x] Production without `SMTP_HOST`, `SMTP_USER` or `SMTP_PASSWORD_FILE` fails to load with each missing one named; development without `SMTP_HOST` loads with no SMTP config; an unreadable password file fails in both; an invalid port fails; `SmtpConfig.toString` contains no password (`ServerConfigTest`).
+- [x] A full request and confirm in production mode logs no email address, code, password or session token (`PasswordResetFlowLoggingTest`).
+- [x] `docker compose -f deploy/compose.yaml -f deploy/compose.local.yaml config` with `SERVER_TAG=local SECRETS_DIR=./local-secrets` succeeds and shows the SMTP variables and the `smtp_password` secret on the server. *(Run with `SMTP_USER=local` added, see the compose step's deviation.)*
+- [x] `bash -n deploy/install-secrets.sh` passes and its usage line lists `--smtp-key` and `--fake-smtp-key`.
+- [x] The runbook's Brevo section names every step from account to DNS records to the secret file, `server/CLAUDE.md`'s Configuration table lists all five variables, and the handover lists the maintainer's manual items.
 
 ### Quality gates
 
-- [ ] `./gradlew :server:test` passes (with Docker).
-- [ ] Because the catalog changed: `:composeApp:testAndroidHostTest`, `:composeApp:compileTestKotlinIosSimulatorArm64`, `:composeApp:checkTranslations`, `:androidApp:lintRelease` and `:androidApp:assembleRelease -Ppolleninfo.uploadCrashlyticsMapping=false` pass (no shared or iOS code changes, so the Simulator test and `xcodebuild` are not needed).
-- [ ] `./gradlew :server:installDist` and `docker build -t polleninfo-server:local server` succeed.
-- [ ] No compiler warnings; `./gradlew :server:test --warning-mode all` shows no deprecation other than KGP's `KotlinNativeBundleArtifactsTypes`.
+- [x] `./gradlew :server:test` passes (with Docker).
+- [x] Because the catalog changed: `:composeApp:testAndroidHostTest`, `:composeApp:compileTestKotlinIosSimulatorArm64`, `:composeApp:checkTranslations`, `:androidApp:lintRelease` and `:androidApp:assembleRelease -Ppolleninfo.uploadCrashlyticsMapping=false` pass (no shared or iOS code changes, so the Simulator test and `xcodebuild` are not needed).
+- [x] `./gradlew :server:installDist` and `docker build -t polleninfo-server:local server` succeed.
+- [x] No compiler warnings; `./gradlew :server:test --warning-mode all` shows no deprecation other than KGP's `KotlinNativeBundleArtifactsTypes`.

@@ -9,7 +9,7 @@ import java.nio.file.Path
  *
  * In [Environment.DEVELOPMENT] every value has a default matching `deploy/compose.dev.yaml`, so
  * `./gradlew :server:run` needs no exported variable. In [Environment.PRODUCTION] the database URL,
- * both password files and the FCM key are mandatory, and a missing or unreadable one stops the
+ * both password files, the FCM key and the SMTP settings are mandatory, and a missing or unreadable one stops the
  * server before it opens a port — with every problem named at once, not the first one found.
  */
 data class ServerConfig(
@@ -24,6 +24,11 @@ data class ServerConfig(
      * nothing but its own proxy can reach may trust it, or every caller could pick its own bucket.
      */
     val trustedProxy: Boolean = false,
+    /**
+     * Where the password-reset emails go out; always set in production. `null` only in development,
+     * where the emails are logged instead of sent.
+     */
+    val smtp: SmtpConfig? = null,
 ) {
 
     enum class Environment { PRODUCTION, DEVELOPMENT }
@@ -43,10 +48,19 @@ data class ServerConfig(
         const val RATE_LIMIT_ACCOUNT_PER_HOUR = "RATE_LIMIT_ACCOUNT_PER_HOUR"
         const val RATE_LIMIT_USER_PER_MINUTE = "RATE_LIMIT_USER_PER_MINUTE"
         const val TRUSTED_PROXY = "TRUSTED_PROXY"
+        const val SMTP_HOST = "SMTP_HOST"
+        const val SMTP_PORT = "SMTP_PORT"
+        const val SMTP_USER = "SMTP_USER"
+        const val SMTP_PASSWORD_FILE = "SMTP_PASSWORD_FILE"
+        const val MAIL_FROM = "MAIL_FROM"
 
         const val DEFAULT_PORT = 8080
         const val DEFAULT_OWNER_USER = "polleninfo_owner"
         const val DEFAULT_APP_USER = "polleninfo_app"
+
+        /** The submission port with STARTTLS, which the server insists on. */
+        const val DEFAULT_SMTP_PORT = 587
+        const val DEFAULT_MAIL_FROM = "noreply@polleninfo.ch"
 
         /** The development database of `deploy/compose.dev.yaml`. */
         const val DEV_DB_URL = "jdbc:postgresql://localhost:5432/polleninfo"
@@ -127,6 +141,8 @@ data class ServerConfig(
                 }
             }
 
+            val smtp = smtp(::value, readFile, production, problems)
+
             /** A positive whole number from [variable], or [default] when it is not set. */
             fun limit(variable: String, default: Int): Int = when (val text = value(variable)) {
                 null -> default
@@ -157,7 +173,60 @@ data class ServerConfig(
             }
 
             if (problems.isNotEmpty()) throw ConfigException(problems)
-            return ServerConfig(environment, port, database, fcmCredentialsPath, rateLimits, trustedProxy)
+            return ServerConfig(environment, port, database, fcmCredentialsPath, rateLimits, trustedProxy, smtp)
+        }
+
+        /**
+         * The SMTP settings, or `null` when [SMTP_HOST] is not set in development. Once a host is
+         * set — and always in production — the user and a readable, non-empty password file are
+         * required: a server that silently logged instead of sending would look healthy while
+         * delivering nothing.
+         */
+        private fun smtp(
+            value: (String) -> String?,
+            readFile: (Path) -> String?,
+            production: Boolean,
+            problems: MutableList<String>,
+        ): SmtpConfig? {
+            val host = value(SMTP_HOST)
+            if (host == null && !production) {
+                // A password file named without a host is still checked, so a typo shows at once.
+                value(SMTP_PASSWORD_FILE)?.let { path ->
+                    if (readFile(Path.of(path)).isNullOrBlank()) {
+                        problems += "$SMTP_PASSWORD_FILE names $path, which cannot be read or is empty"
+                    }
+                }
+                return null
+            }
+            if (host == null) problems += "$SMTP_HOST is not set"
+
+            val port = when (val text = value(SMTP_PORT)) {
+                null -> DEFAULT_SMTP_PORT
+                else -> text.toIntOrNull()?.takeIf { it in 1..65_535 } ?: run {
+                    problems += "$SMTP_PORT must be a port number between 1 and 65535, not '$text'"
+                    DEFAULT_SMTP_PORT
+                }
+            }
+            val user = value(SMTP_USER)
+            if (user == null) problems += "$SMTP_USER is not set"
+
+            val password = when (val path = value(SMTP_PASSWORD_FILE)) {
+                null -> {
+                    problems += "$SMTP_PASSWORD_FILE is not set"
+                    ""
+                }
+                else -> readFile(Path.of(path))?.trim().orEmpty().also {
+                    if (it.isEmpty()) problems += "$SMTP_PASSWORD_FILE names $path, which cannot be read or is empty"
+                }
+            }
+
+            return SmtpConfig(
+                host = host.orEmpty(),
+                port = port,
+                user = user.orEmpty(),
+                password = password,
+                from = value(MAIL_FROM) ?: DEFAULT_MAIL_FROM,
+            )
         }
 
         /** The [load] file reader for real files: `null` for one that is missing or unreadable. */
@@ -210,6 +279,21 @@ data class DatabaseConfig(
 ) {
     /** Never prints the passwords, so a logged config leaks nothing. */
     override fun toString() = "DatabaseConfig(url=$url, ownerUser=$ownerUser, appUser=$appUser)"
+}
+
+/**
+ * The SMTP server the password-reset emails are handed to (Brevo's relay in production), the login
+ * for it and the sender address. The connection always needs STARTTLS.
+ */
+data class SmtpConfig(
+    val host: String,
+    val port: Int,
+    val user: String,
+    val password: String,
+    val from: String,
+) {
+    /** Never prints the password (the SMTP key), so a logged config leaks nothing. */
+    override fun toString() = "SmtpConfig(host=$host, port=$port, user=$user, from=$from)"
 }
 
 /** The configuration cannot be used; [problems] lists every reason. */
