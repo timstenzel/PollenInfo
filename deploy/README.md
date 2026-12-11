@@ -245,6 +245,11 @@ exception's class only.
    an account. The email arrives within a minute, in the app's language, with the code in subject and
    body and no link. In the received message's headers, `Authentication-Results` shows `spf=pass`,
    `dkim=pass` and `dmarc=pass` for `polleninfo.ch`; Brevo's transactional log lists it as delivered.
+   **Brevo accepts every email over SMTP first and checks the sender afterwards**, so a refusal
+   ("Sending has been rejected because the sender you used is not valid") appears only in Brevo's
+   log, never in the server's. If the log entry's "Sender (From)" is empty or not
+   `noreply@polleninfo.ch`, the server sent a wrong From; if it is right, verify the sender and the
+   domain in Brevo.
 
 To rotate the key: generate a new one in Brevo, install it with `--smtp-key`, recreate the server
 (`docker compose up -d --force-recreate server` — the script replaces the file, and a restart would
