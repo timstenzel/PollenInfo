@@ -1,0 +1,190 @@
+# Tasks: password-reset
+
+Requirements: `requirements.md` in this folder. Tasks are numbered in implementation order; each
+depends on the ones before it. Tasks 02–04 build the app UI from the frames approved in task 01.
+
+Manual checks against a local dev server: start it with a higher `RATE_LIMIT_ACCOUNT_PER_HOUR`
+(e.g. `100`), since reset, log-in and registration share one bucket of 10 per hour per address.
+
+## Task [01-figma-reset-design]
+
+Draw the password-reset flow in the redesign Figma file (file `naeELzkiFSdMuXsnmZVKnW`, page
+"Screens", light row and dark row) before any app UI is built, so the maintainer can approve it:
+the reset screen's email step, code step and error state, the "Forgot password?" button on the
+log-in frames, and the registration frames without the no-recovery warning. Built only from the
+existing components, text styles and the Light/Dark colour collections. Tasks 02–04 start only after
+the maintainer has approved these frames.
+
+### Implementation steps
+
+- [ ] Load the `figma:figma-use` skill, open a session on the file, and inspect the existing Account (log-in and registration) frames, components and colour collections.
+- [ ] Add "Reset password · Email · Light/Dark": title, intro text, email field (pre-filled), "Send code" primary button, back navigation.
+- [ ] Add "Reset password · Code · Light/Dark": neutral "code sent if an account exists, valid for 15 minutes" text with the address, six-digit code field, new password and confirmation fields, "Reset password" primary button, "Send new code" with a running countdown (disabled look), "Change email" link.
+- [ ] Add "Reset password · Error · Light/Dark": the code step with the red error `Banner` "invalid or expired code".
+- [ ] Add the "Forgot password?" text button under the password field in the log-in frames (light and dark).
+- [ ] Remove the no-recovery banner from the registration frames (light and dark) and close the gap.
+- [ ] Run a check script over the new and changed frames (variable-bound paints, text styles, instances of existing components only).
+- [ ] Show screenshots of all new and changed frames to the maintainer and record the approval as a line `Approved by the maintainer on <date>` directly under this task's heading.
+
+### Acceptance criteria
+
+- [ ] The "Screens" page holds "Reset password · Email", "Reset password · Code" and "Reset password · Error", each in light (light row) and dark (dark row).
+- [ ] The check script reports every fill, stroke and text in the new frames bound to a variable of the Light or Dark collection and to a project text style (no raw hex colours, no unstyled text).
+- [ ] The log-in frames (light and dark) show "Forgot password?" under the password field; the registration frames (light and dark) contain no no-recovery banner.
+- [ ] The approval line is present under this task's heading.
+
+### Quality gates
+
+- [ ] The check script finds no new local or detached component; the new frames use instances of existing components.
+- [ ] Screenshots of every new or changed frame are included in the report to the maintainer.
+
+## Task [02-request-reset-code]
+
+A logged-out user taps "Forgot password?" on the log-in form, lands on the new reset screen with the
+typed address pre-filled, and requests a code. The server always answers `202`; for a registered
+address it creates a six-digit code (stored only as a hash, valid 15 minutes, replacing any earlier
+code) and sends it through the `EmailSender` in the app's language. In this task only the
+development `LoggingEmailSender` exists and is wired unconditionally — a temporary state until task
+05, whose `PasswordResetFlowLoggingTest` guards production. The app then shows the code step's
+neutral "if an account exists…" message with back navigation; the code and password fields come in
+task 03.
+
+### Implementation steps
+
+- [ ] Server: migration `V3__password_reset.sql` (`add-migration` skill) with `password_reset_codes` and `password_reset_sends`, both cascading from `users`; mirror them in `AccountTables.kt`.
+- [ ] Server: `PasswordResetStore` interface and `ExposedPasswordResetStore` with issuing (replace previous code and record the send) and reading the current code.
+- [ ] Server: new `email/` package with `EmailSender`, `EmailMessage` (`toString` without body) and `LoggingEmailSender` (logs the code, marked development only, never the address); wired in `Application.module`.
+- [ ] Server: `ResetEmailTemplates` with plain-text templates in en/de/fr/it in resources (first line subject with the code; body with the code, 15 minutes, "ignore if not requested", no links), unknown or missing language → en.
+- [ ] Server: `PasswordResetService.request(email, language)` (normalise email, unknown → nothing, 6-digit code from `SecureRandom`, hash, issue, render, send synchronously; a send failure is logged without address or code and swallowed).
+- [ ] Server: `POST /users/password-reset` inside the existing `ACCOUNT_LIMIT` block (`202` always, `400` only for a malformed body), DTO without field printing; `configureAccountRouting` takes the service.
+- [ ] App: an injectable source of the language the UI shows, so `AppLanguage.SYSTEM` resolves to the device language when it is de/fr/it, else `en` (common code via Compose's `Locale.current`, or expect/actual if needed).
+- [ ] App: `AccountApiService.requestPasswordReset` and `SessionRepository.requestPasswordReset(email)` sending email and resolved language; `429` → `TooManyAttemptsException`.
+- [ ] App: `feature/passwordreset` slice (`add-feature-slice` skill): `ResetPasswordFormState`, `ResetPasswordViewModel` (email step → code step on success, errors), `ResetPasswordScreen` per the approved Figma frames, the error `Banner` wrapped as a polite live region like on the Account screen, `Screen.ResetPassword(email)` route without bottom bar.
+- [ ] App: "Forgot password?" text button under the password field in log-in mode only, opening the reset screen with the typed email.
+- [ ] Strings for the button, the email step and the sent message in en/de/fr/it.
+- [ ] Docs: `server/CLAUDE.md` (package list with `email/`, REST row, Accounts reset rules, Persistence tables list, email wording lives on the server, accepted timing limitation); `CLAUDE.md` core rule on push wording gets the note that reset emails are worded on the server; `composeApp/CLAUDE.md` (`SessionRepository` methods, `feature/passwordreset`); `.claude/rules/screens.md` (Account button, new Reset password entry).
+- [ ] Tests listed in the acceptance criteria.
+
+### Acceptance criteria
+
+- [ ] `POST /users/password-reset` answers `202` with the same body for a registered and an unregistered address; only the registered one causes exactly one email, to that address, containing a six-digit code (route test with a recording fake sender).
+- [ ] For each of de, fr, it and en the rendered email's subject contains the code, its body contains the code and "15", and neither contains `http`, `www` or `://` or an unresolved placeholder; a missing or unknown language renders English (template unit test).
+- [ ] The store holds one code per account and a second request replaces the first; the stored hash differs from the code; it expires 15 minutes after issuing; after `UserStore.delete` neither `password_reset_codes` nor `password_reset_sends` has rows for the account (database test with `TestPostgres`; `MigrationTest` covers V3).
+- [ ] A sender that throws still yields `202` and a warning in the log without the address or the code (service test).
+- [ ] The repository sends `de`, `fr` or `it` for that chosen language, the device language for `SYSTEM` when supported, and `en` for `SYSTEM` with an unsupported device language (repository test on `MockEngine` with a fake language source); a `429` maps to too many attempts.
+- [ ] "Forgot password?" appears in log-in mode only and opens the reset screen with the typed address; sending moves to the code step's message, and a `429` or network failure shows its error and stays on the email step (ViewModel tests with fake gates).
+- [ ] On a dev server and the Android emulator, requesting a code for a registered account shows the sent message, prints the code in the server log marked development only and without the address, and the accessibility tree shows a labelled email field and the error banner as a polite live region (`verify-acceptance`: screenshot, log excerpt, accessibility tree).
+
+### Quality gates
+
+- [ ] `./gradlew :server:test` passes (with Docker).
+- [ ] `./gradlew :composeApp:testAndroidHostTest`, `:composeApp:compileTestKotlinIosSimulatorArm64` and `:composeApp:iosSimulatorArm64Test` pass.
+- [ ] If `iosMain` changed: `xcodebuild … -configuration Debug` and `Release` (unsigned, Simulator) build with no new warning.
+- [ ] `./gradlew :composeApp:checkTranslations` and `./gradlew :androidApp:lintRelease` pass.
+- [ ] No compiler warnings (`allWarningsAsErrors`), and the hard-coded-text grep from the `quality-gates` skill finds nothing new.
+
+## Task [03-reset-password-with-code]
+
+The user types the emailed code and a new password with its confirmation, taps "Reset password",
+and is logged in: the server checks the code (15 minutes, at most 5 wrong entries, single use),
+changes the password, ends every session of the account and returns a new session token. The app
+stores the session as after a log-in, offers the new password to the password manager (Android's
+credential manager; iOS autofill through the fields' content types) and closes the reset and Account
+screens. Since a forgotten password can now be reset, the registration form's no-recovery warning is
+removed.
+
+### Implementation steps
+
+- [ ] Server: `PasswordResetService.confirm(email, code, newPassword)` with `ConfirmResult` (`Reset`, `InvalidPassword`, `InvalidCode`): password validated first without consuming an attempt; unknown email, missing, expired, burned or wrong code → `InvalidCode`; a wrong (or non-six-digit) code increments the attempts atomically and the 5th wrong one deletes the code; a correct code sets the new Argon2id hash, deletes all sessions and the code in one transaction, then creates a session.
+- [ ] Server: the store methods this needs (atomic failure count, delete, password change with session removal in one transaction).
+- [ ] Server: `POST /users/password-reset/confirm` inside `ACCOUNT_LIMIT` (`201 {sessionToken}`, `400` with the validation message or "Invalid or expired code"), DTO without field printing.
+- [ ] App: `AccountApiService.resetPassword` and `SessionRepository.resetPassword(email, code, newPassword)` storing the session; `InvalidResetCodeException` mapped through `toSessionAppError` to a new `AppError` with its text; `429` → `TooManyAttemptsException`.
+- [ ] App: the code step's fields: code (`MeadowTextField`, number keyboard, one-time-code content type), new password and confirmation (`PasswordField` with the new-password content type), the email as a username-content-type field so iOS autofill pairs the new password with the account; validation (exactly six digits, 8–128, confirmation matches); "Reset password"; error banner as a polite live region.
+- [ ] App: success → `CredentialStore.save(email, newPassword)` → `Done` once; navigation pops the reset screen and the Account screen.
+- [ ] App: remove the no-recovery banner from the registration form and `account_no_recovery` from all four `strings.xml`; add the new strings in en/de/fr/it.
+- [ ] Docs: `server/CLAUDE.md` (confirm route, rules, "Accepted limitations" now "no email verification"), `composeApp/CLAUDE.md` if a rule changed, `.claude/rules/screens.md` (no-recovery caution gone, code step, success behaviour), `README.md` features.
+- [ ] Tests listed in the acceptance criteria.
+
+### Acceptance criteria
+
+- [ ] A code is accepted 15 minutes after issuing and refused 15 minutes and one second after; four wrong codes followed by the right one succeed, five wrong codes followed by the right one fail; a used code fails; all of these give the same `400` "Invalid or expired code" (service and route tests with `MutableClock`).
+- [ ] An invalid new password answers `400` with the validation message and leaves the attempt count unchanged (service test).
+- [ ] A successful confirm answers `201` with a token that authenticates; every earlier session of the account is refused afterwards; the old password no longer logs in and the new one does (route test over the real stores).
+- [ ] The repository stores the session on `201`, maps `400` to the invalid-code error, `429` to too many attempts, and on a network failure leaves the session unchanged (repository tests on `MockEngine`).
+- [ ] "Reset password" is enabled only with six digits and a valid, matching password (`ResetPasswordFormState` boundaries pinned from both sides); success offers the new credentials to the password manager and emits `Done` once; an invalid code or a network failure shows its error and keeps the user on the code step (ViewModel tests with fake gates).
+- [ ] `account_no_recovery` exists in no `strings.xml`, and an emulator screenshot of the registration form shows no warning.
+- [ ] On a dev server, a reset started from the Diary ends with the Diary logged in on the Android emulator and on the iOS Simulator; the accessibility tree shows labelled code, password and confirmation fields and the one-time-code / new-password content types (`verify-acceptance`: screenshots and accessibility tree on both platforms).
+
+### Quality gates
+
+- [ ] `./gradlew :server:test` passes (with Docker).
+- [ ] `./gradlew :composeApp:testAndroidHostTest`, `:composeApp:compileTestKotlinIosSimulatorArm64` and `:composeApp:iosSimulatorArm64Test` pass.
+- [ ] If `iosMain` or `iosApp` changed: `xcodebuild … -configuration Debug` and `Release` (unsigned, Simulator) build with no new warning.
+- [ ] `./gradlew :composeApp:checkTranslations` and `./gradlew :androidApp:lintRelease` pass.
+- [ ] No compiler warnings, and the hard-coded-text grep finds nothing new.
+
+## Task [04-resend-and-email-limits]
+
+The user can ask for a new code ("Send new code", disabled with a visible 60-second countdown after
+each accepted request) or go back to change the address ("Change email"). The server limits emails
+per account silently — at most one per 60 seconds and five per rolling 24 hours, still answering
+`202` — and the daily scheduler removes expired codes and send records older than 24 hours. Request
+and confirm share the existing per-address `ACCOUNT_LIMIT` bucket with registration and log-in. The
+whole flow is checked in every language and in dark mode.
+
+### Implementation steps
+
+- [ ] Server: per-account limits in `PasswordResetService.request` from the send records (a request exactly 60 s after the last send allowed; a send counts while less than 24 h old); over the limit no new code is issued and the previous one stays valid.
+- [ ] Server: `PasswordResetStore.pruneExpired(now)` and a daily call in `AlarmScheduler` next to `pruneExpiredSessions`, with its own day marker and the same error handling.
+- [ ] App: "Send new code" with a 60-second countdown (remaining seconds in the UI state and in the button's accessible label) and "Change email" back to the email step with the address kept.
+- [ ] Strings for the countdown and the two buttons in en/de/fr/it.
+- [ ] Docs: `server/CLAUDE.md` abuse protection (shared `ACCOUNT_LIMIT`, silent per-account limits) and "Alarm delivery" (four independent prunes), `.claude/rules/screens.md` (resend, change email).
+- [ ] Tests listed in the acceptance criteria.
+
+### Acceptance criteria
+
+- [ ] A second request 59 seconds after a send sends no email and keeps the first code valid; one 60 seconds after sends a new one; with five sends in the last 24 hours a sixth sends nothing, and once the oldest send is 24 hours old a request sends again (service tests with `MutableClock`).
+- [ ] Every over-limit request still answers `202` with the same body; reset requests, confirms, registrations and log-ins from one address share one bucket, so exceeding it answers `429` on the reset routes (route tests with a small `RateLimits`).
+- [ ] Pruning removes codes past their expiry and send records older than 24 hours and keeps the rest (database test); the scheduler runs it once per Swiss day, and a failing reset prune is retried on the next tick without costing that minute's alarms or the session prune (scheduler test).
+- [ ] "Send new code" is disabled for 60 seconds after an accepted request and enabled at zero, and "Change email" returns to the email step with the address kept (ViewModel tests with the test dispatcher's time).
+- [ ] Emulator screenshots of both steps in light and dark, and in German and French, show every text translated and the theme applied; the accessibility tree shows the countdown's remaining seconds in the button's label (`verify-acceptance`).
+
+### Quality gates
+
+- [ ] `./gradlew :server:test` passes (with Docker).
+- [ ] `./gradlew :composeApp:testAndroidHostTest`, `:composeApp:compileTestKotlinIosSimulatorArm64` and `:composeApp:iosSimulatorArm64Test` pass.
+- [ ] `./gradlew :composeApp:checkTranslations` and `./gradlew :androidApp:lintRelease` pass.
+- [ ] No compiler warnings; the hard-coded-text grep and the skill's "alarm/ carries no text" grep find nothing new.
+
+## Task [05-smtp-delivery-and-deployment]
+
+Reset emails reach real mailboxes: the server sends through Brevo over SMTP (STARTTLS required) when
+SMTP is configured, refuses to start in production without it, and keeps the logging sender for
+local development. The deployment carries the settings and the SMTP key as a secret file, and the
+runbook explains the Brevo setup. Nothing about the reset reaches the production log.
+
+### Implementation steps
+
+- [ ] Add Eclipse Angus Mail to the version catalog and `:server`.
+- [ ] `ServerConfig`: `SmtpConfig?` from `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_USER`, `SMTP_PASSWORD_FILE`, `MAIL_FROM` (default `noreply@polleninfo.ch`); required in production; a configured but unreadable password file fails in development too; `toString` hides the password.
+- [ ] `SmtpEmailSender` (STARTTLS required, connect/read timeouts, UTF-8 plain text, `Dispatchers.IO`) and the wiring (modelled on `PushWiring`): SMTP when configured, else `LoggingEmailSender` with a startup warning (development only).
+- [ ] `deploy/compose.yaml`: `SMTP_HOST: smtp-relay.brevo.com`, `SMTP_PORT: 587`, `SMTP_USER: ${SMTP_USER:?…}`, `SMTP_PASSWORD_FILE` and the `smtp_password` secret from `${SECRETS_DIR}/server/smtp_password`; `deploy/compose.local.yaml`: `SMTP_USER: local`.
+- [ ] `deploy/install-secrets.sh`: `--smtp-key <file>` and `--fake-smtp-key`, writing `<dir>/server/smtp_password` (uid 10001, `0400`) and re-asserting ownership of an existing one, like the FCM key; `deploy/secrets.example/server/smtp_password` placeholder and its line in `deploy/secrets.example/README.md`.
+- [ ] Docs: `server/CLAUDE.md` Configuration table; `deploy/README.md` Brevo setup (account, sender domain, SPF/DKIM/DMARC at Hostpoint, SMTP key, tracking off), secrets layout, `SMTP_USER` in `deploy/.env`, outbound TCP 587; `README.md` if it lists configuration.
+- [ ] Handover items for the maintainer ("For the reviewer"): add `SMTP_USER=` to `deploy/.env.example` and the server's `deploy/.env` (blocked for the assistant); set up Brevo and the DNS records; install the key with `--smtp-key`; send one real reset and confirm SPF/DKIM/DMARC pass.
+- [ ] `PasswordResetFlowLoggingTest` and the config tests.
+
+### Acceptance criteria
+
+- [ ] Production without `SMTP_HOST`, `SMTP_USER` or `SMTP_PASSWORD_FILE` fails to load with each missing one named; development without `SMTP_HOST` loads with no SMTP config; an unreadable password file fails in both; an invalid port fails; `SmtpConfig.toString` contains no password (`ServerConfigTest`).
+- [ ] A full request and confirm in production mode logs no email address, code, password or session token (`PasswordResetFlowLoggingTest`).
+- [ ] `docker compose -f deploy/compose.yaml -f deploy/compose.local.yaml config` with `SERVER_TAG=local SECRETS_DIR=./local-secrets` succeeds and shows the SMTP variables and the `smtp_password` secret on the server.
+- [ ] `bash -n deploy/install-secrets.sh` passes and its usage line lists `--smtp-key` and `--fake-smtp-key`.
+- [ ] The runbook's Brevo section names every step from account to DNS records to the secret file, `server/CLAUDE.md`'s Configuration table lists all five variables, and the handover lists the maintainer's manual items.
+
+### Quality gates
+
+- [ ] `./gradlew :server:test` passes (with Docker).
+- [ ] Because the catalog changed: `:composeApp:testAndroidHostTest`, `:composeApp:compileTestKotlinIosSimulatorArm64`, `:composeApp:checkTranslations`, `:androidApp:lintRelease` and `:androidApp:assembleRelease -Ppolleninfo.uploadCrashlyticsMapping=false` pass (no shared or iOS code changes, so the Simulator test and `xcodebuild` are not needed).
+- [ ] `./gradlew :server:installDist` and `docker build -t polleninfo-server:local server` succeed.
+- [ ] No compiler warnings; `./gradlew :server:test --warning-mode all` shows no deprecation other than KGP's `KotlinNativeBundleArtifactsTypes`.
