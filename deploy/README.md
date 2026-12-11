@@ -47,7 +47,7 @@ What the image is:
 | --- | --- | --- | --- | --- |
 | `caddy` | `caddy:2.11.7` | `80`, `443/tcp`, `443/udp` | 128 MB | HTTPS for `SITE_ADDRESS` (default `api.polleninfo.ch`), certificates obtained and renewed automatically |
 | `server` | `ghcr.io/timstenzel/polleninfo-server:${SERVER_TAG}` | none | 700 MB | Read-only root, `/tmp` a tmpfs, the image's uid 10001, `POLLENINFO_ENV=production` |
-| `postgres` | `postgres:18.6` (= `TestPostgres.IMAGE`) | none | 512 MB | Volume `pgdata`, `shared_buffers` 128 MB, `max_connections` 20, SCRAM only |
+| `postgres` | `postgres:19.0` (= `TestPostgres.IMAGE`) | none | 512 MB | Volume `pgdata`, `shared_buffers` 128 MB, `max_connections` 20, SCRAM only |
 
 - **Only `caddy` publishes ports — never add a `ports:` to another service.** The database and the
   server's `8080` are reachable only on the stack's networks: `edge` (Caddy and the server, with a
@@ -343,7 +343,7 @@ docker build -t polleninfo-server:local server
 # The secrets, owned and moded as on the server. Run as root in a throw-away container, so no sudo
 # is needed on macOS (Docker Desktop shows bind-mounted files to every uid, so the ownership is only
 # enforced on Linux).
-docker run --rm -u 0 -v "$PWD/deploy:/deploy" -w /deploy --entrypoint bash postgres:18.6 \
+docker run --rm -u 0 -v "$PWD/deploy:/deploy" -w /deploy --entrypoint bash postgres:19.0 \
   ./install-secrets.sh --fake-fcm-key local-secrets
 
 export SERVER_TAG=local SECRETS_DIR=./local-secrets
@@ -451,7 +451,10 @@ passed — and nothing is published. Otherwise the gate runs:
 1. `./gradlew :server:test :server:installDist` (the database tests use Testcontainers on the
    runner's Docker),
 2. `docker build`,
-3. a Trivy scan that fails the run on any **critical** vulnerability with a fix available,
+3. a Trivy scan that fails the run on any **critical** vulnerability with a fix available. It runs
+   without the Actions cache (`cache: false`) and downloads its databases on each run: cached, they
+   take about 1 GiB per day and pull request, fill the repository's 10 GB cache space and evict
+   Gradle's caches,
 4. on `main` only, a separate job (after a gate that ran and passed) pushes the scanned image as
    `ghcr.io/timstenzel/polleninfo-server:<commit sha>` and `:latest`. The package stays private.
 

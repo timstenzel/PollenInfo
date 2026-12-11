@@ -2,6 +2,8 @@ package ch.stenzel.tim.polleninfo.core.ui.password
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -16,8 +18,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import ch.stenzel.tim.polleninfo.core.ui.field.MeadowTextField
 import ch.stenzel.tim.polleninfo.resources.Res
@@ -32,40 +32,43 @@ import org.jetbrains.compose.resources.stringResource
  * whether the field's text will be read out. A [MeadowTextField] with the eye at its end; shared by
  * the account screen and Settings' account deletion.
  *
+ * The text lives in [state], hidden by the secure field unless [visible]; [readOnly] keeps it as it is
+ * while it is being sent.
+ *
  * [contentType] tells password managers what the field holds: [ContentType.Password] to fill in a
  * saved password, [ContentType.NewPassword] where one is chosen, which is where they suggest a
  * strong one.
  */
 @Composable
 fun PasswordField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     label: StringResource,
     visible: Boolean,
     onToggleVisible: () -> Unit,
     showLabel: StringResource,
     hideLabel: StringResource,
-    enabled: Boolean,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
     isError: Boolean = false,
     supportingText: String? = null,
     imeAction: ImeAction = ImeAction.Done,
     contentType: ContentType = ContentType.Password,
 ) {
-    val state = stringResource(if (visible) Res.string.account_password_shown else Res.string.account_password_hidden)
+    val shownState = stringResource(if (visible) Res.string.account_password_shown else Res.string.account_password_hidden)
     MeadowTextField(
-        value = value,
-        onValueChange = onValueChange,
+        state = state,
         label = stringResource(label),
         enabled = enabled,
+        readOnly = readOnly,
         isError = isError,
-        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        obfuscation = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Password,
             imeAction = imeAction,
             autoCorrectEnabled = false,
         ),
         trailingIcon = {
-            IconButton(onClick = onToggleVisible, modifier = Modifier.semantics { stateDescription = state }) {
+            IconButton(onClick = onToggleVisible, modifier = Modifier.semantics { stateDescription = shownState }) {
                 Icon(
                     imageVector = if (visible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                     contentDescription = stringResource(if (visible) hideLabel else showLabel),

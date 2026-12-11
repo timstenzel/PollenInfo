@@ -8,7 +8,7 @@
 #   docker build -t polleninfo-server:local server
 #
 # No secrets and no test classes: the build context is only build/install/server (.dockerignore).
-FROM eclipse-temurin:21.0.13.1_2-jre-resolute@sha256:4249bd74371ea0e4b7d40da7f1d4354a894be80812abf7e4ea5bdd421dc3f6c8
+FROM eclipse-temurin:21.0.13.1_2-jre-resolute@sha256:894c3a4a5504a844f6b51d2c6c4b15cff27b5a87641cb8d2d89c810a82782be2
 
 # A fixed uid, so secret files on the host can be owned by exactly this user (mode 0400).
 ARG APP_UID=10001

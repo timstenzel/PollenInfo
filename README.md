@@ -137,7 +137,7 @@ server/src/main/kotlin/ch/stenzel/tim/polleninfo/server/
 - **Security:** two bearer-token schemes (anonymous device tokens for alarms, session tokens for
   accounts), only SHA-256 hashes stored; per-address and per-principal rate limits; 16 KB body limit;
   no token, email or body ever logged.
-- **Persistence:** PostgreSQL 18 through Exposed, schema owned by Flyway migrations
+- **Persistence:** PostgreSQL 19 through Exposed, schema owned by Flyway migrations
   ([`db/migration`](server/src/main/resources/db/migration)). The server runs as a role that can
   read and write rows but cannot create, alter or drop a table.
 
@@ -162,12 +162,12 @@ The full contract, with every status code, is in [`server/CLAUDE.md`](server/CLA
 | Area | Choice |
 | --- | --- |
 | Language | Kotlin 2.4 |
-| App UI | Compose Multiplatform 1.12, Material 3 with the own "Meadow" theme (no dynamic colour); bundled fonts Fraunces and Plus Jakarta Sans (SIL Open Font License) |
+| App UI | Compose Multiplatform 1.13, Material 3 1.13 with the own "Meadow" theme (no dynamic colour); bundled fonts Fraunces and Plus Jakarta Sans (SIL Open Font License) |
 | App plumbing | Ktor Client, Koin, kotlinx.serialization, kotlinx-datetime, DataStore, Navigation Compose |
-| Android | AGP 9.5, minSdk 26, targetSdk 37, Firebase Cloud Messaging, Firebase Crashlytics (release builds only), Credential Manager |
+| Android | AGP 9.5, minSdk 26, compileSdk 37.1, targetSdk 37, Firebase Cloud Messaging, Firebase Crashlytics (release builds only), Credential Manager |
 | iPhone | SwiftUI host, Firebase Messaging and Crashlytics (Swift Package Manager; release builds only report), CrashKiOS for Kotlin crashes, a notification service extension |
 | Server | Ktor 3.6 on Netty, Exposed, HikariCP, Flyway, Bouncy Castle (Argon2id), Logback |
-| Database | PostgreSQL 18 |
+| Database | PostgreSQL 19 |
 | Infrastructure | Docker Compose, Caddy, GitHub Actions, GHCR, Trivy, Dependabot |
 | Tests | `kotlin.test`, coroutines-test, Ktor `MockEngine` / test host, Testcontainers |
 
@@ -265,7 +265,7 @@ on a real iPhone.
 - App tests live in `commonTest` only, so they run on every target. Repositories are tested through
   a real `HttpClient` on Ktor's `MockEngine`; ViewModels under virtual time with hand-written fakes —
   no mocking framework.
-- Server database tests run against a real PostgreSQL 18 in Testcontainers, initialised with the
+- Server database tests run against a real PostgreSQL 19 in Testcontainers, initialised with the
   same role script as production.
 - No test ever contacts MeteoSwiss: the parser is checked against verbatim downloads of all 15
   stations' files in `server/src/test/resources/fixtures/`.
@@ -340,7 +340,7 @@ flowchart LR
         server["server<br/>ghcr.io/…/polleninfo-server:SERVER_TAG<br/>read-only root"]
     end
     subgraph dbnet["network: db (internal, no route out)"]
-        postgres[("postgres:18.6<br/>volume pgdata")]
+        postgres[("postgres:19.0<br/>volume pgdata")]
     end
     internet --> caddy --> server --> postgres
 ```
