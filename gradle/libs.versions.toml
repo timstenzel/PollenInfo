@@ -38,7 +38,7 @@ firebaseCrashlyticsPlugin = "3.0.8"
 # Links against the Crashlytics SDK the iPhone wrapper adds through Swift Package Manager.
 crashkios = "0.10.1"
 googleAuth = "1.54.0"
-bouncycastle = "1.86"
+bouncycastle = "1.87"
 # Jakarta Mail implementation: the password-reset emails over SMTP.
 angusMail = "2.0.5"
 # Built for slf4j 2.0, which is what Ktor brings.
