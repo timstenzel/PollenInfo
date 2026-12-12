@@ -37,7 +37,7 @@ firebaseCrashlyticsPlugin = "3.0.8"
 # CrashKiOS: unhandled Kotlin exceptions on iOS as Crashlytics crashes with readable Kotlin frames.
 # Links against the Crashlytics SDK the iPhone wrapper adds through Swift Package Manager.
 crashkios = "0.10.1"
-googleAuth = "1.54.0"
+googleAuth = "1.59.0"
 bouncycastle = "1.86"
 # Jakarta Mail implementation: the password-reset emails over SMTP.
 angusMail = "2.0.5"
