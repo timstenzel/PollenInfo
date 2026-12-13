@@ -134,14 +134,26 @@ class DemoPollenServiceTest {
     }
 
     @Test
-    fun `the daily curves follow the seasons`() = runTest {
-        val rows = PollenCsvParser.parseDaily(demo.dailyHistorical(PollenStation.ZUERICH))
-        fun on(month: Int, day: Int, species: PollenSpecies) = rows.getValue(LocalDate.of(2025, month, day)).getValue(species)!!
+    fun `the daily curves follow the seasons counted from today as a spring day`() = runTest {
+        // Today, 13 December, stands for 18 April (day 108): each date keeps its distance to it.
+        val rows = PollenCsvParser.parseDaily(demo.dailyRecent(PollenStation.ZUERICH))
+        fun daysAgo(days: Long, species: PollenSpecies) = rows.getValue(LocalDate.of(2026, 12, 13).minusDays(days)).getValue(species)!!
+        fun severity(days: Long, species: PollenSpecies) = thresholds.severityOf(species, daysAgo(days, species))
 
-        assertTrue(thresholds.severityOf(PollenSpecies.BIRCH, on(4, 12, PollenSpecies.BIRCH)).atLeast(PollenSeverity.HIGH))
-        assertTrue(thresholds.severityOf(PollenSpecies.GRASSES, on(6, 5, PollenSpecies.GRASSES)).atLeast(PollenSeverity.HIGH))
-        assertTrue(thresholds.severityOf(PollenSpecies.HAZEL, on(2, 10, PollenSpecies.HAZEL)).atLeast(PollenSeverity.MODERATE))
-        PollenSpecies.entries.forEach { species -> assertEquals(0, on(11, 15, species), "$species in November") }
+        assertTrue(severity(6, PollenSpecies.BIRCH).atLeast(PollenSeverity.HIGH), "birch peak, 12 April")
+        assertTrue(severity(1, PollenSpecies.BIRCH).atLeast(PollenSeverity.HIGH), "yesterday, 17 April")
+        assertTrue(severity(30, PollenSpecies.BIRCH) < severity(6, PollenSpecies.BIRCH), "the month climbs to the peak")
+        assertTrue(severity(317, PollenSpecies.GRASSES).atLeast(PollenSeverity.HIGH), "grasses peak, 5 June a year earlier")
+        assertTrue(severity(67, PollenSpecies.HAZEL).atLeast(PollenSeverity.MODERATE), "hazel, 10 February")
+        PollenSpecies.entries.forEach { species -> assertEquals(0, daysAgo(150, species), "$species, 19 November") }
+    }
+
+    @Test
+    fun `the seasons move with today so the last month always shows the birch season`() = runTest {
+        clock.now = Instant.parse("2026-08-01T10:00:00Z")
+        val rows = PollenCsvParser.parseDaily(demo.dailyRecent(PollenStation.ZUERICH))
+        val peak = rows.getValue(LocalDate.of(2026, 7, 26)).getValue(PollenSpecies.BIRCH)!!
+        assertTrue(thresholds.severityOf(PollenSpecies.BIRCH, peak).atLeast(PollenSeverity.HIGH))
     }
 
     @Test

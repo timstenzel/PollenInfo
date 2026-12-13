@@ -149,12 +149,14 @@ deploy/demo/seed-demo.sh                       # in a second terminal, once the 
 ```
 
 `POLLENINFO_DEMO=true` swaps MeteoSwiss for generated files (`DemoPollenService`): today's
-readings are a spring day — birch and grasses High or Very high at most lowland stations, lower in
-Davos and La Chaux-de-Fonds — stamped with the current hour, and the history follows seasonal
-curves. `seed-demo.sh` registers **`demo@polleninfo.invalid`** with the password
-**`polleninfo-demo`** (development only, never used in production) and gives it one diary answer
-per day for the 365 days ending yesterday; running it again adds nothing (on a later day, only
-the days since).
+readings are a spring day — birch and grasses High or Very high at most lowland stations (Zürich,
+the screenshots' station, High), lower in Davos and La Chaux-de-Fonds — stamped with the current
+hour. The history follows seasonal curves counted from today as 18 April, so the month before
+today always shows the birch season climbing. `seed-demo.sh` registers
+**`demo@polleninfo.invalid`** with the password **`polleninfo-demo`** (development only, never
+used in production) and gives it one diary answer per day for the 365 days ending yesterday,
+following the same curve. Because the curve moves with today, each run replaces those answers:
+**run it on the day of the screenshots**.
 
 **2. Android** — emulator of a Pixel-class phone (1080 × 2400 or similar, 9:16 or taller), debug
 build (`./gradlew :androidApp:installDebug`, which talks to `http://10.0.2.2:8080`), **light
@@ -199,11 +201,11 @@ xcrun simctl status_bar booted clear
 **4. The five screens**, in each of the four languages — switch the language in the app's
 Settings (not the phone's), and go through all five before switching:
 
-1. **Home** — default station Zürich (or Bern): the gauge on High or Very high, the tiles below.
+1. **Home** — default station Zürich: the gauge on **High** (not Very high), the tiles below.
 2. **All stations** — the map with its coloured dots (let the list finish filling in).
-3. **Diary** — logged in as the demo account, range **Year**, station as on Home, only **birch**
-   and **grasses** ticked (all seven make the year chart unreadable). The app keeps that choice
-   across language switches: set it once, then check it before each capture.
+3. **Diary** — logged in as the demo account, range **Month** (the Year chart is too full),
+   station as on Home, only **birch** and **grasses** ticked. The app keeps the ticked types across
+   language switches: set them once, then check them before each capture.
 4. **Alarms** — three alarms, created once in the app (they belong to the install, not the
    account): a daily report for Zürich Mon–Fri (Sat and Sun unticked), a threshold alert for birch
    and grasses from High at Zürich, and a daily report for Bern sent only from Moderate.

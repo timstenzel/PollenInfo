@@ -30,7 +30,10 @@ import kotlin.math.sqrt
  *   the app shows are exactly the ones chosen here.
  * - [dailyRecent] / [dailyHistorical]: seasonal curves per species (hazel and alder early, the
  *   spring trees in April and May, grasses May to July) for 1 January to yesterday, and for the
- *   two years before this one, ending 31 December of last year.
+ *   two years before this one, ending 31 December of last year. The seasons are counted from
+ *   today as [SPRING_DAY_OF_YEAR], like the spring day of [hourlyNow]: the weeks before today
+ *   always show the birch season rising, whatever the real date (the diary's Month view in the
+ *   screenshots); the Year view's months then no longer match the real seasons.
  *
  * Everything is deterministic: the same station, date and hour always give the same value, so a
  * screenshot can be taken again.
@@ -92,11 +95,20 @@ class DemoPollenService(
     /** A bell curve around the taxon's peak, scaled per station and varied from week to week. */
     private fun dailyValue(station: PollenStation, species: PollenSpecies, date: LocalDate): Int {
         val season = SEASONS.getValue(species)
-        val distance = (date.dayOfYear - season.peakDay) / season.width
+        val distance = (seasonDay(date) - season.peakDay) / season.width
         // Varied by week rather than by day, so the year chart shows a season, not static.
         val jitter = 0.7 + 0.6 * noise(station, species, date.toEpochDay() / 7)
         val value = season.peak * exp(-distance * distance) * stationFactor(station) * jitter
         return if (value < 1) 0 else value.roundToInt()
+    }
+
+    /**
+     * The day of the demo's seasons that [date] stands for: today is [SPRING_DAY_OF_YEAR], every
+     * other date keeps its distance to today, wrapped into a year of 365 days.
+     */
+    private fun seasonDay(date: LocalDate): Int {
+        val today = clock.instant().atZone(SWISS_ZONE).toLocalDate()
+        return Math.floorMod(SPRING_DAY_OF_YEAR - 1 + ChronoUnit.DAYS.between(today, date), 365L).toInt() + 1
     }
 
     private fun stationFactor(station: PollenStation): Double = when (station) {
@@ -125,6 +137,13 @@ class DemoPollenService(
 
     internal companion object {
         private const val HISTORICAL_YEARS = 2L
+
+        /**
+         * The day of the year today stands for in the daily curves: 18 April, just after the birch
+         * peak (day 102), so the 30 days before it climb to Very high. `deploy/demo/seed-demo.sh`
+         * uses the same day for the diary answers.
+         */
+        const val SPRING_DAY_OF_YEAR = 108
         private const val DIURNAL_SWING = 0.15
         private const val JITTER = 0.1
 
@@ -159,7 +178,9 @@ class DemoPollenService(
 
         /** The spring day per station; a taxon left out reads `0` (None). */
         val SPRING_DAY: Map<PollenStation, Map<PollenSpecies, PollenSeverity>> = mapOf(
-            PollenStation.ZUERICH to lowland(PollenSeverity.VERY_HIGH, PollenSeverity.HIGH),
+            // Zürich is the screenshots' station: Home shows "High", the stronger "Very high" is left
+            // to the map.
+            PollenStation.ZUERICH to lowland(PollenSeverity.HIGH, PollenSeverity.HIGH),
             PollenStation.BERN to lowland(PollenSeverity.HIGH, PollenSeverity.VERY_HIGH),
             PollenStation.BASEL to lowland(PollenSeverity.VERY_HIGH, PollenSeverity.HIGH),
             PollenStation.LUZERN to lowland(PollenSeverity.HIGH, PollenSeverity.HIGH),
