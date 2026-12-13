@@ -73,7 +73,7 @@ Details live in the ViewModels and their tests; these are the decisions that are
   24-hour dial, Cancel/OK); an invalid window turns the end field red. A save or delete error sits
   in the action bar above Save. Loading is `AlarmEditorSkeleton`, a load error a `StatusCard` with
   Retry. Windows across midnight are out of scope.
-- **Account**: `MeadowTextField`/`PasswordField`s, a request error as a `Banner` (red error icon) under the fields (registration has **no** no-recovery caution since a password can be reset), the consent as a raised card with `MeadowCheckbox`; the log-in form opens with a key badge (`core/ui/layout/KeyBadge`) and has a right-aligned `Text` button "Forgot password?" under the password (log-in mode only, `AccountUiState.showsForgotPassword`; `AccountEvent.ForgotPassword(email)` opens `Screen.ResetPassword` with the trimmed address typed so far, `null` when empty). After a successful login/registration, offer the credentials to `CredentialStore.save`
+- **Account**: `MeadowTextField`/`PasswordField`s, a request error as a `Banner` (red error icon) under the fields (registration has **no** no-recovery caution since a password can be reset), the consent as a raised card with `MeadowCheckbox` (one toggleable `Role.Checkbox` focus stop) holding, under the sentence, a "Read the privacy policy" link (`settings_privacy_policy_url`, its own ≥ 48 dp `clickable` and focus stop with the click label `settings_privacy_policy_action`; its tap never toggles the consent); the log-in form opens with a key badge (`core/ui/layout/KeyBadge`) and has a right-aligned `Text` button "Forgot password?" under the password (log-in mode only, `AccountUiState.showsForgotPassword`; `AccountEvent.ForgotPassword(email)` opens `Screen.ResetPassword` with the trimmed address typed so far, `null` when empty). After a successful login/registration, offer the credentials to `CredentialStore.save`
   (except a login made with the credential the manager just handed over); `Done` follows whatever
   happens. In `LOGIN` mode, `offer()` first. `logout()` clears locally **whatever the server
   answers**. A `401` on an authenticated call → `sessions.clear()` (only if the refused session is
@@ -109,12 +109,14 @@ Details live in the ViewModels and their tests; these are the decisions that are
   (`delay` on the main dispatcher, so tests drive it with the test dispatcher's time); the server's
   per-account limits stay silent, so the app cannot tell a dropped email.
 - **Settings** observes the station, the session and the crash-report choice; layout: the green account card (email and "Log out", or "Not logged in" and "Log in"; "Logged in as" is split off `settings_account_logged_in_as` only where the address ends the sentence), then one overline + raised card per group (station, language, privacy, data source, impressum, and "Delete account" in red while logged in, opening the `DeleteAccount` screen: the warning, the password field, a request error as a `Banner`, the `Danger` button; `DeleteAccountViewModel` leaves with `DeleteAccountEvent.Done` once — on success, on a `SignedOutException` and on a logout elsewhere; while it deletes, the back button and the system back do nothing, and a started deletion runs to its end (`NonCancellable`) even if the screen goes, so a deleted account never leaves its session on the phone), each row an icon tile, title, subtitle (the row's action wording) and a chevron or open-link icon, the deletion note under the impressum card, the version line; the station name falls
-  back to the stored one, never an error. The Privacy section (crash-report switch, whole row
-  `toggleable` with `Role.Switch`) shows only when `CrashReporter.isAvailable`; the switch only writes
+  back to the stored one, never an error. The Privacy section is always shown: first the "Privacy policy" row
+  (open-link, `settings_privacy_policy_url` — `https://polleninfo.ch/<lang>/privacy/` per language,
+  so "System default" on an unsupported language opens `en`), then the crash-report switch (whole
+  row `toggleable` with `Role.Switch`), only when `CrashReporter.isAvailable`; the switch only writes
   `CrashReportingPreferences`, never the reporter; a failed write puts the switch back and sends
   `SettingsEvent.CrashReportsSaveFailed` (snackbar). The MeteoSwiss attribution (`settings_data_source_attribution`) is prescribed
   per language — **do not rephrase** (French keeps "Source:" without the space). Links go through
-  `LocalUriHandler`.
+  `LocalUriHandler` and `core/ui/link/openSafely` (no browser or mail app: the tap does nothing).
 - **Onboarding and Change station** share `StationPickerContent`, a block of the screen's scrolling
   content: `SelectField` dropdown, then the tonal "Use my location", a location failure as a
   `Banner` below; a shimmer while loading; a failed list is an inline card with Retry in their place

@@ -22,6 +22,7 @@ The Xcode wrapper is `iosApp/` (configurations in `iosApp/Config/`, hand-written
 | `FirebaseMessagingInstallationIdEnabled` | `true` (app) | FCM addresses the app by its Firebase Installation ID, as on Android |
 | `FirebaseAppDelegateProxyEnabled` | `false` (app) | No swizzling: the app delegate hands the APNs token to Firebase itself |
 | `FirebaseCrashlyticsCollectionEnabled` | `false` (Debug only, `POLLENINFO_DEBUG_BUILD`) | Debug builds never report crashes |
+| `ITSAppUsesNonExemptEncryption` | `false` (app) | App Store Connect: the app uses only exempt encryption (HTTPS through the system), so no export-compliance question per build |
 
 - **Own iPhone:** both configurations end with `#include? "Local.xcconfig"` (git-ignored;
   `Local.xcconfig.example` documents it): `DEVELOPMENT_TEAM` and, Debug only, an `API_BASE_URL` the

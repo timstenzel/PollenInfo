@@ -50,6 +50,7 @@ module. Code moves to `core/<area>` (same `data/`/`domain/` layering) once a sec
 | `ui/field` | `SelectField` (label above value on raised with a hairline edge and a trailing icon, for values picked from a menu or picker; red edge and label on error), `MeadowTextField` (the same box for typed text in a `TextFieldState`: `primary` 2 dp edge while focused, hint or error below, `readOnly` dimmed like disabled; with an `obfuscation` mode a `BasicSecureTextField`, which `PasswordField` builds on, its eye switching `Visible`/`Hidden`) |
 | `ui/status` | `StatusCard` + `StatusTone` (error, empty and gate states; `Neutral` adds pollen-gold grains (`grains = true` on any tone, e.g. Alarms' notifications gate), `centered = false` for a gate that lists points), `Banner` (warning that is not an error; `icon = null` for a caution, `iconTint = error` for a failed action, e.g. Account's log-in error), `ShimmerBox` + `SkeletonBlock`/`SkeletonCanvas` (loading skeletons) |
 | `ui/button`, `ui/dialog` | `PillButton` + `PillButtonStyle`; `ConfirmDialog` + `DialogTone` |
+| `ui/link` | `UriHandler.openSafely` (opens a web or mail link; nothing to open it with → the tap does nothing) |
 
 Fakes sit next to their subjects in `commonTest` (`FakeStationRepository`, `MeasurementFixtures.kt`,
 `HistoryFixtures.kt`, `FakeDiaryRepository` (enforces first-answer-is-final, has gates),

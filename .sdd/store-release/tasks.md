@@ -114,27 +114,43 @@ App Store Connect stops asking about export compliance.
 
 ### Implementation steps
 
-- [ ] Figma: add the Settings row and the consent-card link to the Settings and "Account · Create account" frames, light and dark; get the maintainer's approval
-- [ ] Add the strings (row title, its action, per-language privacy URL pointing at task 02's pages, consent-card link text) in English, German, French and Italian
-- [ ] Settings: always show the Privacy section, keep the crash-report switch conditional on crash reporting being available, add the policy row with the open-link trailing and its click label
-- [ ] Registration: add the link under the consent text as its own touch target that does not toggle the consent
-- [ ] iPhone `Info.plist`: declare non-exempt encryption as not used; record the key in the iOS wrapper rules
-- [ ] Update `.claude/rules/screens.md` (Settings and Account) for the new row and link
+- [x] Figma: add the Settings row and the consent-card link to the Settings and "Account · Create account" frames, light and dark; get the maintainer's approval
+- [x] Add the strings (row title, its action, per-language privacy URL pointing at task 02's pages, consent-card link text) in English, German, French and Italian
+- [x] Settings: always show the Privacy section, keep the crash-report switch conditional on crash reporting being available, add the policy row with the open-link trailing and its click label
+- [x] Registration: add the link under the consent text as its own touch target that does not toggle the consent
+- [x] iPhone `Info.plist`: declare non-exempt encryption as not used; record the key in the iOS wrapper rules
+- [x] Update `.claude/rules/screens.md` (Settings and Account) for the new row and link
+
+### Evidence
+
+- **Figma:** "Row/Privacy policy" (document icon, "Read how your data is handled", open-link icon) at
+  the top of "Group/PRIVACY" in all eight Settings frames (Settings, Save failed, Log out, Logged
+  out; light and dark), the crash switch below it; "PrivacyPolicyLink" ("Read the privacy policy" +
+  open-link icon, `primary/default`, 48 px high) under the consent sentence in "Account · Create
+  account · Light/Dark" (card bottom padding 0). **Approved by the maintainer on 2026-12-13**, with
+  the accessibility decision: the row and the link are buttons with the click label "Open the
+  privacy policy", like the MeteoSwiss and email rows (Compose has no link role).
+- `openSafely` moved from Settings to `core/ui/link` (a second feature needs it).
+- Captures in `captures/store-release/03/` (Medium_Phone_37, 1080×2400): `settings-fr-light.png`,
+  `settings-fr-chrome.png`, `settings-system-es-chrome.png`, `register-en-light.png`,
+  `register-after-link.png`, `register-toggled.png`, `register-en-dark.png`, `settings-en-dark.png`,
+  dumps `settings-fr-light.xml`, `register-en-light.xml`. The policy pages answer
+  `ERR_SSL_PROTOCOL_ERROR` until the site goes live (task 07); the address is what is checked here.
 
 ### Acceptance criteria
 
-- [ ] The privacy URL string is `https://polleninfo.ch/<lang>/privacy/` in each of the four languages' resources (`en` in the default); with the app set to French the Settings row opens `/fr/privacy/` on the Android emulator and on the iPhone Simulator; with "System default" on a Spanish phone it opens `/en/privacy/`
-- [ ] With crash reporting unavailable (e.g. a debug build where `CrashReporter.isAvailable` is false), Settings still shows the Privacy section with the policy row and without the crash switch (screenshot)
-- [ ] Tapping the consent-card link opens the policy in the app's language and leaves the consent checkbox unchanged; tapping the card elsewhere still toggles it
-- [ ] The row and the link are announced as links with meaningful labels (accessibility tree)
-- [ ] Settings and registration on Android and iPhone, light and dark, show the row and link with the icon, text and position of the Figma frames the maintainer approved (approval recorded); the built iPhone app's `Info.plist` contains the export-compliance key set to false
+- [ ] ~~The privacy URL string is `https://polleninfo.ch/<lang>/privacy/` in each of the four languages' resources (`en` in the default); with the app set to French the Settings row opens `/fr/privacy/` on the Android emulator and on the iPhone Simulator; with "System default" on a Spanish phone it opens `/en/privacy/`~~ *(skipped in part: the four `settings_privacy_policy_url` values grep as `/en/`, `/de/`, `/fr/`, `/it/` in `values`, `values-de`, `values-fr`, `values-it`; Android: app locale `fr` → tapping the row opened Chrome at `polleninfo.ch/fr/privacy/`; app locale cleared ("System default") with Español as the phone's only language → `polleninfo.ch/en/privacy/`. The iPhone Simulator tap needs a person: no tool here can tap in the Simulator)*
+- [ ] ~~With crash reporting unavailable (e.g. a debug build where `CrashReporter.isAvailable` is false), Settings still shows the Privacy section with the policy row and without the crash switch (screenshot)~~ *(skipped: no build has `isAvailable` false — `FirebaseCrashReporter` and `IosCrashReporter` both return `true`, debug included — and the app is not changed for a screenshot. In code the policy row is outside the condition and only `CrashReportsRow` is inside `if (crashReportsAvailable)`; checking it needs a temporary `isAvailable = false` by hand)*
+- [x] Tapping the consent-card link opens the policy in the app's language and leaves the consent checkbox unchanged; tapping the card elsewhere still toggles it *(Android, English: link tapped → Chrome at `polleninfo.ch/en/privacy/`; back in the app the card node still `checked=false`; a tap right of the link → `checked=true`, on the sentence → `false`, again → `true` (`register-after-link.png`, `register-toggled.png`))*
+- [ ] ~~The row and the link are announced as links with meaningful labels (accessibility tree)~~ *(skipped in part: uiautomator dump — the Settings row is one clickable, focusable node with an `android.widget.Button` role child and the texts "Privacy policy" / its subtitle; the link is its own clickable, focusable node (126 px = 48 dp high) with a Button role child and the text "Read the privacy policy", inside the card's checkable node, not merged into it. The click label "Open the privacy policy" is not in the dump; TalkBack/VoiceOver speech needs a manual listen. Announced as buttons with that action label, the maintainer's decision of 2026-12-13)*
+- [ ] ~~Settings and registration on Android and iPhone, light and dark, show the row and link with the icon, text and position of the Figma frames the maintainer approved (approval recorded); the built iPhone app's `Info.plist` contains the export-compliance key set to false~~ *(skipped in part: approval recorded above; Android light and dark match the frames (`settings-fr-light.png`, `settings-en-dark.png`, `register-en-light.png`, `register-en-dark.png`); `PlistBuddy` reads `ITSAppUsesNonExemptEncryption` = `false` from both built `PollenInfo.app`s (Debug and Release, Simulator). The iPhone screenshots need a person: no tool here can navigate the Simulator)*
 
 ### Quality gates
 
-- [ ] `./gradlew :composeApp:testAndroidHostTest :composeApp:checkTranslations :composeApp:compileTestKotlinIosSimulatorArm64` pass
-- [ ] `./gradlew :androidApp:lintRelease` passes
-- [ ] Unsigned Simulator `xcodebuild` passes for Debug and Release
-- [ ] No Kotlin compiler warning
+- [x] `./gradlew :composeApp:testAndroidHostTest :composeApp:checkTranslations :composeApp:compileTestKotlinIosSimulatorArm64` pass *(BUILD SUCCESSFUL; 887 tests, 0 failures)*
+- [x] `./gradlew :androidApp:lintRelease` passes *(BUILD SUCCESSFUL)*
+- [x] Unsigned Simulator `xcodebuild` passes for Debug and Release *(BUILD SUCCEEDED both)*
+- [x] No Kotlin compiler warning *(`allWarningsAsErrors` builds passed for Android and iOS)*
 
 ## Task [04-store-listing-texts]
 
