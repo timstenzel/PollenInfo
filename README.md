@@ -308,7 +308,8 @@ tests on an iOS Simulator and builds the Xcode wrapper unsigned in Debug and Rel
 runner and Xcode), and the website's [`.github/workflows/web.yml`](.github/workflows/web.yml),
 whose gate `web-check` runs `:web:check`, and the store texts' [`.github/workflows/store.yml`](.github/workflows/store.yml),
 whose gate `store-check` runs `:store:check`. All five run on every pull request into `develop` or
-`main` and every push to `main`; `.github/scripts/changed-components.sh` decides which gates
+`main` and every push to `develop` or `main` (on `develop` the gates run again to save each gate's
+Gradle cache for the next pull requests); `.github/scripts/changed-components.sh` decides which gates
 actually run, and its self-test `changed-components-test.sh` runs first in every workflow. Required
 checks: `Test, build and scan`, `android-tests`, `ios-tests`, `web-check`, `store-check`
 ([CI](deploy/README.md#ci)). A push to `main` that changed the app also builds a **signed**
