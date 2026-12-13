@@ -33,12 +33,13 @@ base_sha="$(git_ rev-parse HEAD)"
 
 # Prints what changed-components.sh prints for the given components (comma-separated, or "none").
 expected_output() {
-  local server=false android=false ios=false web=false
+  local server=false android=false ios=false web=false store=false
   case ",$1," in *,server,*) server=true ;; esac
   case ",$1," in *,android,*) android=true ;; esac
   case ",$1," in *,ios,*) ios=true ;; esac
   case ",$1," in *,web,*) web=true ;; esac
-  printf 'server=%s\nandroid=%s\nios=%s\nweb=%s\n' "$server" "$android" "$ios" "$web"
+  case ",$1," in *,store,*) store=true ;; esac
+  printf 'server=%s\nandroid=%s\nios=%s\nweb=%s\nstore=%s\n' "$server" "$android" "$ios" "$web" "$store"
 }
 
 cases=0
@@ -84,18 +85,25 @@ changed web web/src/site/en/index.html
 changed web web/src/test/kotlin/SiteTest.kt
 changed web web/build.gradle.kts
 changed web .github/workflows/web.yml
+changed store store/listing/en-US/play/title.txt
+changed store store/forms/data-safety.md
+changed store store/src/test/kotlin/ListingTest.kt
+changed store store/build.gradle.kts
+changed store .github/workflows/store.yml
+# The store's README maps every file to its console field: content of the module, so it runs the gate.
+changed store store/README.md
 changed android,ios composeApp/src/commonMain/kotlin/App.kt
 changed android,ios,web theme/build.gradle.kts
 changed android,ios,web theme/src/commonMain/composeResources/font/fraunces_semibold.ttf
-changed server,android,ios,web gradle/libs.versions.toml
-changed server,android,ios,web build.gradle.kts
-changed server,android,ios,web settings.gradle.kts
-changed server,android,ios,web gradle.properties
-changed server,android,ios,web gradlew
-changed server,android,ios,web gradlew.bat
-changed server,android,ios,web buildSrc/src/main/kotlin/Plugin.kt
-changed server,android,ios,web .github/actions/setup-jvm/action.yml
-changed server,android,ios,web .github/scripts/changed-components.sh
+changed server,android,ios,web,store gradle/libs.versions.toml
+changed server,android,ios,web,store build.gradle.kts
+changed server,android,ios,web,store settings.gradle.kts
+changed server,android,ios,web,store gradle.properties
+changed server,android,ios,web,store gradlew
+changed server,android,ios,web,store gradlew.bat
+changed server,android,ios,web,store buildSrc/src/main/kotlin/Plugin.kt
+changed server,android,ios,web,store .github/actions/setup-jvm/action.yml
+changed server,android,ios,web,store .github/scripts/changed-components.sh
 
 # Documentation and unmapped files run no gate.
 changed none README.md
@@ -110,10 +118,11 @@ changed server,ios README.md deploy/README.md iosApp/Config/Base.xcconfig
 # The Caddyfile's website block is part of the stack: a server change, not a web one.
 changed server deploy/caddy/Caddyfile
 changed server,web deploy/deploy.sh web/src/site/de/index.html
+changed web,store web/src/site/en/index.html store/listing/de-DE/release-notes.txt
 
 # No usable base: everything changed.
-check "all-zero base" 0000000000000000000000000000000000000000 server,android,ios,web
-check "empty base" "" server,android,ios,web
-check "unresolvable base" 1234567890abcdef1234567890abcdef12345678 server,android,ios,web
+check "all-zero base" 0000000000000000000000000000000000000000 server,android,ios,web,store
+check "empty base" "" server,android,ios,web,store
+check "unresolvable base" 1234567890abcdef1234567890abcdef12345678 server,android,ios,web,store
 
 echo "All $cases cases passed."

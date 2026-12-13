@@ -116,6 +116,7 @@ what the server computed.
 | [`theme`](theme) | KMP library (Android, iOS) | The Meadow theme: colour schemes, extended colours, bundled fonts and type scale, shapes, plus the severity, species and map palettes |
 | [`server`](server) | Kotlin/JVM (Ktor + Netty) | REST API, station / species / threshold domain, MeteoSwiss fetching, alarm scheduler, accounts and diary, PostgreSQL store |
 | [`web`](web) | Kotlin/JVM, tests only | The website `polleninfo.ch`: hand-written pages in four languages (`src/site/`, served as they are by Caddy) and the tests that check them; later the browser host of a web version of the app |
+| [`store`](store) | Kotlin/JVM, tests only | What goes into Google Play and the App Store besides the build: listing texts in four locales, the questionnaire answers (data safety, privacy label, ratings, audience, health, app access), reviewer notes and the closed test's feedback log, with the tests that check them against the consoles' limits ([`store/README.md`](store/README.md)) |
 
 ### Inside the app
 
@@ -271,6 +272,7 @@ on a real iPhone.
 | Translations complete | `./gradlew :composeApp:checkTranslations` |
 | Android Lint, warnings fail | `./gradlew :androidApp:lintRelease` |
 | Website checks | `./gradlew :web:check` |
+| Store texts checks | `./gradlew :store:check` |
 
 - App tests live in `commonTest` only, so they run on every target. Repositories are tested through
   a real `HttpClient` on Ktor's `MockEngine`; ViewModels under virtual time with hand-written fakes —
@@ -282,6 +284,10 @@ on a real iPhone.
 - The website's tests ([`web/CLAUDE.md`](web/CLAUDE.md)) read every page: the same pages in every
   language, every link and asset resolving, no script or inline style, only allowed hosts, every
   page's language, title and alternates, the store badges' state, and fonts equal to `:theme`'s.
+- The store texts' tests ([`store/README.md`](store/README.md)) read every listing file: present in
+  all four locales, within its console's limit (code points; Apple's keywords in bytes, without a
+  space after a comma), the store titles and the required sentences, every form present, and no
+  password or stray address.
 
 ---
 
@@ -295,10 +301,11 @@ local-network access and "crash reports off" exist only in the debug build, and 
 [`.github/workflows/ios.yml`](.github/workflows/ios.yml), whose gate `ios-tests` runs the shared
 tests on an iOS Simulator and builds the Xcode wrapper unsigned in Debug and Release (pinned macOS
 runner and Xcode), and the website's [`.github/workflows/web.yml`](.github/workflows/web.yml),
-whose gate `web-check` runs `:web:check`. All four run on every pull request into `develop` or
+whose gate `web-check` runs `:web:check`, and the store texts' [`.github/workflows/store.yml`](.github/workflows/store.yml),
+whose gate `store-check` runs `:store:check`. All five run on every pull request into `develop` or
 `main` and every push to `main`; `.github/scripts/changed-components.sh` decides which gates
 actually run, and its self-test `changed-components-test.sh` runs first in every workflow. Required
-checks: `Test, build and scan`, `android-tests`, `ios-tests`, `web-check`
+checks: `Test, build and scan`, `android-tests`, `ios-tests`, `web-check`, `store-check`
 ([CI](deploy/README.md#ci)). A push to `main` that changed the app also builds a **signed**
 APK and app bundle (version code = commit count) and publishes them with the R8 mapping as a GitHub
 prerelease `android-v<versionName>-<versionCode>` ([signing](deploy/README.md#android-release-signing),

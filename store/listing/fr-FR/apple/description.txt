@@ -1,0 +1,26 @@
+PollenInfo montre combien de pollens se trouvent en ce moment dans l’air à votre station – pour sept types de pollens, aux 15 stations de mesure de Suisse, en quatre langues. Gratuit, sans publicité et sans pistage.
+
+VOTRE STATION EN UN COUP D’ŒIL
+La dernière mesure de votre station : le niveau global, le type de pollen qui le détermine et une tuile pour chaque type – noisetier, aulne, bouleau, frêne, hêtre, chêne et graminées – de « Nul » à « Très élevé ». Choisissez votre station dans la liste ou touchez « Utiliser ma position » : la station la plus proche est déterminée sur votre téléphone, et votre position ne le quitte jamais.
+
+TOUTES LES STATIONS
+Une carte de la Suisse avec un point coloré pour chaque station. Touchez-en un pour voir sa mesure complète.
+
+JOURNAL
+Notez une fois par jour comment vous vous sentez et voyez vos réponses face aux niveaux de pollen sur une semaine, un mois ou une année. Le journal est conservé dans un compte PollenInfo gratuit et n’est enregistré qu’avec votre consentement. Vous pouvez supprimer le compte et toutes vos réponses dans l’application à tout moment.
+
+ALARMES
+Un rapport quotidien à l’heure et les jours de votre choix, ou une alerte dès qu’un type de pollen – le bouleau ou les graminées, par exemple – atteint le niveau fixé. Les alarmes fonctionnent sans compte.
+
+RESPECT DE LA VIE PRIVÉE
+Ni publicité, ni pistage, ni statistiques d’utilisation. Les mesures et les alarmes ne demandent aucun compte, et votre position reste sur votre téléphone.
+
+DANS VOTRE LANGUE
+Français, allemand, italien et anglais.
+
+D’OÙ VIENNENT LES DONNÉES
+Source: MétéoSuisse. Les mesures polliniques proviennent de l’Office fédéral de météorologie et de climatologie MétéoSuisse. PollenInfo est une application indépendante, sans lien avec MétéoSuisse. Hors de la saison des pollens, quand rien ne fleurit, les stations indiquent « Nul ».
+
+PollenInfo ne donne aucun conseil médical. En cas de symptômes, adressez-vous à votre médecin ou à votre pharmacie.
+
+Des questions ou des idées ? Écrivez à app.dev.t3s@gmail.com.

@@ -161,27 +161,65 @@ reviewer notes and the closed-test feedback log template — ready to paste into
 
 ### Implementation steps
 
-- [ ] Create the `:store` Kotlin/JVM module (included in settings, JDK 21 toolchain, warnings as errors, no main code) with the listing folders per locale (en-US default, de-DE, fr-FR, it-IT) and per store
-- [ ] Write the listing texts in English (Play title, short and full description; App Store name, subtitle, keywords, promotional text, description; release notes) with the MeteoSwiss attribution, the independence statement and the no-medical-advice sentence, then translate them
-- [ ] Write the forms: Play Data safety and App Store App Privacy exactly as agreed (and consistent with the privacy policy from task 02), content rating, target audience 16+, Play health-apps declaration, app access (review account without password), each mapped to the console's questions
-- [ ] Write the reviewer notes per store and the closed-test feedback log template
-- [ ] Add the listing tests: every file present and non-blank for all locales; length limits (code points; Apple keywords in bytes, no space after a comma, no duplicates) pinned at and over each limit
-- [ ] CI: `store` component in `changed-components.sh` with test cases, and a `store.yml` workflow running `:store:check`
-- [ ] Docs: `store/README.md` (each file and where it goes in which console), root `CLAUDE.md` and `README.md` (module, command), `.claude/rules/build-and-ci.md` and the "CI" section of `deploy/README.md` (the new workflow), and the App Store privacy label in "iPhone: crash reporting" pointing to the form so they cannot drift (the Play section is rewritten in task 07)
+- [x] Create the `:store` Kotlin/JVM module (included in settings, JDK 21 toolchain, warnings as errors, no main code) with the listing folders per locale (en-US default, de-DE, fr-FR, it-IT) and per store
+- [x] Write the listing texts in English (Play title, short and full description; App Store name, subtitle, keywords, promotional text, description; release notes) with the MeteoSwiss attribution, the independence statement and the no-medical-advice sentence, then translate them
+- [x] Write the forms: Play Data safety and App Store App Privacy exactly as agreed (and consistent with the privacy policy from task 02), content rating, target audience 16+, Play health-apps declaration, app access (review account without password), each mapped to the console's questions
+- [x] Write the reviewer notes per store and the closed-test feedback log template
+- [x] Add the listing tests: every file present and non-blank for all locales; length limits (code points; Apple keywords in bytes, no space after a comma, no duplicates) pinned at and over each limit
+- [x] CI: `store` component in `changed-components.sh` with test cases, and a `store.yml` workflow running `:store:check`
+- [x] Docs: `store/README.md` (each file and where it goes in which console), root `CLAUDE.md` and `README.md` (module, command), `.claude/rules/build-and-ci.md` and the "CI" section of `deploy/README.md` (the new workflow), and the App Store privacy label in "iPhone: crash reporting" pointing to the form so they cannot drift (the Play section is rewritten in task 07)
+
+### Evidence
+
+- **Module:** `:store` (Kotlin/JVM, JDK 21, `allWarningsAsErrors`, no main code); the test task's
+  input is the whole module content except `build/` and `src/`. 19 tests: `ListingRulesTest` (11,
+  a temporary listing exactly at every limit passes, one over fails — per field, emoji counted once,
+  umlaut twice in the keywords) and `ListingTest` (8, the real files).
+- **Deliberate breaks on the real files** (restored afterwards, `diff -r` identical): Italian Play
+  title at 30 characters → `withinLimits` passed (only the exact-title test failed, as it should);
+  31 characters → "it-IT/play/title.txt: 31 characters, limit 30"; `de-DE/apple/subtitle.txt`
+  removed → "de-DE/apple/subtitle.txt: missing"; `en-US` keywords with ", hay fever" → "space
+  around \"hay fever\"". Restored → `BUILD SUCCESSFUL`.
+- **Lengths** (code points; keywords in bytes): Play title 25/27/26/29, short description
+  80/73/70/68, full description 1760/1947/2057/2014; Apple subtitle 28/27/28/29, keywords
+  95/97/97/95 bytes, promotional text 150/164/152/153; release notes 229/266/267/264 (en/de/fr/it).
+- **Declaration table, row by row:** `forms/data-safety.md` and `forms/app-privacy.md` list exactly
+  the six rows of the requirements' table (email, diary, alarm settings, device IDs, crash logs and
+  diagnostics; location not collected) with the agreed category, optional/linked, sharing and
+  purpose, each with the privacy-policy section it rests on (policy 1.0, 2026-12-14); none of the
+  answers contradicts the policy (location stays on the phone, IP address only in memory, crash
+  reports switchable, processors not "sharing").
+- **Content tests:** Play titles exact per locale, App Store name "PollenInfo", both full
+  descriptions per locale contain the attribution, the independence and the no-medical-advice
+  sentence in the website's words — `ListingTest`. Addresses in the module: only
+  `app.dev.t3s@gmail.com` (14×) and the review login `app.dev.t3s+review@gmail.com` (3×); the one
+  "Password:" line is a placeholder (`noPrivateData`, grep).
+- **Reviewer notes** (1538 / 1649 characters, Apple's limit 4000) checked against the code: daily
+  report needs minimum "Any" to fire on "None" readings (`server/CLAUDE.md`, delivery), answers on
+  Home's "How do you feel today?" once per Swiss day (`screens.md`), labels quoted from
+  `values/strings.xml`.
+- **Sources for console questions:** Play's health-apps options from Google's help page (answer
+  14738291, checked 2026-12-13); Apple's age-rating groups from App Store Connect Help ("Age
+  ratings", checked 2026-12-13). **For the maintainer to confirm:** the health declaration answer
+  "Diseases and Conditions Management" (chosen because Data safety declares health info);
+  Play's limit for "Any other instructions" in App access is not documented — README says what to
+  keep if shorter.
+- **CI:** `changed-components-test.sh` 43 cases passed, among them `store/**`, `store.yml`,
+  `store/README.md` → `store` only; shared paths and an unusable base → all five.
 
 ### Acceptance criteria
 
-- [ ] A text one character over its limit, a missing locale file and a keyword list with a space after a comma each fail `:store:check`; texts exactly at the limit pass
-- [ ] The Play title per locale is "PollenInfo – Swiss Pollen / Pollen Schweiz / Pollen Suisse / Pollini Svizzera"; the App Store name is "PollenInfo" in every locale; every full description names MeteoSwiss as the source, PollenInfo's independence and that it gives no medical advice
-- [ ] The Data safety and App Privacy forms match the requirements' declaration table row by row and contradict nothing in the privacy policy; the content-rating, target-audience (16 and over, not for children), health-declaration and app-access forms exist with every console question answered
-- [ ] The reviewer notes explain winter "None" readings, alarms without an account, the daily report for a test push and one diary answer per day; the feedback log template exists; no file in the module contains a password, and the only contact address is `app.dev.t3s@gmail.com`
-- [ ] A change touching only `store/` sets `store=true` and every other component `false` (pinned in the test script)
+- [x] A text one character over its limit, a missing locale file and a keyword list with a space after a comma each fail `:store:check`; texts exactly at the limit pass
+- [x] The Play title per locale is "PollenInfo – Swiss Pollen / Pollen Schweiz / Pollen Suisse / Pollini Svizzera"; the App Store name is "PollenInfo" in every locale; every full description names MeteoSwiss as the source, PollenInfo's independence and that it gives no medical advice
+- [x] The Data safety and App Privacy forms match the requirements' declaration table row by row and contradict nothing in the privacy policy; the content-rating, target-audience (16 and over, not for children), health-declaration and app-access forms exist with every console question answered
+- [x] The reviewer notes explain winter "None" readings, alarms without an account, the daily report for a test push and one diary answer per day; the feedback log template exists; no file in the module contains a password, and the only contact address is `app.dev.t3s@gmail.com`
+- [x] A change touching only `store/` sets `store=true` and every other component `false` (pinned in the test script)
 
 ### Quality gates
 
-- [ ] `./gradlew :store:check` passes
-- [ ] `bash .github/scripts/changed-components-test.sh` passes
-- [ ] No Kotlin compiler warning and no new Gradle deprecation
+- [x] `./gradlew :store:check` passes *(BUILD SUCCESSFUL, 19 tests, 0 failures)*
+- [x] `bash .github/scripts/changed-components-test.sh` passes *(All 43 cases passed)*
+- [x] No Kotlin compiler warning and no new Gradle deprecation *(`--rerun-tasks --warning-mode all` and `--no-configuration-cache`: no warning, no deprecation)*
 
 ## Task [05-demo-backend-for-screenshots]
 

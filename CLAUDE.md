@@ -34,7 +34,9 @@ live beside it (see [Where the other rules live](#where-the-other-rules-live)).
 config, debug manifest, `BuildConfig.API_BASE_URL`, `google-services.json`, R8 rules) ·
 `:composeApp` (KMP library: all app code and all app tests) · `:theme` (KMP library: Material 3
 theme and palettes) · `:server` (Ktor/Netty, PostgreSQL) · `:web` (the website polleninfo.ch:
-static pages in `web/src/site`, served by the stack's Caddy, plus their tests; no main code).
+static pages in `web/src/site`, served by the stack's Caddy, plus their tests; no main code) ·
+`:store` (the store texts and questionnaire answers for Google Play and the App Store, pasted into
+the consoles by hand, plus their tests; no main code — `store/README.md`).
 Package root: `ch.stenzel.tim.polleninfo`. iOS targets: `iosArm64`, `iosSimulatorArm64` (Compose Multiplatform 1.13 has no `iosX64`).
 
 AGP 9 rejects the application plugin in a KMP module, hence the separate `:androidApp` (AGP's
@@ -58,6 +60,7 @@ call reports no JDK, export `JAVA_HOME` for that one call).
 | iPhone app (Simulator, unsigned) | `xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build` (`Release` likewise) |
 | Translations | `./gradlew :composeApp:checkTranslations` (part of `check`) |
 | Website checks | `./gradlew :web:check` |
+| Store texts checks | `./gradlew :store:check` |
 | Android Lint (all Android code) | `./gradlew :androidApp:lintRelease` (fails on any warning) |
 | Dev database up / reset | `docker compose -f deploy/compose.dev.yaml up -d` / `… down -v` |
 | Backend on :8080 | `./gradlew :server:run` (push logged unless `FCM_CREDENTIALS`) |
@@ -82,7 +85,7 @@ call reports no JDK, export `JAVA_HOME` for that one call).
   database tests fail with "The database tests need Docker". Inspect the dev DB:
   `docker compose -f deploy/compose.dev.yaml exec postgres psql -U postgres -d polleninfo`.
 - **Kotlin compiler warnings fail the build** (`allWarningsAsErrors` in `kotlin { compilerOptions }`
-  of `:composeApp` — all targets, iOS included — `:theme`, `:androidApp`, `:server` and `:web`; locally and
+  of `:composeApp` — all targets, iOS included — `:theme`, `:androidApp`, `:server`, `:web` and `:store`; locally and
   in CI). Fix the warning; never suppress one without asking the maintainer. K2 does not report
   unused variables (an IDE-only check), so those don't fail it. No new Gradle deprecation either:
   the only accepted one comes from a plugin — KGP 2.4's `KotlinNativeBundleArtifactsTypes`.
@@ -135,6 +138,7 @@ skills when their task comes up. Read the one you need if it has not loaded yet.
 | `composeApp/CLAUDE.md` | App conventions: feature layout, `core/` packages, backend address, errors, UI state, persistence, DI, location, navigation, reading age, localization, multiplatform gotchas |
 | `server/CLAUDE.md` | MeteoSwiss data source, severity thresholds, server conventions, REST API, pipeline, abuse protection, devices/alarms, accounts, persistence, configuration, alarm delivery |
 | `web/CLAUDE.md` | The website: layout of `src/site`, no script and no external hosts, four languages in step, store badge states, fonts copied from `:theme`, wording |
+| `store/README.md` | The store texts and forms: each file and its console field, length limits, keyword format, required sentences, wording, no password |
 | `.claude/rules/theme-and-colours.md` | Meadow theme, fonts, palettes, `PaletteContrastTest`, severity bar and gauge |
 | `.claude/rules/screens.md` | Per-screen decisions (Home, All stations, map, Diary, Alarms, editor, Account, Settings, Onboarding) |
 | `.claude/rules/push-and-crash.md` | Firebase, push and Crashlytics on Android |

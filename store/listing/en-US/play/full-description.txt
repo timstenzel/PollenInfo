@@ -1,0 +1,26 @@
+PollenInfo shows how much pollen is in the air at your station right now – for seven pollen types, at all 15 measuring stations in Switzerland, in four languages. Free, without ads and without tracking.
+
+YOUR STATION AT A GLANCE
+The latest reading of your station: the overall level, the pollen type behind it and a tile for every type – hazel, alder, birch, ash, beech, oak and grasses – from None to Very high. Choose your station from the list, or tap "Use my location": the nearest station is found on your phone, and your location never leaves it.
+
+ALL STATIONS
+A map of Switzerland with a coloured dot for every station. Tap one to see its full reading.
+
+DIARY
+Note once a day how you feel and see your answers drawn against the pollen levels over a week, a month or a year. The diary is kept in a free PollenInfo account and is stored only with your consent. You can delete the account and every answer in the app at any time.
+
+ALARMS
+A daily report at the time and on the days you choose, or an alert as soon as a pollen type – birch or grasses, for example – reaches the level you set. Alarms work without an account.
+
+PRIVATE BY DESIGN
+No ads, no tracking, no analytics. Readings and alarms need no account, and your location stays on your phone.
+
+IN YOUR LANGUAGE
+English, German, French and Italian.
+
+WHERE THE DATA COMES FROM
+Source: MeteoSwiss. The pollen measurements come from the Federal Office of Meteorology and Climatology MeteoSwiss. PollenInfo is an independent app and is not affiliated with MeteoSwiss. Outside the pollen season, when nothing is flowering, the stations read "None".
+
+PollenInfo gives no medical advice. If you have symptoms, please talk to your doctor or pharmacist.
+
+Questions or ideas? Write to app.dev.t3s@gmail.com.

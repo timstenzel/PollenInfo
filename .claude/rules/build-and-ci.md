@@ -33,8 +33,10 @@ paths:
   Release Simulator `xcodebuild`s; raise runner and Xcode together, see `deploy/README.md`). Web
   gate: `.github/workflows/web.yml` (`web-check`: `./gradlew :web:check`, when `web/`, `theme/` —
   the site's fonts are `:theme`'s — or shared build files change; publishes nothing, the site goes
-  live with `deploy/deploy.sh`). Required checks: `Test, build and scan`, `android-tests`,
-  `ios-tests`, `web-check`. Android release: job `Android release` on a push to `main` that changed the
+  live with `deploy/deploy.sh`). Store gate: `.github/workflows/store.yml` (`store-check`:
+  `./gradlew :store:check`, when `store/` or shared build files change; publishes nothing, the texts
+  are pasted into the consoles by hand). Required checks: `Test, build and scan`, `android-tests`,
+  `ios-tests`, `web-check`, `store-check`. Android release: job `Android release` on a push to `main` that changed the
   app (environment `android-release`, the only job with `contents: write`): signed APK and bundle,
   mapping uploaded, GitHub prerelease `android-v<versionName>-<versionCode>`. Shared setup in
   `.github/actions/setup-jvm`; every action pinned by commit SHA. Rules in `deploy/README.md`.

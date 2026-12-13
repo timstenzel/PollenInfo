@@ -603,9 +603,9 @@ are merged from `develop` into `main` with a merge commit, nothing else lands on
    - Require a pull request before merging: on, **0** required approvals; allowed merge methods:
      **Squash** only.
    - Require status checks to pass: on, with the checks `Test, build and scan`, `android-tests`,
-     `ios-tests` and `web-check`; "Require branches to be up to date before merging": **off**.
+     `ios-tests`, `web-check` and `store-check`; "Require branches to be up to date before merging": **off**.
 3. **Ruleset `main`** (target branch `main`): the same as `develop` — deletions restricted, force
-   pushes blocked, pull request required with 0 approvals, the same four required checks, branches
+   pushes blocked, pull request required with 0 approvals, the same five required checks, branches
    up to date off — but allowed merge methods: **Merge** only.
 4. **Automatically delete head branches:** Settings → General → Pull Requests → on.
 5. **Environment `android-release`** (Settings → Environments → New environment):
@@ -620,8 +620,9 @@ is not blocked by the required checks.
 
 ## CI
 
-Four workflows, `.github/workflows/server.yml` (backend), `.github/workflows/android.yml` (Android
-app), `.github/workflows/ios.yml` (iPhone app) and `.github/workflows/web.yml` (website). All run on **every** pull request into `develop`
+Five workflows, `.github/workflows/server.yml` (backend), `.github/workflows/android.yml` (Android
+app), `.github/workflows/ios.yml` (iPhone app), `.github/workflows/web.yml` (website) and
+`.github/workflows/store.yml` (store texts). All run on **every** pull request into `develop`
 or `main` and on every push to `main`, without a path filter, so their gates always report and can
 be required checks. In each, a first job, `changes`, runs the self-test
 `.github/scripts/changed-components-test.sh` (below) and then `.github/scripts/changed-components.sh`
@@ -630,16 +631,17 @@ for a push to `main` everything since the previous tip (a release pull request i
 for everything changed since the last release). An unknown or all-zero base counts as "everything
 changed". The script is the one place that maps paths to components:
 
-| Paths | server | android | ios | web |
-| --- | --- | --- | --- | --- |
-| `server/`, `deploy/` (the Caddyfile's website blocks included), `.github/workflows/server.yml` | yes | | | |
-| `androidApp/`, `.github/workflows/android.yml` | | yes | | |
-| `iosApp/`, `.github/workflows/ios.yml` | | | yes | |
-| `web/`, `.github/workflows/web.yml` | | | | yes |
-| `composeApp/` | | yes | yes | |
-| `theme/` (the website's fonts are copies of its fonts) | | yes | yes | yes |
-| `gradle/`, `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `gradlew`, `gradlew.bat`, `buildSrc/`, `.github/actions/`, `.github/scripts/` | yes | yes | yes | yes |
-| anything else (`*.md` incl. `composeApp/CLAUDE.md`, `server/CLAUDE.md` and `web/CLAUDE.md`, `.sdd/`, `.claude/`, `.github/dependabot.yml`, …) | | | | |
+| Paths | server | android | ios | web | store |
+| --- | --- | --- | --- | --- | --- |
+| `server/`, `deploy/` (the Caddyfile's website blocks included), `.github/workflows/server.yml` | yes | | | | |
+| `androidApp/`, `.github/workflows/android.yml` | | yes | | | |
+| `iosApp/`, `.github/workflows/ios.yml` | | | yes | | |
+| `web/`, `.github/workflows/web.yml` | | | | yes | |
+| `store/`, `.github/workflows/store.yml` | | | | | yes |
+| `composeApp/` | | yes | yes | | |
+| `theme/` (the website's fonts are copies of its fonts) | | yes | yes | yes | |
+| `gradle/`, `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `gradlew`, `gradlew.bat`, `buildSrc/`, `.github/actions/`, `.github/scripts/` | yes | yes | yes | yes | yes |
+| anything else (`*.md` incl. `composeApp/CLAUDE.md`, `server/CLAUDE.md` and `web/CLAUDE.md`, `.sdd/`, `.claude/`, `.github/dependabot.yml`, …) | | | | | |
 
 **The mapping's self-test**, `.github/scripts/changed-components-test.sh`, builds a throwaway git
 repository in a temporary directory (fixed throwaway identity, no commit signing, no hooks), commits
@@ -735,6 +737,16 @@ the contact address, every page's language, title, description, alternates and l
 links staying in their language, the store badges' state, and fonts equal to `:theme`'s (which is
 why `theme/` also runs this gate). Nothing is built or published: the site reaches production with
 `deploy/deploy.sh` ("The website"). Concurrency group `web-<ref>`.
+
+### Store: `.github/workflows/store.yml`
+
+When `store` is false, the gate `store-check` is skipped and counts as passed. Otherwise it runs
+`./gradlew :store:check` on Linux: the store texts' tests (`store/README.md`) — every listing file
+present in the four locales and within its console's limit (code points; Apple's keywords in bytes,
+comma-separated without spaces, no repeats), the Play titles, the App Store name, the attribution,
+independence and no-medical-advice sentences in every full description, every form present, and
+no password or address besides the contact and the review login. Nothing is uploaded: the
+maintainer pastes the texts into the consoles. Concurrency group `store-<ref>`.
 
 Rules every workflow in `.github/` follows:
 
@@ -870,13 +882,15 @@ To symbolicate such a build later, upload its dSYM by hand:
 `<derived data>/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols -gsp
 iosApp/Config/Firebase/Release/GoogleService-Info.plist -p ios <path to PollenInfo.app.dSYM>`.
 
-**App Store privacy label** (App Store Connect → the app → App Privacy), with the first release
-that contains it, matching `PrivacyInfo.xcprivacy`:
+**App Store privacy label** (App Store Connect → the app → App Privacy): the whole label is
+[`store/forms/app-privacy.md`](../store/forms/app-privacy.md) — fill it in from there, so the label
+and this section cannot drift. Its crash part, matching `PrivacyInfo.xcprivacy`:
 
 - *Crash Data*: collected, **not linked** to the user's identity, **not used for tracking**,
   purpose *App Functionality*.
-- *Device ID* and *Other Diagnostic Data* from Firebase Messaging (the Installation ID, see the
-  Firebase packages' own manifests): not linked, not for tracking, *App Functionality*.
+- *Device ID* and *Other Diagnostic Data* (the Firebase Installation ID, see the Firebase packages'
+  own manifests; device model, OS and app version with a crash): not linked, not for tracking,
+  *App Functionality*.
 - The privacy policy names Firebase Crashlytics for iOS too, as for Android (see "Before a public
   Play release").
 

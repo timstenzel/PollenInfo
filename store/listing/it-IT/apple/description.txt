@@ -1,0 +1,26 @@
+PollenInfo mostra quanti pollini ci sono in questo momento nell’aria alla Sua stazione – per sette tipi di polline, in tutte le 15 stazioni di misura della Svizzera, in quattro lingue. Gratuita, senza pubblicità e senza tracciamento.
+
+LA SUA STAZIONE A COLPO D’OCCHIO
+L’ultima misurazione della Sua stazione: il livello complessivo, il tipo di polline che lo determina e un riquadro per ogni tipo – nocciolo, ontano, betulla, frassino, faggio, quercia e graminacee – da «Nessuno» a «Molto alto». Scelga la Sua stazione dall’elenco o tocchi «Usa la mia posizione»: la stazione più vicina viene determinata sul telefono, e la Sua posizione non lo lascia mai.
+
+TUTTE LE STAZIONI
+Una mappa della Svizzera con un punto colorato per ogni stazione. Ne tocchi uno per vedere la misurazione completa.
+
+DIARIO
+Annoti una volta al giorno come si sente e confronti le Sue risposte con i livelli di polline su una settimana, un mese o un anno. Il diario è conservato in un account PollenInfo gratuito ed è salvato solo con il Suo consenso. Può eliminare l’account e tutte le risposte nell’app in qualsiasi momento.
+
+ALLARMI
+Un resoconto giornaliero all’ora e nei giorni che sceglie, o un avviso non appena un tipo di polline – per esempio betulla o graminacee – raggiunge il livello impostato. Gli allarmi funzionano senza account.
+
+PRIVACY INTEGRATA
+Niente pubblicità, niente tracciamento, niente statistiche d’uso. Misurazioni e allarmi non richiedono un account, e la Sua posizione resta sul telefono.
+
+NELLA SUA LINGUA
+Italiano, tedesco, francese e inglese.
+
+DA DOVE VENGONO I DATI
+Fonte: MeteoSvizzera. Le misurazioni dei pollini provengono dall’Ufficio federale di meteorologia e climatologia MeteoSvizzera. PollenInfo è un’app indipendente e non è legata a MeteoSvizzera. Fuori dalla stagione dei pollini, quando non fiorisce nulla, le stazioni indicano «Nessuno».
+
+PollenInfo non fornisce consigli medici. In caso di sintomi si rivolga al Suo medico o alla Sua farmacia.
+
+Domande o idee? Scriva a app.dev.t3s@gmail.com.

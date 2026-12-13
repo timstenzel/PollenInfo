@@ -1,0 +1,1 @@
+Die erste Version von PollenInfo: die neueste Pollenmessung deiner Station, eine Karte aller 15 Stationen der Schweiz, ein Tagebuch deines Befindens neben der Pollenbelastung sowie tägliche Berichte und Warnungen – auf Deutsch, Französisch, Italienisch und Englisch.
