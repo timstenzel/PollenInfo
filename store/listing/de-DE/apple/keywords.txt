@@ -1,0 +1,1 @@
+Allergie,Heuschnupfen,Birke,Gräser,Hasel,Erle,Esche,Eiche,Buche,Pollenbelastung,Tagebuch,Zürich

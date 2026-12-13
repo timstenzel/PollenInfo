@@ -1,0 +1,1 @@
+La première version de PollenInfo : la dernière mesure pollinique de votre station, une carte des 15 stations de Suisse, un journal de votre état face aux niveaux de pollen, ainsi que des rapports quotidiens et des alertes – en français, allemand, italien et anglais.

@@ -1,6 +1,7 @@
 package ch.stenzel.tim.polleninfo.feature.account.presentation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,13 +11,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentType
@@ -43,6 +48,7 @@ import ch.stenzel.tim.polleninfo.core.ui.field.MeadowTextField
 import ch.stenzel.tim.polleninfo.core.ui.layout.KeyBadge
 import ch.stenzel.tim.polleninfo.core.ui.layout.ScreenFrame
 import ch.stenzel.tim.polleninfo.core.ui.layout.ScreenHeader
+import ch.stenzel.tim.polleninfo.core.ui.link.openSafely
 import ch.stenzel.tim.polleninfo.core.ui.password.PasswordField
 import ch.stenzel.tim.polleninfo.core.ui.selection.MeadowCheckbox
 import ch.stenzel.tim.polleninfo.core.ui.status.Banner
@@ -60,12 +66,15 @@ import ch.stenzel.tim.polleninfo.resources.account_password_hint
 import ch.stenzel.tim.polleninfo.resources.account_password_label
 import ch.stenzel.tim.polleninfo.resources.account_password_too_long
 import ch.stenzel.tim.polleninfo.resources.account_passwords_mismatch
+import ch.stenzel.tim.polleninfo.resources.account_privacy_policy_link
 import ch.stenzel.tim.polleninfo.resources.account_show_confirmation
 import ch.stenzel.tim.polleninfo.resources.account_show_password
 import ch.stenzel.tim.polleninfo.resources.account_switch_to_login
 import ch.stenzel.tim.polleninfo.resources.account_switch_to_register
 import ch.stenzel.tim.polleninfo.resources.account_title_login
 import ch.stenzel.tim.polleninfo.resources.account_title_register
+import ch.stenzel.tim.polleninfo.resources.settings_privacy_policy_action
+import ch.stenzel.tim.polleninfo.resources.settings_privacy_policy_url
 import ch.stenzel.tim.polleninfo.resources.settings_section_account
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -227,7 +236,9 @@ private fun RegisterFields(uiState: AccountUiState, viewModel: AccountViewModel)
         imeAction = ImeAction.Done,
         contentType = ContentType.NewPassword,
     )
-    // One toggleable focus stop: the checkbox and its sentence are read and switched together.
+    // One toggleable focus stop: the checkbox and its sentence are read and switched together. The
+    // privacy policy link inside is a focus stop and touch target of its own: its tap opens the
+    // policy and never reaches the toggle.
     Row(
         verticalAlignment = Alignment.Top,
         modifier = Modifier
@@ -241,16 +252,49 @@ private fun RegisterFields(uiState: AccountUiState, viewModel: AccountViewModel)
                 onValueChange = viewModel::onConsentChanged,
             )
             .heightIn(min = 48.dp)
-            .padding(14.dp),
+            // No bottom padding: the link's 48 dp target leaves the space below it, as in Figma.
+            .padding(start = 14.dp, end = 14.dp, top = 14.dp),
     ) {
         MeadowCheckbox(checked = form.consent, enabled = enabled)
         Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = stringResource(Res.string.account_consent),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            PrivacyPolicyLink()
+        }
+    }
+}
+
+/**
+ * Opens the privacy policy on polleninfo.ch in the app's language — the same address as Settings'
+ * row. The open-link icon is decorative; the click label says what a double tap does.
+ */
+@Composable
+private fun PrivacyPolicyLink() {
+    val uriHandler = LocalUriHandler.current
+    val url = stringResource(Res.string.settings_privacy_policy_url)
+    val primary = MaterialTheme.colorScheme.primary
+    Row(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clickable(
+                onClickLabel = stringResource(Res.string.settings_privacy_policy_action),
+                role = Role.Button,
+                onClick = { uriHandler.openSafely(url) },
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         Text(
-            text = stringResource(Res.string.account_consent),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
+            text = stringResource(Res.string.account_privacy_policy_link),
+            style = MaterialTheme.typography.labelLarge,
+            color = primary,
+            modifier = Modifier.weight(1f, fill = false),
         )
+        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = primary, modifier = Modifier.size(16.dp))
     }
 }
 

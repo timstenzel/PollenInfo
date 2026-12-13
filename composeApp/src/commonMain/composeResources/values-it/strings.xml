@@ -24,6 +24,10 @@
     <string name="settings_crash_reports_label">Invia rapporti sugli arresti anomali</string>
     <string name="settings_crash_reports_description">Se l’app si arresta in modo anomalo, un rapporto tecnico viene inviato a Google Firebase affinché lo sviluppatore possa correggere l’errore. Non contiene posizione, stazione, dati dell’account o del diario.</string>
     <string name="settings_crash_reports_save_failed">Non è stato possibile salvare la Sua scelta. Riprovi.</string>
+    <string name="settings_privacy_policy">Informativa sulla privacy</string>
+    <string name="settings_privacy_policy_subtitle">Scopra come vengono trattati i Suoi dati</string>
+    <string name="settings_privacy_policy_action">Aprire l’informativa sulla privacy</string>
+    <string name="settings_privacy_policy_url">https://polleninfo.ch/it/privacy/</string>
     <string name="settings_section_impressum">Note legali</string>
     <string name="settings_developed_by">Sviluppato da %1$s</string>
     <string name="settings_email_action">Scrivere un’e-mail</string>
@@ -315,6 +319,7 @@
     <string name="account_password_hidden">Password nascosta</string>
     <string name="account_forgot_password">Password dimenticata?</string>
     <string name="account_consent">Accetto che le mie risposte quotidiane sul mio stato siano salvate nel mio account PollenInfo.</string>
+    <string name="account_privacy_policy_link">Leggere l’informativa sulla privacy</string>
     <string name="account_switch_to_login">Ha già un account? Acceda</string>
     <string name="account_switch_to_register">Non ha ancora un account? Ne crei uno</string>
     <string name="diary_gate_title">Il Suo diario richiede un account</string>

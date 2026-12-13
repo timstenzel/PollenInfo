@@ -21,7 +21,7 @@ import ch.stenzel.tim.polleninfo.core.language.AppLanguage
  * logged in" never flashes up for a logged-in user. [showLogoutDialog] is whether the logout
  * confirmation is open.
  *
- * [crashReportsAvailable] is whether this platform reports crashes at all (the Privacy section is
+ * [crashReportsAvailable] is whether this platform reports crashes at all (the crash-report switch is
  * hidden otherwise); [crashReportsEnabled] the stored choice, on until switched off.
  */
 data class SettingsUiState(

@@ -32,6 +32,10 @@
     <string name="settings_crash_reports_label">Send crash reports</string>
     <string name="settings_crash_reports_description">If the app crashes, a technical report goes to Google Firebase so the developer can fix it. It contains no location, station, account or diary data.</string>
     <string name="settings_crash_reports_save_failed">Could not save your choice. Please try again.</string>
+    <string name="settings_privacy_policy">Privacy policy</string>
+    <string name="settings_privacy_policy_subtitle">Read how your data is handled</string>
+    <string name="settings_privacy_policy_action">Open the privacy policy</string>
+    <string name="settings_privacy_policy_url">https://polleninfo.ch/en/privacy/</string>
     <string name="settings_section_impressum">Impressum</string>
     <!-- %1$s is the developer's name. -->
     <string name="settings_developed_by">Developed by %1$s</string>
@@ -350,6 +354,7 @@
     <string name="account_password_hidden">Password hidden</string>
     <string name="account_forgot_password">Forgot password?</string>
     <string name="account_consent">I agree that my daily answers on how I feel are stored in my PollenInfo account.</string>
+    <string name="account_privacy_policy_link">Read the privacy policy</string>
     <string name="account_switch_to_login">Already have an account? Log in</string>
     <string name="account_switch_to_register">No account yet? Create one</string>
     <string name="diary_gate_title">Your diary needs an account</string>

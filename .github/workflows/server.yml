@@ -3,7 +3,7 @@
 # Triggered by every pull request into develop or main and every push to main, with no path filter,
 # so its gate always reports and can be a required check. The `changes` job first runs the
 # self-test of .github/scripts/changed-components.sh (the one path -> component mapping, shared
-# with android.yml and ios.yml), then asks it whether the server changed; when it did not, the gate
+# with android.yml, ios.yml and web.yml), then asks it whether the server changed; when it did not, the gate
 # is skipped, which GitHub counts as passed, and nothing is published. See deploy/README.md.
 name: Server
 
