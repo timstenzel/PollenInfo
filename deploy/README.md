@@ -657,11 +657,11 @@ is not blocked by the required checks.
 Five workflows, `.github/workflows/server.yml` (backend), `.github/workflows/android.yml` (Android
 app), `.github/workflows/ios.yml` (iPhone app), `.github/workflows/web.yml` (website) and
 `.github/workflows/store.yml` (store texts). All run on **every** pull request into `develop`
-or `main` and on every push to `main`, without a path filter, so their gates always report and can
-be required checks. In each, a first job, `changes`, runs the self-test
+or `main` and on every push to `develop` or `main`, without a path filter, so their gates always
+report and can be required checks. In each, a first job, `changes`, runs the self-test
 `.github/scripts/changed-components-test.sh` (below) and then `.github/scripts/changed-components.sh`
 on the change: for a pull request everything since its base,
-for a push to `main` everything since the previous tip (a release pull request is therefore checked
+for a push everything since the branch's previous tip (a release pull request is therefore checked
 for everything changed since the last release). An unknown or all-zero base counts as "everything
 changed". The script is the one place that maps paths to components:
 
@@ -786,10 +786,25 @@ Rules every workflow in `.github/` follows:
 
 - **One workflow per shipped artifact**, always triggered; which gates run is decided by
   `.github/scripts/changed-components.sh`, never by a `paths` filter. Pull requests into
-  `develop` and `main` run the gates; a push to `main` (a merged release) runs them again before
+  `develop` and `main` run the gates; a push to `develop` (a merged pull request) runs them again
+  to save their Gradle caches (below); a push to `main` (a merged release) runs them again before
   anything is published. No release-tag triggers, no `workflow_dispatch`.
 - **Shared setup** through the composite action `.github/actions/setup-jvm` (JDK 21, Gradle with
   caching and wrapper validation). `gradle/wrapper/gradle-wrapper.jar` is committed for it.
+- **One Gradle cache per gate, saved only from `develop`.** `setup-jvm` restores the gate's own
+  entry (`cache-name`: `server`, `android`, `ios`, `web`, `store`; key
+  `gradle-<os>-<arch>-<gate>-<hash of the build files>`, falling back to the gate's newest entry when
+  the build files changed), and the gate's step after its last Gradle command,
+  `.github/actions/save-gradle-cache`, saves it — only on a push to the default branch (`develop`)
+  and only when the key is new. GitHub lets every pull request and `main` read entries saved on the
+  default branch, but an entry saved by a pull request run only by that pull request, and those
+  would crowd `develop`'s out of the 10 GB cache space. `setup-gradle`'s own caching is off
+  (`cache-provider: external`): its basic provider shares one key between all gates (the first to
+  save wins) and saves only on the default branch, which no workflow ran on before, so until
+  December 2026 no Gradle cache was ever saved and every gate downloaded everything from Maven
+  Central and the Gradle Plugin Portal, failing whenever either hiccuped. A gate whose component
+  has not changed on `develop` for 7 days loses its entry to GitHub's eviction; its next pull
+  request starts cold, and the merge saves a new one.
 - **Least privilege.** The workflow default is `permissions: contents: read`; only a job that
   publishes gets more (`packages: write` for the server's publish job, `contents: write` for the
   Android release job).

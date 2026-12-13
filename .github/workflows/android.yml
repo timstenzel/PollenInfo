@@ -2,8 +2,10 @@
 # push to main that changed the app, a signed release published as a GitHub prerelease. The iPhone
 # app has its own pipeline, ios.yml.
 #
-# Triggered by every pull request into develop or main and every push to main, with no path filter,
-# so its gate always reports and can be a required check. The `changes` job first runs the
+# Triggered by every pull request into develop or main and every push to develop or main, with no
+# path filter, so its gate always reports and can be a required check. A push to develop (a merged
+# pull request) runs the gate again so it saves its Gradle cache for the next pull requests
+# (.github/actions/setup-jvm); publishing stays on main. The `changes` job first runs the
 # self-test of .github/scripts/changed-components.sh (the one path -> component mapping, shared
 # with server.yml and ios.yml), then asks it whether the Android app changed; when it did not, the
 # gate is skipped, which GitHub counts as passed. See deploy/README.md.
@@ -13,7 +15,7 @@ on:
   pull_request:
     branches: [develop, main]
   push:
-    branches: [main]
+    branches: [develop, main]
 
 # Least privilege: every job reads the repository and nothing more unless it says otherwise.
 permissions:
@@ -41,7 +43,7 @@ jobs:
       - name: Test the change detection
         run: .github/scripts/changed-components-test.sh
 
-      # Pull request: everything since its base; push to main: everything since the previous tip.
+      # Pull request: everything since its base; push: everything since the branch's previous tip.
       - name: Detect the changed components
         id: detect
         env:
@@ -61,7 +63,10 @@ jobs:
           persist-credentials: false
 
       - name: Set up JDK and Gradle
+        id: setup
         uses: ./.github/actions/setup-jvm
+        with:
+          cache-name: android
 
       # The release build stays unsigned here and uploads no R8 mapping (no network credentials).
       # Lint fails on any finding, warnings included, across :androidApp, :composeApp and :theme.
@@ -74,6 +79,12 @@ jobs:
           :androidApp:assembleDebug
           :androidApp:assembleRelease
           -Ppolleninfo.uploadCrashlyticsMapping=false
+
+      - name: Save the Gradle cache
+        uses: ./.github/actions/save-gradle-cache
+        with:
+          cache-key: ${{ steps.setup.outputs.cache-key }}
+          cache-hit: ${{ steps.setup.outputs.cache-hit }}
 
       # Cleartext, local-network access and "crash reports off" belong to the debug build only.
       - name: Check that debug-only manifest entries stay out of the release
@@ -123,8 +134,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Reads the Android gate's cache; never saves it (main is not the default branch).
       - name: Set up JDK and Gradle
         uses: ./.github/actions/setup-jvm
+        with:
+          cache-name: android
 
       - name: Write the keystore
         env:

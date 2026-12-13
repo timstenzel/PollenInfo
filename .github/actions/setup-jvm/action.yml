@@ -1,7 +1,28 @@
-# The JDK and Gradle setup every workflow shares (server.yml, android.yml, ios.yml, web.yml), so
-# the toolchain is pinned in one place.
+# The JDK and Gradle setup every workflow shares (server.yml, android.yml, ios.yml, web.yml,
+# store.yml), so the toolchain is pinned in one place.
+#
+# Gradle's downloads (~/.gradle/caches, ~/.gradle/wrapper) are cached per gate (`cache-name`), so a
+# gate starts with the plugins and dependencies it needs instead of fetching all of them from
+# Maven Central and the Gradle Plugin Portal, and a short outage there no longer fails it. This
+# action only restores; the job's last step, ./.github/actions/save-gradle-cache, saves — and only
+# on a push to the default branch (develop), the one place whose cache entries every pull request
+# and main can read. Pull request runs never save: their entries could only be read by the same
+# pull request and would crowd develop's out of the repository's 10 GB cache space.
 name: Set up JDK and Gradle
-description: JDK 21 (Temurin) and Gradle with dependency caching and wrapper validation.
+description: JDK 21 (Temurin), Gradle with wrapper validation, and the gate's Gradle cache restored.
+
+inputs:
+  cache-name:
+    description: The gate's own cache entry (e.g. server, android); gates never share or overwrite one.
+    required: true
+
+outputs:
+  cache-key:
+    description: The exact cache key for this gate and these build files; pass it to save-gradle-cache.
+    value: ${{ steps.restore.outputs.cache-primary-key }}
+  cache-hit:
+    description: "'true' when an entry with exactly this key was restored (nothing new to save)."
+    value: ${{ steps.restore.outputs.cache-hit }}
 
 runs:
   using: composite
@@ -12,10 +33,25 @@ runs:
         distribution: temurin
         java-version: "21"
 
+    # The key changes with the build files (catalog, build scripts, wrapper); when it does, the
+    # newest entry of the same gate is restored instead, so only what changed is downloaded.
+    - name: Restore the Gradle cache
+      id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: gradle-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache-name }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml', 'gradle.properties') }}
+        restore-keys: |
+          gradle-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache-name }}-
+
     - name: Set up Gradle
       uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       with:
-        # The open-source GitHub Actions cache rather than the commercial default.
-        cache-provider: basic
+        # Gradle User Home is cached by the two steps around the job (restore above, save at the
+        # end), not by this action: its basic provider shares one key between all gates and saves
+        # only from jobs on the default branch, and its default provider is commercial.
+        cache-provider: external
         # Refuse to run a gradle-wrapper.jar whose checksum Gradle has not published.
         validate-wrappers: true

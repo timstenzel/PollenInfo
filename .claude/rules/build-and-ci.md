@@ -16,7 +16,7 @@ paths:
   `xcodebuild -project iosApp/iosApp.xcodeproj -resolvePackageDependencies`, commit both files, and
   build Debug and Release.
 - `gradle-wrapper.jar` is committed (CI validates it); regenerate only with `./gradlew wrapper`.
-- CI: every pull request into `develop`/`main` and every push to `main` runs the gates of the
+- CI: every pull request into `develop`/`main` and every push to `develop`/`main` runs the gates of the
   components it changed, decided by `.github/scripts/changed-components.sh` (the one path →
   component mapping; docs-only changes run nothing, shared build files run everything; **change
   it together with its table-driven self-test `changed-components-test.sh`**, which every
@@ -42,6 +42,12 @@ paths:
   (`deploy/README.md`, "Publishing to Google Play", "Publishing to the App Store", "Cutting a
   release"). Shared setup in
   `.github/actions/setup-jvm`; every action pinned by commit SHA. Rules in `deploy/README.md`.
+  **Gradle cache:** one entry per gate (`setup-jvm`'s `cache-name`), restored by `setup-jvm` and
+  saved by `.github/actions/save-gradle-cache` after the gate's last Gradle command — only on a
+  push to `develop`, the default branch, whose entries every pull request and `main` can read;
+  that is why every workflow also runs on a push to `develop`. A new job that runs Gradle gets its
+  own `cache-name` and the save step; never let pull request runs save (their entries help no one
+  else and evict `develop`'s), and keep `setup-gradle` at `cache-provider: external`.
 - **Release signing and version:** the release build is signed only when all four environment
   variables `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
   `ANDROID_KEY_PASSWORD` are set (no Gradle property, no `keystore.properties`); otherwise unsigned.
