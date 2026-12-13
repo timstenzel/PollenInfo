@@ -314,7 +314,12 @@ checks: `Test, build and scan`, `android-tests`, `ios-tests`, `web-check`, `stor
 ([CI](deploy/README.md#ci)). A push to `main` that changed the app also builds a **signed**
 APK and app bundle (version code = commit count) and publishes them with the R8 mapping as a GitHub
 prerelease `android-v<versionName>-<versionCode>` ([signing](deploy/README.md#android-release-signing),
-[cutting a release](deploy/README.md#cutting-a-release)).
+[cutting a release](deploy/README.md#cutting-a-release)). Publishing in the stores is manual: the
+maintainer uploads that bundle to Google Play and archives and uploads the iPhone app from Xcode,
+with the texts, graphics and answers from [`store/`](store/README.md), following
+[Publishing to Google Play](deploy/README.md#publishing-to-google-play) and
+[Publishing to the App Store](deploy/README.md#publishing-to-the-app-store); automatic uploads are
+not built yet.
 
 ```mermaid
 flowchart LR

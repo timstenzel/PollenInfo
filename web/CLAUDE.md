@@ -65,7 +65,8 @@ src/site/
   page's language) or `data-state="live"` (an `<a>` to the official address:
   `https://play.google.com/store/apps/details?id=ch.stenzel.tim.polleninfo`,
   `https://apps.apple.com/ch/app/id<digits>`). **All four languages in the same state per store.**
-  Going live is that one change in four files, then a deploy. Keep the official badge artwork
+  Going live is that one change in four files, then a deploy (`deploy/README.md`, "Switching a
+  store badge to live"). Keep the official badge artwork
   unaltered (no recolouring, no opacity).
 - **Fonts are `:theme`'s files byte for byte** — when a font in `theme/src/commonMain/composeResources/font/`
   changes, copy it here (CI runs the web gate on `theme/` changes for this).

@@ -38,7 +38,9 @@ paths:
   are pasted into the consoles by hand). Required checks: `Test, build and scan`, `android-tests`,
   `ios-tests`, `web-check`, `store-check`. Android release: job `Android release` on a push to `main` that changed the
   app (environment `android-release`, the only job with `contents: write`): signed APK and bundle,
-  mapping uploaded, GitHub prerelease `android-v<versionName>-<versionCode>`. Shared setup in
+  mapping uploaded, GitHub prerelease `android-v<versionName>-<versionCode>`. Store uploads are manual
+  (`deploy/README.md`, "Publishing to Google Play", "Publishing to the App Store", "Cutting a
+  release"). Shared setup in
   `.github/actions/setup-jvm`; every action pinned by commit SHA. Rules in `deploy/README.md`.
 - **Release signing and version:** the release build is signed only when all four environment
   variables `ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,

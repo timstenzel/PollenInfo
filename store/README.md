@@ -2,8 +2,10 @@
 
 Everything the two consoles ask for besides the build: the listing texts in four locales, the
 answers to every questionnaire, the notes for the reviewers and the closed test's feedback log.
-Nothing here is uploaded automatically — the maintainer pastes it by hand, following the
-publishing steps in [`deploy/README.md`](../deploy/README.md). Keeping it here means every update
+Nothing here is uploaded automatically — the maintainer pastes it by hand, following
+[Publishing to Google Play](../deploy/README.md#publishing-to-google-play),
+[Publishing to the App Store](../deploy/README.md#publishing-to-the-app-store) and, for every
+update, [Cutting a release](../deploy/README.md#cutting-a-release) in `deploy/README.md`. Keeping it here means every update
 declares the same, and `./gradlew :store:check` (CI gate `store-check`,
 [`.github/workflows/store.yml`](../.github/workflows/store.yml)) refuses a text the console would
 reject.

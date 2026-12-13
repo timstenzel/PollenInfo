@@ -94,8 +94,9 @@ paths:
   scope, so FCM-started processes honour it too. `FirebaseCrashReporter(collectionAllowed)` gets
   `!FLAG_DEBUGGABLE` from `platformModule` and then always disables: a runtime call overrides the
   debug manifest flag, so it must never pass `true` in a debug build.
-- No NDK plugin (no native code of our own). Manual end-to-end check and the release disclosures
-  (Data safety, privacy policy): `deploy/README.md`, "Crash reporting manual check".
+- No NDK plugin (no native code of our own). Manual end-to-end check: `deploy/README.md`, "Crash reporting manual check";
+  the release disclosures: `store/forms/data-safety.md`, `store/forms/app-privacy.md` and the
+  privacy policy's "Crash reports" section.
 
 ## Crash reporting on iPhone
 

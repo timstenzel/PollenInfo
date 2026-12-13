@@ -385,6 +385,58 @@ deploy/deploy.sh <that tag>
 The server is not restarted (its image did not change). Files are read on each request, so no
 Caddy restart is needed for pages — only for a changed `caddy/Caddyfile`, as above.
 
+#### Putting the website live
+
+Once, before the first console step of "Publishing to Google Play" or "Publishing to the App
+Store" — both consoles ask for the privacy-policy and deletion URLs. The apex and `www` records must
+already resolve on every name server (the `dig` loop in "DNS at Hostpoint").
+
+1. From a clean checkout of the commit that brings the website, find the running tag and deploy
+   it, which copies the website and the new Caddyfile (the server is not replaced):
+
+   ```sh
+   ssh tim@api.polleninfo.ch 'sed -n s/^SERVER_TAG=//p /opt/polleninfo/deploy/.env'   # the running tag
+   deploy/deploy.sh <that tag>
+   ```
+
+2. The Caddyfile changed, so restart Caddy (compose does not compare mounted files); it then obtains
+   the certificates of `polleninfo.ch` and `www.polleninfo.ch`:
+   `ssh tim@api.polleninfo.ch 'cd /opt/polleninfo/deploy && docker compose restart caddy'`. If
+   `deploy.sh` reported that the website does not answer, this is the fix; Caddy's log
+   (`docker compose logs caddy` there) shows a failed certificate order.
+3. Check:
+
+   ```sh
+   curl -sI https://polleninfo.ch/en/ | head -1                              # HTTP/2 200
+   curl -sI https://polleninfo.ch/en/privacy/ | head -1                      # HTTP/2 200
+   curl -sI https://www.polleninfo.ch/en/ | grep -i -E '^HTTP|^location'     # 301 → https://polleninfo.ch/en/
+   curl -sI http://polleninfo.ch/en/ | grep -i -E '^HTTP|^location'          # 301 → https://polleninfo.ch/en/
+   curl -s https://api.polleninfo.ch/health                                  # OK
+   ```
+
+   `curl` refuses an invalid certificate, so a `200` also proves the certificate.
+
+#### Switching a store badge to live
+
+When a store listing is public (step 14 of "Publishing to Google Play", step 11 of "Publishing to
+the App Store"), its badge on the landing page becomes a link — in **all four** languages at once
+(`:web:check` refuses languages that differ). In each of `web/src/site/{en,de,fr,it}/index.html`,
+replace the badge's `div` (with its "Coming soon" line) by a link holding the same image:
+
+```html
+<a class="badge badge-play" data-store="play" data-state="live"
+   href="https://play.google.com/store/apps/details?id=ch.stenzel.tim.polleninfo">
+  <img src="/img/badge-play-en.png" alt="Get it on Google Play" width="646" height="250">
+</a>
+```
+
+The App Store badge likewise, with `data-store="apple"` and
+`href="https://apps.apple.com/ch/app/id<Apple ID>"`. Keep each language's own image and `alt`
+text. Run `./gradlew :web:check`, bring the change into `develop` with a feature pull request and
+out with the next release — or, without waiting for one, deploy the website alone from the merged
+commit with the running tag ("Deploying the website" above). Then check that each badge opens the
+store listing.
+
 ### Backups
 
 There are no automatic backups yet. Dump by hand, in Postgres's custom format, and copy the file off
@@ -472,24 +524,6 @@ The development database hits the same refusal: after a major bump, reset it wit
 Never add `ports:` to `server` or `postgres`. Besides exposing them, Docker writes its own iptables
 rules for a published port, **ahead of `ufw`** — a published 5432 would be open to the internet
 whatever `ufw status` says. Only Infomaniak's firewall would still stand in the way.
-
-### Before a public Play release
-
-The app sends a device identifier and a push address to this server, and an account holds an email
-address and diary answers about how its owner felt — health information. A public listing on Google
-Play therefore needs a privacy-policy URL (`https://polleninfo.ch/en/privacy/`, see "The website")
-and a filled-in Data safety form; since the app creates accounts, Play also asks for a way to
-request deletion outside the app — `https://polleninfo.ch/en/delete-account/`. Internal and
-closed testing tracks need none of this.
-
-Release builds report crashes to Firebase Crashlytics, so with the first release that contains it:
-
-- **Play Console, Data safety:** declare *App info and performance → Crash logs* and
-  *Diagnostics* as collected, not shared (Google Firebase processes them on the app's behalf),
-  optional (the user can switch them off), purpose *Analytics* (app stability).
-- **Privacy policy** (`web/src/site/<lang>/privacy/`): names Firebase Crashlytics — what a report
-  holds (stack trace, device model, OS and app version, the Firebase Installation ID), that it goes
-  to Google Firebase, and that it holds no location, station, account, email or diary data.
 
 ### Crash reporting manual check
 
@@ -891,8 +925,10 @@ and this section cannot drift. Its crash part, matching `PrivacyInfo.xcprivacy`:
 - *Device ID* and *Other Diagnostic Data* (the Firebase Installation ID, see the Firebase packages'
   own manifests; device model, OS and app version with a crash): not linked, not for tracking,
   *App Functionality*.
-- The privacy policy names Firebase Crashlytics for iOS too, as for Android (see "Before a public
-  Play release").
+- The privacy policy (`web/src/site/<lang>/privacy/`, section "Crash reports") names Firebase
+  Crashlytics for both platforms: what a report holds (stack trace, device model, OS and app
+  version, the Firebase Installation ID), that it goes to Google Firebase, and that it holds no
+  location, station, account, email or diary data.
 
 **Manual check** before a release that touches it. The app has no test-crash button by design; the
 crashes live in a scratch change that never leaves the machine.
@@ -953,10 +989,173 @@ The job writes the keystore to `$RUNNER_TEMP` and passes its path as `ANDROID_KE
 - `./gradlew -q :androidApp:printVersion` prints the `versionName=` and `versionCode=` a build
   uses.
 
+## Publishing to Google Play
+
+Done by hand, by the maintainer, in the [Play Console](https://play.google.com/console) with the
+personal developer account. Every text, image and answer comes from [`store/`](../store/README.md)
+— paste it, never rewrite it in the console, so every update declares the same. A personal account
+must run a **closed test with at least 12 testers opted in for 14 days in a row** before it may
+apply for production. The app is offered in **Switzerland only**; the closed test is also open in
+**North Macedonia**, where the hired testers are. No password, key or account id is written here.
+
+1. **The website is live.** Play asks for the privacy-policy URL and the deletion URL in the first
+   forms, so polleninfo.ch must answer first — once, see [Putting the website live](#putting-the-website-live).
+2. **Developer account.** Play Console account (personal), identity verified, developer name
+   "Tim Stenzel", contact email `app.dev.t3s@gmail.com`, two-step verification on the Google
+   account.
+3. **Create the app.** *Home* → *Create app*: app name from `store/listing/en-US/play/title.txt`,
+   default language **English (United States) – en-US**, **App**, **Free**, accept the declarations
+   (developer programme policies, US export laws).
+4. **Store settings.** *Grow users* → *Store presence* → *Store settings*: category **Weather**,
+   tags and contact details as in
+   [`store/forms/other-declarations.md`](../store/forms/other-declarations.md).
+5. **Main store listing.** *Grow users* → *Store presence* → *Main store listing*, en-US: app name,
+   short and full description from `store/listing/en-US/play/` (field by field as in
+   [`store/README.md`](../store/README.md#listing-texts)); graphics from `store/graphics/play/`:
+   `icon-512.png` (app icon), `feature-graphic.png` (feature graphic), `en-US/01-home.png` …
+   `05-alarm-editor.png` (phone screenshots, in that order). Then *Manage translations* → *Add
+   your own translations* → German (de-DE), French (fr-FR), Italian (it-IT), each with its texts
+   from `store/listing/<locale>/play/` and its screenshots from `store/graphics/play/<locale>/`.
+   Save.
+6. **App content.** *Policy* → *App content*, every declaration, each answered from its file in
+   [`store/forms/`](../store/README.md#forms):
+   1. *Privacy policy*: `https://polleninfo.ch/en/privacy/` (`other-declarations.md`).
+   2. *App access*: the review account and the "Google Play" block of
+      `store/review/reviewer-notes.md` (`app-access.md`; the password from the password manager).
+   3. *Ads*, *Advertising ID*, *Government apps*, *Financial features*, *News apps*:
+      `other-declarations.md`.
+   4. *Content rating* (IARC questionnaire): `content-rating.md`.
+   5. *Target audience and content*: `target-audience.md` (16 and over).
+   6. *Data safety*: `data-safety.md`, with the deletion URL
+      `https://polleninfo.ch/en/delete-account/` — this includes the crash reports
+      (Crashlytics).
+   7. *Health apps*: `health-declaration.md`.
+7. **Play App Signing, the existing keystore as upload key.** The bundles CI builds are signed with
+   the maintainer's own keystore ("Android release signing"). On the first upload (step 9), Play
+   offers Play App Signing: keep **"Let Google manage and protect your app signing key"**. Play then
+   keeps its own app signing key and the keystore becomes the **upload key**: every later bundle
+   must be signed with it (CI does). *Test and release* → *Setup* → *App signing* afterwards shows
+   both certificates. Play-delivered installs and the GitHub-release APK no longer install over
+   each other (see "Android release signing"); nothing in the app depends on the signing
+   certificate's fingerprint.
+8. **The build.** The newest release on `main` ("Cutting a release"): from its GitHub prerelease
+   `android-v<versionName>-<versionCode>`, download `polleninfo-<versionName>-<versionCode>.aab`
+   and `mapping.txt`. Never build a bundle for Play locally — its version code would not match
+   `main`'s commit count.
+9. **Closed testing track.** *Test and release* → *Testing* → *Closed testing* → *Create track*
+   (name e.g. `closed-test`):
+   1. *Countries / regions*: add **Switzerland** and **North Macedonia**, nothing else.
+   2. *Testers*: *Create email list* "PollenInfo testers" with the testers' Google-account
+      addresses (15, for a margin over the 12); feedback channel `app.dev.t3s@gmail.com`.
+   3. *Create new release*: upload the `.aab` (this enrols Play App Signing, step 7), release name
+      `<versionName> (<versionCode>)`, release notes from `store/listing/<locale>/release-notes.txt`
+      in the console's language tags (`<en-US>…</en-US>`, `<de-DE>…</de-DE>`, `<fr-FR>…</fr-FR>`,
+      `<it-IT>…</it-IT>`). *Next* → *Save*.
+   4. **R8 mapping:** *Test and release* → *App bundle explorer* → the version → *Downloads* →
+      *ReTrace mapping file* → upload `mapping.txt`, so Play's crash and ANR reports are readable
+      (Crashlytics gets the mapping from the build itself).
+   5. *Publishing overview* → *Send changes for review*. The first review takes a few days.
+10. **Opt-in link.** Once the release is approved: the track → *Testers* → copy the link under *How
+    testers join your test* ("Join on the web") and send it to the testers with a short note (what
+    the app does, that winter readings are "None", where to report problems:
+    `app.dev.t3s@gmail.com`). A tester opens it with the Google account on the list, accepts, then
+    installs PollenInfo from Google Play — with a Play account in Switzerland or North Macedonia.
+11. **The 14 days.** The 14 days count from the first day **at least 12 testers are opted in** and
+    must run without a break; a tester who leaves the test lowers the count. The dashboard shows
+    the progress. Copy [`store/testing/feedback-log.md`](../store/testing/feedback-log.md) to
+    `store/testing/feedback-log-<yyyy-mm>.md` on day 1 and fill it in during the test (opt-ins,
+    every report, Crashlytics and Play's pre-launch report findings, what changed); testers are
+    "T1", "T2", never named. A fix during the test goes out as a normal release on `main` and is
+    uploaded to the **same** closed track (step 9.3), which does not restart the 14 days.
+12. **Apply for production access.** After day 14: *Dashboard* → *Apply for production*. The
+    questionnaire asks about the closed test (how testers were recruited, how engaged they were,
+    what they reported), the app (audience, value) and production readiness (what changed, how the
+    app was tested). Answer from the feedback log, honestly — the paid testers are named as such.
+    Google answers within about 7 days; a refusal says what to improve, then test again.
+13. **Production, Switzerland only.** With access granted: *Test and release* → *Production* →
+    *Countries / regions* → add **Switzerland** only (North Macedonia stays on the closed track).
+    *Create new release* → *Add from library* (the bundle tested in the closed track) or a newer
+    one from `main`, release notes as in step 9.3 → *Save* → *Send changes for review*. After
+    approval, the listing is public in Switzerland:
+    `https://play.google.com/store/apps/details?id=ch.stenzel.tim.polleninfo` (search for it from a
+    Swiss Play account; outside Switzerland it says it is not available).
+14. **Website badge.** Switch the Play badge to live ([Switching a store badge to live](#switching-a-store-badge-to-live)).
+
+## Publishing to the App Store
+
+Done by hand, by the maintainer, in [App Store Connect](https://appstoreconnect.apple.com/) and
+Xcode, with the paid team. Before it: the website is live ([Putting the website live](#putting-the-website-live)),
+and "iPhone: developer portal setup", "iPhone: Firebase setup" and "iPhone: crash reporting" are
+done. Every text, image and answer comes from [`store/`](../store/README.md). The app is offered in
+**Switzerland only**. No password, team id or Apple id is written here.
+
+1. **App record.** *Apps* → *+* → *New App*: platform **iOS**, name from
+   `store/listing/en-US/apple/name.txt` ("PollenInfo"), primary language **English (U.S.)**, bundle
+   ID **`ch.stenzel.tim.polleninfo`** (the Release id from the developer portal; never the
+   `.debug` one), SKU `polleninfo-ios`, user access *Full Access*.
+2. **App Information.** Subtitle from `store/listing/en-US/apple/subtitle.txt`; categories,
+   content rights and the rest from
+   [`store/forms/other-declarations.md`](../store/forms/other-declarations.md). Add the
+   localizations **German**, **French** and **Italian** (language menu) with their name and subtitle
+   from `store/listing/<locale>/apple/`.
+3. **Age Rating.** *App Information* → *Age Rating* → *Edit*: every answer from
+   [`store/forms/content-rating.md`](../store/forms/content-rating.md) (expected 4+); "Made for
+   Kids" off ([`store/forms/target-audience.md`](../store/forms/target-audience.md)).
+4. **App Privacy.** *App Privacy*: privacy policy URL per localization and the whole label from
+   [`store/forms/app-privacy.md`](../store/forms/app-privacy.md) (it matches
+   `PrivacyInfo.xcprivacy`, see "iPhone: crash reporting") → *Publish*.
+5. **Pricing and Availability.** Price **Free** (USD 0); *Availability* → *Edit* → deselect all,
+   select **Switzerland** only. Leave pre-orders off.
+6. **The version page** (*iOS App* → `1.0.0`, the `MARKETING_VERSION`), per localization:
+   promotional text, description and keywords from `store/listing/<locale>/apple/`, support and
+   marketing URLs from `other-declarations.md`, and the five screenshots from
+   `store/graphics/apple/<locale>/` in the **iPhone 6.9" Display** slot, in their order. Once, for
+   every localization: copyright from `other-declarations.md`. *What's New* exists only from the
+   second version on (then: `release-notes.txt`). *Version Release*: **Manually release this
+   version**.
+7. **Archive and upload.** On a clean checkout of the release commit on `main` ("Cutting a
+   release"), with `DEVELOPMENT_TEAM` in `iosApp/Config/Local.xcconfig`, no
+   `POLLENINFO_UPLOAD_DSYMS = NO` in it, and the network on (the Release archive uploads its dSYM to
+   Crashlytics):
+   1. Check that `MARKETING_VERSION` (`iosApp/Config/Base.xcconfig`) equals `appVersionName` in
+      `androidApp/build.gradle.kts`.
+   2. Open `iosApp/iosApp.xcodeproj` in Xcode, scheme **iosApp**, destination **Any iOS Device
+      (arm64)**, *Product* → *Archive* (Release). The build number is the commit count ("Stamp Build
+      Number"), so every upload needs a new commit — an archive of the same commit is refused as a
+      duplicate.
+   3. *Organizer* → the archive → *Distribute App* → **App Store Connect** → *Upload*, automatic
+      signing (Xcode creates the distribution certificate and the App Store profiles of the app and
+      its notification extension) → *Upload*.
+   4. Close Xcode and check `git status` is clean (Xcode may rewrite the project file).
+   App Store Connect processes the build (an email says when). It asks no export-compliance
+   question: `ITSAppUsesNonExemptEncryption` is `false` in the app's `Info.plist`.
+8. **TestFlight.** *TestFlight* → *Internal Testing* → *+* group "Internal" with the maintainer →
+   add the build. Install it with the TestFlight app on the iPhone and check: Home and All
+   stations load from `https://api.polleninfo.ch`, an alarm's daily report arrives (production
+   APNs), the review account logs in and the Diary shows its answers, Settings → "Privacy policy"
+   opens the website. External testers are not needed.
+9. **Review information.** The version page → *App Review Information*: sign-in required, the
+   review account and the "App Store" block of `store/review/reviewer-notes.md` as notes, contact
+   details — all from [`store/forms/app-access.md`](../store/forms/app-access.md) (the password
+   from the password manager). Before the first submission, the review account has a few diary
+   answers.
+10. **Submit.** The version page → *Build* → *Add Build* → the TestFlight-checked build → *Save* →
+    *Add for Review* → *Submit to App Review*. The review usually takes one to two days; answer
+    questions in the *App Review* messages, and after a rejection fix it, upload a new build (step
+    7) and submit again.
+11. **Release.** Status *Pending Developer Release* → *Release This Version*. The app appears in the
+    Swiss App Store; its address is `https://apps.apple.com/ch/app/id<Apple ID>`, the **Apple ID**
+    (digits) from *App Information* → *General Information*.
+12. **Website badge.** Switch the App Store badge to live ([Switching a store badge to live](#switching-a-store-badge-to-live)).
+
 ## Cutting a release
 
-1. Optionally raise `versionName` in `androidApp/build.gradle.kts` through a feature pull request
-   into `develop` (the version code rises by itself).
+1. Through a feature pull request into `develop`: optionally raise `versionName` in
+   `androidApp/build.gradle.kts` and, to the same value, `MARKETING_VERSION` in
+   `iosApp/Config/Base.xcconfig` (the build numbers rise by themselves); and, if the app changed,
+   write the release notes in `store/listing/<locale>/release-notes.txt`, English first, all four
+   locales (`./gradlew :store:check` checks the length). Store texts, forms or graphics that changed
+   go into the same kind of pull request.
 2. Open a pull request `develop` → `main` titled `release: <versionName>`; its gates cover everything
    changed since the last release.
 3. When the gates pass, merge it with a **merge commit** (the only method the `main` ruleset allows).
@@ -964,3 +1163,17 @@ The job writes the keystore to `$RUNNER_TEMP` and passes its path as `ANDROID_KE
    `android-v<versionName>-<versionCode>` with the APK, the bundle and `mapping.txt`; if the backend
    changed, the image `ghcr.io/timstenzel/polleninfo-server:<merge commit sha>`.
 5. Deploy the backend with `deploy/deploy.sh <merge commit sha>` (see "Deploying and rolling back").
+   Deploy before the store uploads when the new app needs the new backend.
+6. **Google Play upload** (if the app changed): in the Play Console, *Production* (or the closed
+   track while the closed test runs) → *Create new release* → upload the prerelease's `.aab`, release
+   notes pasted from `store/listing/<locale>/release-notes.txt` in the language tags, `mapping.txt`
+   in the *App bundle explorer*, then *Send changes for review* — as in steps 9.3 to 9.5 and 13 of
+   "Publishing to Google Play".
+7. **App Store upload** (if the app changed): archive the merge commit in Xcode and upload it, check
+   it in TestFlight, then *+ Version* `<versionName>` on the app's page, *What's New* pasted from
+   `store/listing/<locale>/release-notes.txt` per localization, the build selected, *Submit to App
+   Review* and, once approved, *Release This Version* — as in steps 7 to 11 of "Publishing to the
+   App Store".
+8. If listing texts, graphics or forms changed in the release, paste them into both consoles with
+   the uploads (`store/README.md` says where each goes). A change to the app's data goes into the
+   privacy policy, *Data safety* and *App Privacy* together.
