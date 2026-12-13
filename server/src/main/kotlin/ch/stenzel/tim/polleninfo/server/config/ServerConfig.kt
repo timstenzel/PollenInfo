@@ -29,6 +29,12 @@ data class ServerConfig(
      * where the emails are logged instead of sent.
      */
     val smtp: SmtpConfig? = null,
+    /**
+     * Whether readings and history come from the generated demo files of
+     * [ch.stenzel.tim.polleninfo.server.pollen.upstream.DemoPollenService] instead of MeteoSwiss,
+     * for store screenshots. Development only: production refuses to load with it set.
+     */
+    val demo: Boolean = false,
 ) {
 
     enum class Environment { PRODUCTION, DEVELOPMENT }
@@ -53,6 +59,7 @@ data class ServerConfig(
         const val SMTP_USER = "SMTP_USER"
         const val SMTP_PASSWORD_FILE = "SMTP_PASSWORD_FILE"
         const val MAIL_FROM = "MAIL_FROM"
+        const val DEMO = "POLLENINFO_DEMO"
 
         const val DEFAULT_PORT = 8080
         const val DEFAULT_OWNER_USER = "polleninfo_owner"
@@ -172,8 +179,24 @@ data class ServerConfig(
                 }
             }
 
+            // Any value at all in production, `false` included: the switch has no business there.
+            val demoText = value(DEMO)?.lowercase()
+            val demo = when {
+                demoText == null -> false
+                production -> {
+                    problems += "$DEMO is for development only and must not be set in production"
+                    false
+                }
+                demoText == "true" -> true
+                demoText == "false" -> false
+                else -> {
+                    problems += "$DEMO must be 'true' or 'false', not '$demoText'"
+                    false
+                }
+            }
+
             if (problems.isNotEmpty()) throw ConfigException(problems)
-            return ServerConfig(environment, port, database, fcmCredentialsPath, rateLimits, trustedProxy, smtp)
+            return ServerConfig(environment, port, database, fcmCredentialsPath, rateLimits, trustedProxy, smtp, demo)
         }
 
         /**

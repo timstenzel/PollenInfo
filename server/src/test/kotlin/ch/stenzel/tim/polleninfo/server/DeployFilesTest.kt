@@ -114,6 +114,24 @@ class DeployFilesTest {
     }
 
     @Test
+    fun `deploy never packs the demo seeding script`() {
+        val script = deployFile("deploy.sh")
+        val files = Regex("""^files=\((.*)\)$""", RegexOption.MULTILINE).find(script)?.groupValues?.get(1)
+
+        assertEquals("compose.yaml caddy postgres install-secrets.sh .env.example", files, "the stack files deploy.sh copies")
+        assertTrue("demo" !in script, "deploy.sh names nothing of deploy/demo")
+        assertTrue(Files.exists(Path.of("../deploy/demo/seed-demo.sh")), "the script this guards against exists")
+    }
+
+    @Test
+    fun `the demo seeding script refuses any backend but a local one`() {
+        val script = deployFile("demo/seed-demo.sh")
+
+        assertTrue("http://localhost:* | http://127.0.0.1:*) ;;" in script)
+        assertTrue("""compose_file="${'$'}here/../compose.dev.yaml"""" in script, "only the dev database")
+    }
+
+    @Test
     fun `the server's stop grace period covers a running tick plus the Netty and application shutdown`() {
         val gracePeriod = Regex("""stop_grace_period:\s*(\d+)s""")
             .find(deployFile("compose.yaml"))

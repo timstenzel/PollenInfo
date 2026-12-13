@@ -85,3 +85,68 @@ privacy-policy section it rests on. When the app's data changes, the privacy pol
 
 The review account (`forms/app-access.md`) is registered in production through the real app; its
 password lives only in the maintainer's password manager and the two consoles.
+
+## Capturing the screenshots
+
+The five screens per language and platform are captured from the debug app against a local
+backend that shows a staged spring day — in winter every real station reads "None". They are then
+placed in the Store frames of the Figma redesign file and exported into `store/graphics/`.
+
+**1. Demo backend and demo account** (development only — production refuses to start with the
+switch set):
+
+```sh
+docker compose -f deploy/compose.dev.yaml up -d
+POLLENINFO_DEMO=true ./gradlew :server:run     # warns "POLLENINFO_DEMO is set" at start
+deploy/demo/seed-demo.sh                       # in a second terminal, once the server answers
+```
+
+`POLLENINFO_DEMO=true` swaps MeteoSwiss for generated files (`DemoPollenService`): today's
+readings are a spring day — birch and grasses High or Very high at most lowland stations, lower in
+Davos and La Chaux-de-Fonds — stamped with the current hour, and the history follows seasonal
+curves. `seed-demo.sh` registers **`demo@polleninfo.invalid`** with the password
+**`polleninfo-demo`** (development only, never used in production) and gives it one diary answer
+per day for the 365 days ending yesterday; running it again adds nothing (on a later day, only
+the days since).
+
+**2. Android** — emulator of a Pixel-class phone (1080 × 2400 or similar, 9:16 or taller), debug
+build (`./gradlew :androidApp:installDebug`, which talks to `http://10.0.2.2:8080`), **light
+mode**, and System UI demo mode for a clean status bar:
+
+```sh
+adb shell settings put global sysui_demo_allowed 1
+adb shell am broadcast -a com.android.systemui.demo -e command enter
+adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941
+adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
+adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile show -e level 4 -e datatype none
+adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
+adb exec-out screencap -p > home-en.png                     # one per screen and language
+adb shell am broadcast -a com.android.systemui.demo -e command exit
+```
+
+On an Android 17 emulator, grant local-network access after installing (`README.md`, "Run the
+Android app").
+
+**3. iPhone** — Simulator of a 6.9-inch iPhone (iPhone 17 Pro Max class, 1320 × 2868), Debug
+configuration (talks to `http://localhost:8080`), **light mode**, status bar overridden:
+
+```sh
+xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100 \
+    --cellularMode active --cellularBars 4 --wifiBars 3 --dataNetwork wifi
+xcrun simctl ui booted appearance light
+xcrun simctl io booted screenshot home-en.png                # one per screen and language
+xcrun simctl status_bar booted clear
+```
+
+**4. The five screens**, in each of the four languages — switch the language in the app's
+Settings (not the phone's), and go through all five before switching:
+
+1. **Home** — default station Zürich (or Bern): the gauge on High or Very high, the tiles below.
+2. **All stations** — the map with its coloured dots (let the list finish filling in).
+3. **Diary** — logged in as the demo account, range **Year**, station as on Home.
+4. **Alarms** — three alarms, created once in the app (they belong to the install, not the
+   account), e.g. a daily report at 07:30 Mon–Fri for Zürich, a threshold alert for birch and
+   grasses from High at Zürich, and a daily report at 18:00 for Bern.
+5. **Alarm editor** — one of the three opened, e.g. the threshold alert.
+
+Push notifications are not captured; the alarm editor stands in for them.

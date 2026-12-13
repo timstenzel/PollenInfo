@@ -42,7 +42,7 @@ own hourly bands would be guesswork). History uses daily means, so it doesn't sk
 - Plugin config is split into `plugins/` extension functions (`configureSerialization`,
   `configureLogging`, `configureSecurity`, `configureRouting`, `configureAlarmRouting`,
   `configureAccountRouting`) composed in `Application.module(config)`, which builds long-lived
-  collaborators once (`meteoSwissPollenService`, `MeasurementService`, `HistoryService`, database,
+  collaborators once (`pollenService(config, clock)`, `MeasurementService`, `HistoryService`, database,
   stores) and passes them in, then starts the scheduler with the same `MeasurementService`.
 - Routes are `fun Route.xRoutes(dependency)` per feature package, taking collaborators as
   parameters so tests supply their own. `configureSecurity` must be installed **before** routes.
@@ -105,8 +105,10 @@ retained, the whole result is `502`, even if the other answered.
 ## Pollen pipeline
 
 `upstream/PollenService` (bytes; one production impl `MeteoSwissPollenService(client, baseUrl)`,
-throws on non-2xx) → `upstream/PollenCsvParser` → `measurement/TtlCache` → `MeasurementService` /
-`HistoryService` (classify per request, so threshold changes apply at once).
+throws on non-2xx; `DemoPollenService(clock)` generates the files for store screenshots, chosen by
+`pollenService(config, clock)` in `plugins/Routing.kt` only with `POLLENINFO_DEMO` in development)
+→ `upstream/PollenCsvParser` → `measurement/TtlCache` → `MeasurementService` / `HistoryService`
+(classify per request, so threshold changes apply at once).
 
 - `TtlCache<K, V>` is generic (knows nothing of pollen), returns `Fresh` / `Stale` / `Failed(cause)`,
   locks per key, shares a failed load's outcome with queued callers, never caches failures, takes a
@@ -262,6 +264,7 @@ throws on non-2xx) → `upstream/PollenCsvParser` → `measurement/TtlCache` →
 | `SMTP_USER` | required once `SMTP_HOST` is set | required (`deploy/.env`) |
 | `SMTP_PASSWORD_FILE` | required once `SMTP_HOST` is set; readable, non-empty | required, readable, non-empty (the Brevo SMTP key) |
 | `MAIL_FROM` | `noreply@polleninfo.ch` | optional, same default |
+| `POLLENINFO_DEMO` | unset/`false` → MeteoSwiss; `true` → `DemoPollenService` with a startup warning | **must not be set** (any value fails) |
 
 Passwords only from files (trimmed), never variables; `DatabaseConfig.toString` omits them.
 `deploy/dev-secrets/` is committed on purpose (`ServerConfigTest` checks it matches

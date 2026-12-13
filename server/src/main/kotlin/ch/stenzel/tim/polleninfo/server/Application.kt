@@ -25,7 +25,7 @@ import ch.stenzel.tim.polleninfo.server.plugins.configureRouting
 import ch.stenzel.tim.polleninfo.server.plugins.configureSecurity
 import ch.stenzel.tim.polleninfo.server.plugins.configureSerialization
 import ch.stenzel.tim.polleninfo.server.plugins.meteoSwissMeasurementService
-import ch.stenzel.tim.polleninfo.server.plugins.meteoSwissPollenService
+import ch.stenzel.tim.polleninfo.server.plugins.pollenService
 import ch.stenzel.tim.polleninfo.server.pollen.domain.PollenThresholds
 import ch.stenzel.tim.polleninfo.server.pollen.history.HistoryService
 import io.ktor.server.application.Application
@@ -79,7 +79,8 @@ fun Application.module(config: ServerConfig) {
     log.info("Starting in ${config.environment} on port ${config.port}")
 
     val thresholds = PollenThresholds()
-    val pollenService = meteoSwissPollenService()
+    val clock = Clock.systemUTC()
+    val pollenService = pollenService(config, clock)
     val measurementService = meteoSwissMeasurementService(thresholds, pollenService)
     val historyService = HistoryService(pollenService, thresholds)
     val database = PollenInfoDatabase.open(config.database)
@@ -96,7 +97,6 @@ fun Application.module(config: ServerConfig) {
     )
     configureAlarmRouting(devices = devices, alarms = alarms)
 
-    val clock = Clock.systemUTC()
     val sessions = ExposedSessionStore(database.database)
     val users = ExposedUserStore(database.database)
     val hasher = Argon2PasswordHasher()

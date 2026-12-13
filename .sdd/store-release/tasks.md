@@ -230,27 +230,27 @@ The capture procedure for both platforms and all four languages is written down.
 
 ### Implementation steps
 
-- [ ] Add a development-only implementation of the upstream pollen source that generates deterministic files in MeteoSwiss's format: today's hourly readings with a spring profile per station, the year-to-date daily file and the earlier years' daily file with seasonal curves per species
-- [ ] Add the demo switch to the server configuration: accepted in development, a reported problem in production; wire the demo source in when it is on, with a startup warning
-- [ ] Tests: generated files parse with the real parser, the hourly file ends today at the current hour under a fixed clock, birch and grasses classify High or above at the chosen stations, output is deterministic, daily files end on the right day; configuration accepts the switch in development and refuses it in production
-- [ ] Add the seeding script for the dev database: registers the demo account through the local API, inserts a year of diary answers following the demo curve, safe to run twice, never packed by `deploy.sh` (pinned in `DeployFilesTest`)
-- [ ] Write the capture procedure in `store/README.md`: demo backend and seed, debug app, light mode, emulator with clean status bar, 6.9-inch Simulator with status bar override, language switched in the app, the five screens (Home, All stations, Diary year view, Alarms with three alarms, alarm editor)
-- [ ] Document the switch in `server/CLAUDE.md` (configuration table) and `README.md` (getting started)
+- [x] Add a development-only implementation of the upstream pollen source that generates deterministic files in MeteoSwiss's format: today's hourly readings with a spring profile per station, the year-to-date daily file and the earlier years' daily file with seasonal curves per species
+- [x] Add the demo switch to the server configuration: accepted in development, a reported problem in production; wire the demo source in when it is on, with a startup warning
+- [x] Tests: generated files parse with the real parser, the hourly file ends today at the current hour under a fixed clock, birch and grasses classify High or above at the chosen stations, output is deterministic, daily files end on the right day; configuration accepts the switch in development and refuses it in production
+- [x] Add the seeding script for the dev database: registers the demo account through the local API, inserts a year of diary answers following the demo curve, safe to run twice, never packed by `deploy.sh` (pinned in `DeployFilesTest`)
+- [x] Write the capture procedure in `store/README.md`: demo backend and seed, debug app, light mode, emulator with clean status bar, 6.9-inch Simulator with status bar override, language switched in the app, the five screens (Home, All stations, Diary year view, Alarms with three alarms, alarm editor)
+- [x] Document the switch in `server/CLAUDE.md` (configuration table) and `README.md` (getting started)
 
 ### Acceptance criteria
 
-- [ ] With the demo switch on, the Android emulator shows Home with a current reading and birch or grasses High or Very high, and All stations with coloured dots on the map (screenshots)
-- [ ] After seeding, the demo account's Diary year view shows answers across 12 months; Alarms shows three alarms and the alarm editor opens on one (screenshots)
-- [ ] Starting the server in production configuration with the demo switch set fails with a message naming the switch (`ServerConfigTest`)
-- [ ] After running the seeding script twice, the demo account has exactly 365 diary entries (`SELECT count(*)`)
-- [ ] The same five screens appear on the iPhone Simulator against the demo backend (screenshots)
+- [x] With the demo switch on, the Android emulator shows Home with a current reading and birch or grasses High or Very high, and All stations with coloured dots on the map (screenshots) *(Medium_Phone_37, 1080×2400, light, demo backend: Home Zürich "Very high", driven by birch, birch 2604 Very high, grasses 78 High, "Data from 12:00" at 12:02; All stations map with red, orange and ochre dots, list Basel/Bern Very high, Davos Moderate — `captures/store-release/05/01-android-home.png`, `02-android-all-stations.png`)*
+- [x] After seeding, the demo account's Diary year view shows answers across 12 months; Alarms shows three alarms and the alarm editor opens on one (screenshots) *(Medium_Phone_37: logged in as demo@polleninfo.invalid, Diary Zürich "Year" 13 Dec 2025 – 12 Dec 2026, answers in every month, worse in the birch and grass seasons; Alarms "3 of 10" (two daily reports, one threshold alert, created in the app) and the editor open on the threshold alert — `03-android-diary-year.png`, `04-android-alarms.png`, `05-android-alarm-editor.png`)*
+- [x] Starting the server in production configuration with the demo switch set fails with a message naming the switch (`ServerConfigTest`) *(ServerConfigTest: `production with the demo switch set fails naming the switch whatever its value`, plus `the demo switch is accepted in development either way`, `the demo switch is off when unset in development and in production`, `a malformed demo switch fails in development`; and `:server:run` with POLLENINFO_DEMO=true logged the startup warning)*
+- [x] After running the seeding script twice, the demo account has exactly 365 diary entries (`SELECT count(*)`) *(`deploy/demo/seed-demo.sh` run twice against the dev stack: "Registered." then "Registered already; kept."; `SELECT count(*)` = 365, dates 2025-12-13 to 2026-12-12, 13 calendar months)*
+- [ ] ~~The same five screens appear on the iPhone Simulator against the demo backend (screenshots)~~ *(skipped in part: iosApp Debug built and installed on the iPhone 17 Simulator, onboarding loaded all 15 stations from the local demo backend — `captures/store-release/05/10-ios-start.png`; driving the five screens needs on-screen taps, and no Simulator UI automation is available here (no idb, computer use off) — a manual capture by the maintainer following `store/README.md`)*
 
 ### Quality gates
 
-- [ ] `./gradlew :server:test` passes (with Docker)
-- [ ] `shellcheck` clean on the seeding script
-- [ ] No Kotlin compiler warning
-- [ ] No test contacts MeteoSwiss and none sleeps
+- [x] `./gradlew :server:test` passes (with Docker) *(619 tests, 0 failures, 0 skipped, with the Docker database tests)*
+- [x] `shellcheck` clean on the seeding script *(koalaman/shellcheck:stable in Docker on `demo/seed-demo.sh` and `deploy.sh`: no finding)*
+- [x] No Kotlin compiler warning *(`:server:compileKotlin` and `:server:compileTestKotlin` with allWarningsAsErrors passed)*
+- [x] No test contacts MeteoSwiss and none sleeps *(DemoPollenServiceTest generates bytes in memory under a MutableClock; no HttpClient, delay or sleep — grep)*
 
 ## Task [06-store-graphics]
 

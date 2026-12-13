@@ -205,6 +205,11 @@ No environment variables are needed: the development defaults match
 sent; without `SMTP_HOST`, password-reset emails are logged (subject with the code, never the
 address) instead of sent. Reset the database with `docker compose -f deploy/compose.dev.yaml down -v`.
 
+For store screenshots, `POLLENINFO_DEMO=true ./gradlew :server:run` serves a generated spring day
+and a year of seasonal history instead of MeteoSwiss's data, and `deploy/demo/seed-demo.sh` adds a
+demo account with a year of diary answers — development only (production refuses to start with the
+switch set); the procedure is in [`store/README.md`](store/README.md#capturing-the-screenshots).
+
 ### Run the Android app
 
 ```sh
