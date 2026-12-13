@@ -87,11 +87,16 @@ cap.
 | `play/feature-graphic.png` | … → **Feature graphic** | 1024 × 500, no alpha |
 | `play/<locale>/01-home.png` … `05-alarm-editor.png` | … → **Phone screenshots** (per translation) | 1080 × 1920, ≤ 8 MB |
 | `apple/<locale>/01-home.png` … `05-alarm-editor.png` | App Store Connect → the version → *Product Page Information* → **iPhone with Dynamic Island (medium display)** (per localization) | 1206 × 2622, no alpha, ≤ 8 MB |
+| `apple/<locale>/header.png` | … → *Product Page Information* → *Header and Search Results* → **Header** (per localization) | 3840 × 1646, no alpha, ≤ 8 MB |
+| `apple/<locale>/search-results.png` | … → *Header and Search Results* → **Search Results** (per localization) | 1920 × 1280, no alpha, ≤ 8 MB |
 
 The five screens, in this order: Home, All stations, Diary, Alarms, alarm editor. The App Store
 screenshots are the 6.3-inch size: since October 2026 the medium-display slot (iPhone 6.1" and
 6.3", 1179 × 2556 or 1206 × 2622) is the one App Store Connect asks for; a 6.9-inch set
-(1320 × 2868) is offered only for the large-display slot under *View All Sizes in Media Manager*. The feature
+(1320 × 2868) is offered only for the large-display slot under *View All Sizes in Media Manager*. The
+header (Apple also takes 5244 × 2950) and the search-results image (also 5244 × 2950 or
+3840 × 2560) are optional; with a search-results image, search shows it instead of the first
+screenshots. The header carries no text, since the store lays the app's name over it. The feature
 graphic carries no words besides "PollenInfo", so one serves every language; the App Store has no
 icon upload (it takes the build's).
 
@@ -104,21 +109,28 @@ icon upload (it takes the build's).
 - Two components, `Store shot / Google Play` (1080 × 1920) and `Store shot / App Store`
   (1206 × 2622): the Meadow background, the **Caption** (text property, Fraunces SemiBold, two
   balanced lines) and the capture in a simple device outline (layer `Screen`, image fill).
+- A component `Store device` (the same device outline, its `Screen` layer an image fill) and, in
+  each `App Store · <locale>` section after the five shots, the frames `apple/<locale>/header`
+  (three devices: All stations, Home raised in the middle, Diary) and
+  `apple/<locale>/search-results` (the icon and wordmark on the left, Home and All stations on
+  the right), each device showing that locale's capture.
 - One section per store and locale (`Google Play · en-US`, …, `App Store · it-IT`) with five
   instances, each named by its path (`play/en-US/01-home`, …). Captions are written in English
   first and translated with the app's wording (German "du", French "vous" with U+202F before
   `?` `!` `:` `;`, Italian "Lei").
 
 **After a new capture:** select the instance's `Screen` layer and replace its image fill (Fill →
-image → *Choose image*, mode **Fill**).
+image → *Choose image*, mode **Fill**) — in the shot and in the `Store device` instances of that
+locale's header and search-results frames.
 
 **Export:**
 
-1. On the Store page select `play/feature-graphic`, `play/icon-512` and all 40 screenshot
-   instances; each has an export setting PNG at 1×. *Export* writes them into folders by their
+1. On the Store page select `play/feature-graphic`, `play/icon-512`, all 40 screenshot
+   instances and the eight `apple/<locale>/header` and `apple/<locale>/search-results` frames;
+   each has an export setting PNG at 1×. *Export* writes them into folders by their
    layer names (`play/en-US/01-home.png`, …) — export into `store/graphics/`.
 2. `./gradlew :store:flattenGraphics` — Figma writes every PNG with an alpha channel, which the
-   App Store screenshots and the feature graphic must not have; the task rewrites those as RGB
+   App Store images and the feature graphic must not have; the task rewrites those as RGB
    (the pixels stay the same) and changes nothing on a second run.
 3. `./gradlew :store:check` — fails on a missing image, a wrong size, a leftover alpha channel or
    a file over its cap.

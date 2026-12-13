@@ -1125,7 +1125,9 @@ done. Every text, image and answer comes from [`store/`](../store/README.md). Th
    promotional text, description and keywords from `store/listing/<locale>/apple/`, support and
    marketing URLs from `other-declarations.md`, and the five screenshots from
    `store/graphics/apple/<locale>/` (`01-home.png` … `05-alarm-editor.png`) in *Product Page
-   Information* → **iPhone with Dynamic Island (medium display)**, in their order. Once, for
+   Information* → **iPhone with Dynamic Island (medium display)**, in their order, and in its
+   *Header and Search Results* tab `header.png` (**Header**) and `search-results.png`
+   (**Search Results**) from the same folder. Once, for
    every localization: copyright from `other-declarations.md`. *What's New* exists only from the
    second version on (then: `release-notes.txt`). *Version Release*: **Manually release this
    version**.

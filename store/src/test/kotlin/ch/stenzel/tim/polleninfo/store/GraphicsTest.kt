@@ -18,6 +18,6 @@ class GraphicsTest {
     }
 
     @Test
-    fun `both stores show five screenshots in every locale plus the play icon and feature graphic`() =
-        assertEquals(LOCALES.size * SCREENS.size * 2 + 2, GRAPHICS.size)
+    fun `both stores show five screenshots in every locale plus the play icon and feature graphic and the app store header and search results image per locale`() =
+        assertEquals(LOCALES.size * SCREENS.size * 2 + 2 + LOCALES.size * 2, GRAPHICS.size)
 }

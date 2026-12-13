@@ -24,16 +24,16 @@ Add the App Store product page's header and search-results images for every loca
 
 ### Implementation steps
 
-- [ ] In Figma, a `Store device` component and, per `App Store · <locale>` section, the frames `apple/<locale>/header` (3840 × 1646) and `apple/<locale>/search-results` (1920 × 1280), export PNG 1×
-- [ ] Export them into `store/graphics/apple/<locale>/` and flatten them (`flattenGraphics`)
-- [ ] `GraphicsRules`: `header.png` 3840 × 1646 and `search-results.png` 1920 × 1280 per locale, opaque, ≤ 8 MB
-- [ ] `store/README.md` (graphics table, Figma source, export) and `deploy/README.md` step 6: the *Header and Search Results* tab
+- [x] In Figma, a `Store device` component and, per `App Store · <locale>` section, the frames `apple/<locale>/header` (3840 × 1646) and `apple/<locale>/search-results` (1920 × 1280), export PNG 1×
+- [x] Export them into `store/graphics/apple/<locale>/` and flatten them (`flattenGraphics`)
+- [x] `GraphicsRules`: `header.png` 3840 × 1646 and `search-results.png` 1920 × 1280 per locale, opaque, ≤ 8 MB; `GraphicsTest` counts them
+- [x] `store/README.md` (graphics table, Figma source, export) and `deploy/README.md` step 6: the *Header and Search Results* tab
 
 ### Acceptance criteria
 
-- [ ] Each locale has `header.png` (3840 × 1646) and `search-results.png` (1920 × 1280), PNG without alpha, showing that locale's captures
-- [ ] `./gradlew :store:check` passes
+- [x] Each locale has `header.png` (3840 × 1646) and `search-results.png` (1920 × 1280), PNG without alpha, showing that locale's captures *(`GraphicsTest`; each locale's render checked by eye — all eight files differ, it-IT shows "Tutte le stazioni", "Alto", "Diario")*
+- [x] `./gradlew :store:check` passes
 
 ### Quality gates
 
-- [ ] `./gradlew :store:check` passes
+- [x] `./gradlew :store:check` passes
