@@ -23,7 +23,10 @@ class SiteRulesTest {
     @AfterTest
     fun cleanUp() = dirs.forEach { it.deleteRecursively() }
 
-    /** A site that keeps every rule: a landing page per language, the stylesheet and a font. */
+    /**
+     * A site that keeps every rule: per language a landing page, a privacy policy, a deletion page
+     * and a support page, each linking the last three; the stylesheet and a font.
+     */
     private fun validSite(): MutableMap<String, String> {
         val files = mutableMapOf(
             "css/site.css" to """@font-face { src: url("/fonts/f.ttf"); }""",
@@ -32,9 +35,21 @@ class SiteRulesTest {
             "index.html" to page("en", body = """<a href="/en/" hreflang="en">English</a>"""),
             "404.html" to page("en", body = """<a href="/en/" hreflang="en">English</a>"""),
         )
-        for (language in LANGUAGES) files["$language/index.html"] = landingPage(language)
+        for (language in LANGUAGES) {
+            files["$language/index.html"] = landingPage(language)
+            files["$language/privacy/index.html"] = privacyPage(language)
+            files["$language/delete-account/index.html"] = subPage(language, "delete-account/")
+            files["$language/support/index.html"] = subPage(language, "support/")
+        }
         return files
     }
+
+    /** The footer of every language page: the privacy, deletion and support pages of [language]. */
+    private fun footer(language: String) =
+        """<footer><a href="/$language/privacy/">Privacy</a> <a href="/$language/delete-account/">Delete</a> <a href="/$language/support/">Support</a></footer>"""
+
+    private fun privacyPage(language: String, stamp: String = """<p data-version="1.0" data-effective="2026-12-14">Version 1.0</p>""") =
+        subPage(language, "privacy/", extra = stamp)
 
     private fun page(language: String, head: String = "", body: String = "") = """
         <!DOCTYPE html>
@@ -67,11 +82,11 @@ class SiteRulesTest {
     ) = page(
         language,
         head = alternates(""),
-        body = switch("") + play + apple + """<a href="mailto:$CONTACT_ADDRESS">$CONTACT_ADDRESS</a>""" + extra,
+        body = switch("") + play + apple + """<a href="mailto:$CONTACT_ADDRESS">$CONTACT_ADDRESS</a>""" + extra + footer(language),
     )
 
     private fun subPage(language: String, path: String, extra: String = "") =
-        page(language, head = alternates(path), body = switch(path) + extra)
+        page(language, head = alternates(path), body = switch(path) + extra + footer(language))
 
     private fun write(files: Map<String, String>): Site {
         val root = Files.createTempDirectory("site").also { dirs.add(it) }
@@ -98,6 +113,8 @@ class SiteRulesTest {
         assertKept(SiteRules.pageMetadata(site))
         assertKept(SiteRules.linksStayInTheirLanguage(site))
         assertKept(SiteRules.storeBadges(site))
+        assertKept(SiteRules.requiredPagesLinked(site))
+        assertKept(SiteRules.privacyPoliciesInStep(site))
     }
 
     // Same pages per language.
@@ -105,15 +122,15 @@ class SiteRulesTest {
     @Test
     fun `a page present in every language passes`() {
         val files = validSite()
-        for (language in LANGUAGES) files["$language/support/index.html"] = subPage(language, "support/")
+        for (language in LANGUAGES) files["$language/about/index.html"] = subPage(language, "about/")
         assertKept(SiteRules.samePagesInEveryLanguage(write(files)))
     }
 
     @Test
     fun `a page missing in one language is reported`() {
         val files = validSite()
-        for (language in LANGUAGES - "it") files["$language/support/index.html"] = subPage(language, "support/")
-        assertEquals(listOf("it/support/index.html is missing"), SiteRules.samePagesInEveryLanguage(write(files)))
+        for (language in LANGUAGES - "it") files["$language/about/index.html"] = subPage(language, "about/")
+        assertEquals(listOf("it/about/index.html is missing"), SiteRules.samePagesInEveryLanguage(write(files)))
     }
 
     // Internal links.
@@ -128,8 +145,8 @@ class SiteRulesTest {
     @Test
     fun `a dangling link is reported`() {
         val files = validSite()
-        files["en/index.html"] = landingPage("en", extra = """<a href="/en/privacy/">x</a>""")
-        assertBroken(SiteRules.internalReferencesResolve(write(files)), "en/index.html: '/en/privacy/' leads to no file")
+        files["en/index.html"] = landingPage("en", extra = """<a href="/en/terms/">x</a>""")
+        assertBroken(SiteRules.internalReferencesResolve(write(files)), "en/index.html: '/en/terms/' leads to no file")
     }
 
     @Test
@@ -337,6 +354,63 @@ class SiteRulesTest {
         val files = validSite()
         files["it/index.html"] = landingPage("it", apple = "")
         assertBroken(SiteRules.storeBadges(write(files)), "it/index.html: 0 apple badges, expected 1")
+    }
+
+    // The footer links.
+
+    @Test
+    fun `a language page without the link to its support page is reported`() {
+        val files = validSite()
+        files["fr/delete-account/index.html"] = page(
+            "fr",
+            head = alternates("delete-account/"),
+            body = switch("delete-account/") + """<a href="/fr/privacy/">x</a> <a href="/fr/delete-account/">y</a>""",
+        )
+        assertEquals(
+            listOf("fr/delete-account/index.html: no link to fr/support/index.html"),
+            SiteRules.requiredPagesLinked(write(files)),
+        )
+    }
+
+    // The privacy policies' version and date.
+
+    @Test
+    fun `four privacy policies with the same version and date pass`() {
+        val files = validSite()
+        for (language in LANGUAGES) {
+            files["$language/privacy/index.html"] = privacyPage(language, """<p data-version="2.1" data-effective="2027-03-01">Version 2.1</p>""")
+        }
+        assertKept(SiteRules.privacyPoliciesInStep(write(files)))
+    }
+
+    @Test
+    fun `a privacy policy with another version is reported`() {
+        val files = validSite()
+        files["de/privacy/index.html"] = privacyPage("de", """<p data-version="1.1" data-effective="2026-12-14">Version 1.1</p>""")
+        assertBroken(SiteRules.privacyPoliciesInStep(write(files)), "the privacy policies differ in version or date")
+    }
+
+    @Test
+    fun `a privacy policy with another date is reported`() {
+        val files = validSite()
+        files["it/privacy/index.html"] = privacyPage("it", """<p data-version="1.0" data-effective="2026-12-15">Versione 1.0</p>""")
+        assertBroken(SiteRules.privacyPoliciesInStep(write(files)), "the privacy policies differ in version or date")
+    }
+
+    @Test
+    fun `a privacy policy without a version stamp is reported`() {
+        val files = validSite()
+        files["fr/privacy/index.html"] = privacyPage("fr", "<p>Version 1.0</p>")
+        assertBroken(SiteRules.privacyPoliciesInStep(write(files)), "fr/privacy/index.html: 0 elements with data-version or data-effective")
+    }
+
+    @Test
+    fun `a privacy policy whose date is no date or whose text hides the version is reported`() {
+        val files = validSite()
+        files["en/privacy/index.html"] = privacyPage("en", """<p data-version="1.0" data-effective="14.12.2026">Version 1</p>""")
+        val problems = SiteRules.privacyPoliciesInStep(write(files))
+        assertBroken(problems, "data-effective \"14.12.2026\" is not a date")
+        assertBroken(problems, "does not show version 1.0")
     }
 
     // Fonts.

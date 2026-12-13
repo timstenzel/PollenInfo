@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Politique de confidentialité – PollenInfo</title>
+  <meta name="description" content="Ce que l’app PollenInfo et polleninfo.ch enregistrent à votre sujet, pourquoi, où et combien de temps, et comment le consulter, le rectifier ou le supprimer.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="icon" type="image/png" href="/img/app-icon.png">
+  <link rel="canonical" href="https://polleninfo.ch/fr/privacy/">
+  <link rel="alternate" hreflang="en" href="https://polleninfo.ch/en/privacy/">
+  <link rel="alternate" hreflang="de" href="https://polleninfo.ch/de/privacy/">
+  <link rel="alternate" hreflang="fr" href="https://polleninfo.ch/fr/privacy/">
+  <link rel="alternate" hreflang="it" href="https://polleninfo.ch/it/privacy/">
+  <link rel="alternate" hreflang="x-default" href="https://polleninfo.ch/en/privacy/">
+</head>
+<body>
+  <a class="skip-link" href="#main">Aller au contenu</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/fr/" aria-label="PollenInfo, accueil">
+        <img src="/img/app-icon.png" alt="" width="44" height="44">
+        <span>PollenInfo</span>
+      </a>
+      <nav class="lang-switch" aria-label="Langue">
+        <ul>
+          <li><a href="/en/privacy/" hreflang="en" lang="en" aria-label="English">en</a></li>
+          <li><a href="/de/privacy/" hreflang="de" lang="de" aria-label="Deutsch">de</a></li>
+          <li><a href="/fr/privacy/" hreflang="fr" lang="fr" aria-label="Français" aria-current="page">fr</a></li>
+          <li><a href="/it/privacy/" hreflang="it" lang="it" aria-label="Italiano">it</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="page">
+    <article class="wrap prose">
+      <h1>Politique de confidentialité</h1>
+      <p class="policy-version" data-version="1.0" data-effective="2026-12-14">Version 1.0, en vigueur dès le 14 décembre 2026</p>
+
+      <p>Cette politique de confidentialité explique ce que l’app PollenInfo pour Android et iPhone et le site polleninfo.ch traitent à votre sujet, pourquoi, où et combien de temps, et quels sont vos droits. Elle suit la loi fédérale suisse sur la protection des données (LPD). PollenInfo n’est proposée qu’en Suisse.</p>
+
+      <h2 id="controller">Qui est responsable</h2>
+      <p>PollenInfo est développée et exploitée par Tim Stenzel, une personne privée en Suisse. Pour toute question sur vos données, et pour exercer vos droits, écrivez à <a href="mailto:app.dev.t3s@gmail.com">app.dev.t3s@gmail.com</a>.</p>
+
+      <h2 id="overview">En bref</h2>
+      <ul>
+        <li>Ni publicité, ni pistage, ni analyse d’audience, et rien n’est vendu ni transmis à des fins de marketing.</li>
+        <li>Votre position ne quitte jamais votre téléphone.</li>
+        <li>Les mesures et les alarmes fonctionnent sans compte. Seul le journal en demande un.</li>
+        <li>Les réponses du journal sont des données de santé. Elles ne sont enregistrées qu’avec votre consentement exprès et uniquement dans votre compte.</li>
+        <li>Vous pouvez supprimer votre compte et votre journal dans l’app à tout moment ; ils sont supprimés immédiatement et entièrement.</li>
+        <li>Tout ce qui circule entre l’app et le serveur est chiffré (HTTPS).</li>
+      </ul>
+
+      <h2 id="functions">Ce qui est traité, fonction par fonction</h2>
+
+      <h3 id="readings">Mesures de pollen et carte</h3>
+      <p>Pour afficher les mesures d’une station, l’app interroge le serveur de PollenInfo, qui récupère les mesures publiques auprès de MétéoSuisse. Aucune donnée personnelle n’est nécessaire ni enregistrée pour cela. La station que vous avez choisie est enregistrée uniquement sur votre téléphone.</p>
+      <p>Comme tout serveur sur Internet, le serveur de PollenInfo voit l’adresse IP de votre téléphone lorsque l’app se connecte. Il ne l’utilise qu’en mémoire, pour limiter le nombre de requêtes qu’une adresse peut envoyer (protection contre les abus), et ne l’écrit nulle part : son journal ne consigne que l’heure, le type de requête, le statut de la réponse et sa durée. MétéoSuisse ne sait jamais qui a demandé.</p>
+
+      <h3 id="location">Votre position</h3>
+      <p>Si vous touchez « Utiliser ma position », l’app demande une fois sa position à votre téléphone, trouve la station la plus proche sur le téléphone lui-même et ne garde que cette station. La position n’est jamais envoyée au serveur de PollenInfo ni à qui que ce soit. L’autorisation de localisation est facultative ; vous pouvez toujours choisir une station dans la liste.</p>
+
+      <h3 id="alarms">Alarmes</h3>
+      <p>Les alarmes ne demandent pas de compte. Lorsque vous ouvrez les alarmes et autorisez les notifications, l’app enregistre votre installation auprès du serveur de PollenInfo. Le serveur enregistre alors :</p>
+      <ul>
+        <li>une clé aléatoire pour l’installation (uniquement son empreinte ; la clé elle-même reste sur votre téléphone),</li>
+        <li>l’adresse push de l’installation (le Firebase Installation ID), pour que les notifications atteignent votre téléphone,</li>
+        <li>la date d’enregistrement de l’installation et le jour où elle a contacté le serveur pour la dernière fois,</li>
+        <li>vos alarmes : station, types de pollen, niveau minimal, jours de la semaine et heures,</li>
+        <li>pour les alertes, les types de pollen pour lesquels une alarme vous a déjà averti aujourd’hui, afin que vous ne soyez averti qu’une fois par jour.</li>
+      </ul>
+      <p>Ces données appartiennent à l’installation, pas à une personne, et ne sont liées à aucun compte. Une notification ne contient que ce qui s’est passé (la station, les types et niveaux de pollen, l’alarme) ; votre téléphone la formule. Elle passe par Firebase Cloud Messaging de Google et, vers les iPhone, par le service de notifications push d’Apple.</p>
+
+      <h3 id="account">Compte</h3>
+      <p>Un compte n’est nécessaire que pour le journal. Pour un compte, le serveur enregistre votre adresse e-mail, votre mot de passe uniquement sous forme d’empreinte Argon2id (le mot de passe lui-même n’est jamais enregistré), la date de votre consentement et celle de la création du compte. Pour chaque téléphone connecté, il enregistre une session : une clé aléatoire (uniquement son empreinte), le début de la session et le jour de sa dernière utilisation. L’app conserve la clé de session sur votre téléphone.</p>
+      <p>L’adresse e-mail sert à vous connecter et, si vous le demandez, à vous envoyer un code pour un nouveau mot de passe. PollenInfo n’envoie ni newsletter ni aucun autre e-mail. L’adresse n’est pas vérifiée lors de l’inscription ; saisissez-la donc avec soin.</p>
+
+      <h3 id="diary">Journal</h3>
+      <p>Dans le journal, vous pouvez noter une fois par jour comment vous vous sentez (une réponse parmi quatre, de « Très mal » à « Très bien »). Avec les niveaux de pollen, ces réponses disent quelque chose de votre santé : selon la LPD, ce sont des données personnelles sensibles. Elles ne sont donc enregistrées qu’après votre <strong>consentement exprès</strong> lors de la création du compte (la case « J’accepte que mes réponses quotidiennes sur mon état soient enregistrées dans mon compte PollenInfo. »). Le serveur enregistre chaque réponse avec sa date dans votre compte ; le téléphone n’en garde aucune copie. Vous seul pouvez les voir, dans l’app. Vous pouvez retirer votre consentement à tout moment en supprimant votre compte, ce qui supprime toutes les réponses.</p>
+
+      <h3 id="password-reset">Réinitialisation du mot de passe</h3>
+      <p>Si vous avez oublié votre mot de passe, l’app envoie votre adresse e-mail et la langue de l’app au serveur. S’il existe un compte avec cette adresse, le serveur crée un code à six chiffres, n’en enregistre que l’empreinte et vous envoie le code par e-mail via Brevo. Le code est valable 15 minutes et peut être essayé cinq fois. Pour prévenir les abus, le serveur note quand chacun de ces e-mails a été envoyé (au plus un par minute et cinq par jour et par compte).</p>
+
+      <h3 id="crash-reports">Rapports de plantage</h3>
+      <p>Si l’app plante, elle envoie un rapport de plantage à Google Firebase Crashlytics afin que l’erreur puisse être trouvée et corrigée. Un rapport contient le déroulement technique du plantage (pile d’appels), le modèle du téléphone, son système d’exploitation et sa version, la version de l’app, l’heure du plantage et le Firebase Installation ID de l’installation. Il ne contient ni position, ni station, ni compte, ni adresse e-mail, ni réponse du journal. Seuls les plantages qui ferment l’app sont signalés, rien d’autre.</p>
+      <p>Les rapports de plantage sont activés par défaut. Vous pouvez les désactiver à tout moment dans l’app sous Paramètres → Confidentialité → « Envoyer les rapports de plantage » ; les rapports pas encore envoyés ne le sont alors plus.</p>
+
+      <h3 id="website">Le site polleninfo.ch</h3>
+      <p>Le site ne dépose aucun cookie, n’exécute aucun script, ne charge rien depuis d’autres entreprises (ses polices et images viennent de polleninfo.ch lui-même) et ne compte pas les visiteurs. Il ne tient aucun journal d’accès : votre adresse IP sert à livrer la page et n’est pas enregistrée.</p>
+
+      <h3 id="stores">Téléchargement de l’app</h3>
+      <p>Lorsque vous téléchargez l’app sur Google Play ou dans l’App Store, Google ou Apple traitent des données à ce sujet selon leurs propres politiques de confidentialité. PollenInfo ne reçoit d’eux que des chiffres anonymes et agrégés (par exemple le nombre d’installations).</p>
+
+      <h2 id="retention">Durée de conservation</h2>
+      <ul>
+        <li><strong>Compte, adresse e-mail et réponses du journal :</strong> jusqu’à la suppression de votre compte ; ensuite immédiatement et entièrement.</li>
+        <li><strong>Sessions :</strong> jusqu’à votre déconnexion, ou 90 jours après leur dernière utilisation.</li>
+        <li><strong>Code de réinitialisation du mot de passe :</strong> 15 minutes, ou jusqu’à ce qu’il soit utilisé, remplacé par un nouveau ou essayé cinq fois ; les codes expirés sont supprimés chaque jour. <strong>Trace des e-mails de réinitialisation :</strong> 24 heures, supprimée chaque jour.</li>
+        <li><strong>Alarmes :</strong> jusqu’à ce que vous les supprimiez. <strong>Trace des alertes du jour :</strong> supprimée le lendemain.</li>
+        <li><strong>Installation :</strong> conservée tant que son adresse push est valable. Lorsque le service push signale que l’adresse n’est plus valable (il le fait quand une notification est envoyée à une app désinstallée), le serveur supprime l’adresse ; 90 jours après le dernier contact de l’app avec le serveur, l’installation et ses alarmes sont supprimées. Si vous voulez supprimer vos alarmes tout de suite, supprimez-les dans l’app avant de la désinstaller.</li>
+        <li><strong>Rapports de plantage :</strong> 90 jours chez Firebase Crashlytics, puis supprimés par Google.</li>
+        <li><strong>E-mails de réinitialisation chez Brevo :</strong> Brevo conserve une trace des e-mails envoyés selon ses propres règles.</li>
+      </ul>
+      <p>Les copies de sauvegarde de la base de données, faites à la main de temps à autre, servent uniquement à rétablir le service après une panne et sont supprimées au plus tard après 30 jours.</p>
+
+      <h2 id="processors">Qui traite des données pour le compte de PollenInfo</h2>
+      <ul>
+        <li><strong>Infomaniak Network SA, Suisse :</strong> héberge le serveur et la base de données (compte, journal, installations, alarmes). Les données restent en Suisse.</li>
+        <li><strong>Google LLC, États-Unis (Firebase) :</strong> distribue les notifications (Firebase Cloud Messaging) et collecte les rapports de plantage (Firebase Crashlytics). Des données sont transférées aux États-Unis ; Google LLC est certifiée selon le Swiss-U.S. Data Privacy Framework, que la Suisse reconnaît comme garantissant une protection adéquate. <a href="https://firebase.google.com/support/privacy">Confidentialité et sécurité de Firebase</a>.</li>
+        <li><strong>Apple Inc., États-Unis :</strong> distribue les notifications sur les iPhone (service de notifications push d’Apple). <a href="https://www.apple.com/legal/privacy/">Politique de confidentialité d’Apple</a>.</li>
+        <li><strong>Sendinblue SAS (Brevo), France :</strong> envoie les e-mails de réinitialisation du mot de passe. La France est reconnue par la Suisse comme garantissant une protection adéquate. <a href="https://www.brevo.com/legal/privacypolicy/">Politique de confidentialité de Brevo</a>.</li>
+      </ul>
+      <p>MétéoSuisse (la source des données polliniques), Hostpoint (qui ne gère que le DNS du domaine) et GitHub (où se trouve le code) ne reçoivent aucune donnée vous concernant.</p>
+
+      <h2 id="security">Sécurité</h2>
+      <p>Toutes les connexions entre l’app, le site et le serveur sont chiffrées. Les mots de passe ne sont enregistrés que sous forme d’empreintes Argon2id, et les clés des installations et des sessions uniquement sous forme d’empreintes. Le serveur et la base de données fonctionnent en Suisse et ne sont accessibles que par l’entrée chiffrée.</p>
+
+      <h2 id="rights">Vos droits</h2>
+      <p>Selon la LPD, vous pouvez demander quelles données vous concernant sont traitées (droit d’accès), faire rectifier des données inexactes, faire supprimer vos données, recevoir les données que vous avez fournies dans un format électronique courant et retirer à tout moment votre consentement pour le journal. Écrivez à <a href="mailto:app.dev.t3s@gmail.com">app.dev.t3s@gmail.com</a>, si possible depuis l’adresse e-mail de votre compte ; vous recevrez une réponse dans les 30 jours. La page <a href="/fr/delete-account/">Supprimer votre compte</a> explique comment supprimer votre compte.</p>
+      <p>Si vous estimez que vos données sont traitées de manière illicite, vous pouvez vous adresser au Préposé fédéral à la protection des données et à la transparence (PFPDT) : <a href="https://www.edoeb.admin.ch/fr">www.edoeb.admin.ch</a>.</p>
+      <p>PollenInfo ne prend aucune décision automatisée à votre sujet et n’établit aucun profil.</p>
+
+      <h2 id="children">Enfants</h2>
+      <p>PollenInfo s’adresse aux personnes de 16 ans et plus et n’est pas conçue pour les enfants. Les enfants de moins de 16 ans ne devraient pas créer de compte.</p>
+
+      <h2 id="changes">Modifications de cette politique</h2>
+      <p>Lorsque l’app ou cette politique change, la version et la date ci-dessus changent aussi. La version en vigueur se trouve toujours sur polleninfo.ch, et l’app y renvoie dans les paramètres.</p>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <nav class="footer-links" aria-label="À propos de PollenInfo">
+        <ul>
+          <li><a href="/fr/privacy/" aria-current="page">Politique de confidentialité</a></li>
+          <li><a href="/fr/delete-account/">Supprimer votre compte</a></li>
+          <li><a href="/fr/support/">Assistance</a></li>
+        </ul>
+      </nav>
+      <h2>Impressum</h2>
+      <p>PollenInfo est développé par Tim Stenzel.<br>
+        Contact : <a href="mailto:app.dev.t3s@gmail.com">app.dev.t3s@gmail.com</a></p>
+    </div>
+  </footer>
+</body>
+</html>

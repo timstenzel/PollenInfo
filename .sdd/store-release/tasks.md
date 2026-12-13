@@ -46,28 +46,64 @@ language, so the app's privacy link also leads to the deletion instructions.
 
 ### Implementation steps
 
-- [ ] Collect the facts from the code and instruction files before writing: every kind of stored data, its purpose and retention (sessions, reset codes, devices, notification log, account and diary, crash reports), processors and countries, and the data-collection declaration agreed in the requirements
-- [ ] Write the English privacy policy (controller and contact; overview; per function: readings, alarms, account, diary with explicit consent, password reset, crash reports and their switch; retention; processors with Firebase's transfer to the USA; rights and the FDPIC; children under 16; the website sets no cookies and keeps no access log; changes; version and effective date)
-- [ ] Write the delete-account page (in the app; by email from the account's address; what is deleted; alarms belong to the install) and the support page (contact address, what to include)
-- [ ] Get the maintainer's approval of the English privacy policy, then translate all three pages into German, French and Italian
-- [ ] Link the new pages from every page's footer and the landing page; link the deletion page from the privacy page
-- [ ] Extend the site tests: the four privacy pages share one version and effective date (pinned from both sides); the allow-list gains the FDPIC and the processors' privacy pages
-- [ ] Document the versioning rule (any content change raises version and date in all four languages) in `web/CLAUDE.md`
-- [ ] Go live: the maintainer sets the DNS records documented in task 01 and runs `deploy/deploy.sh` with the currently deployed sha; restart Caddy as documented
+- [x] Collect the facts from the code and instruction files before writing: every kind of stored data, its purpose and retention (sessions, reset codes, devices, notification log, account and diary, crash reports), processors and countries, and the data-collection declaration agreed in the requirements
+- [x] Write the English privacy policy (controller and contact; overview; per function: readings, alarms, account, diary with explicit consent, password reset, crash reports and their switch; retention; processors with Firebase's transfer to the USA; rights and the FDPIC; children under 16; the website sets no cookies and keeps no access log; changes; version and effective date)
+- [x] Write the delete-account page (in the app; by email from the account's address; what is deleted; alarms belong to the install) and the support page (contact address, what to include)
+- [x] Get the maintainer's approval of the English privacy policy, then translate all three pages into German, French and Italian
+- [x] Link the new pages from every page's footer and the landing page; link the deletion page from the privacy page
+- [x] Extend the site tests: the four privacy pages share one version and effective date (pinned from both sides); the allow-list gains the FDPIC and the processors' privacy pages
+- [x] Document the versioning rule (any content change raises version and date in all four languages) in `web/CLAUDE.md`
+- [ ] ~~Go live: the maintainer sets the DNS records documented in task 01 and runs `deploy/deploy.sh` with the currently deployed sha; restart Caddy as documented~~ *(moved to task 07: one deploy at the end of the feature, maintainer's decision 2026-12-13; DNS records set and propagated 2026-12-13)*
+
+### Evidence
+
+- **Facts and their sources** (retention as in the policy's "How long data is kept"): sessions 90
+  days after last use (`SESSION_EXPIRY`, `SessionStore.kt`; pruned daily, `AlarmScheduler.pruneExpiredSessions`);
+  reset code 15 minutes and 5 tries (`RESET_CODE_TTL`, `MAX_RESET_ATTEMPTS`, `PasswordResetService.kt`);
+  reset sends 24 hours (`RESET_EMAIL_WINDOW`; `PasswordResetStore.pruneExpired`, daily); devices
+  without a push address 90 days after last contact (`INACTIVE_DEVICE_RETENTION`, `DeviceStore.kt`;
+  a device with one is never pruned); notification log the next day (`NotificationLog.pruneBefore(today)`);
+  account and diary deleted at once with sessions and reset rows (`ON DELETE CASCADE`, `V2__accounts.sql`,
+  `V3__password_reset.sql`); stored columns from the migrations; IP address only in the rate
+  limiters' memory, never logged (`Security.kt`, `logback.xml` pattern, `CallLogging`); crash
+  report contents from `.claude/rules/push-and-crash.md`; Crashlytics 90 days (Firebase's privacy
+  page, checked 2026-12-13); processors from the requirements' "Further Notes" and `deploy/README.md`.
+- **Known gap, stated in the policy:** an installation that keeps a valid push address is never
+  pruned, even with no alarms left (`pruneInactive` needs `fcm_token IS NULL`).
+- **Approval:** the maintainer approved the English privacy policy as written on 2026-12-13
+  (version 1.0, effective 2026-12-14), including the commitments not in the code: manual backups
+  deleted after at most 30 days, requests answered within 30 days, "a private person in
+  Switzerland", "Sendinblue SAS (Brevo), France".
+- **Acceptance test 13 per language:** a script checked the 16 items (developer and contact; email,
+  diary, alarm settings, device key and push address, crash reports; purposes; retention with 90
+  days / 15 minutes / 24 hours; Infomaniak CH, Google USA, Apple USA, Brevo FR; transfer to the USA
+  with the DPF; explicit consent; access, correction, deletion; FDPIC/EDÖB/PFPDT/IFPDT with
+  edoeb.admin.ch; location stays on the phone; under 16; no cookies) in each of `en`, `de`, `fr`,
+  `it`: all present.
+- **Version rule on the real site:** `de/privacy/` set to `data-effective="2026-12-15"` →
+  `:web:test` failed with "the privacy policies differ in version or date: en 1.0 2026-12-14, de 1.0
+  2026-12-15, fr 1.0 2026-12-14, it 1.0 2026-12-14"; restored → `BUILD SUCCESSFUL`. Rule tests pin
+  it from both sides (`four privacy policies with the same version and date pass`, another version,
+  another date, no stamp, a non-date and a hidden version reported).
+- **Reachability:** `SiteTest` `every language page links the privacy deletion and support pages of
+  its language` passes on the 16 pages (rule test: a page without its support link is reported).
+- **Gates:** `./gradlew :web:check` — `BUILD SUCCESSFUL`, 50 tests, 0 failures, no compiler
+  warning; the site holds one address only, `app.dev.t3s@gmail.com` (64 occurrences, a `mailto:` on
+  each of the 16 language pages).
 
 ### Acceptance criteria
 
-- [ ] `/<lang>/privacy/`, `/<lang>/delete-account/` and `/<lang>/support/` exist for all four languages and are reachable from every page of the same language
-- [ ] Each of the four privacy policies names every item of acceptance test 13 of the requirements (checked per language, recorded in the task's evidence), and every retention period matches the server code (each cited with its source)
-- [ ] A privacy page with a different version or date than the others fails `:web:check`; four matching pages pass
-- [ ] The maintainer approved the English privacy policy (recorded)
-- [ ] In production, `curl -I` shows `https://polleninfo.ch/en/` and `/en/privacy/` answering 200 with a valid certificate, `https://www.polleninfo.ch` and `http://polleninfo.ch` redirecting to the HTTPS apex, and `https://api.polleninfo.ch/health` still answering `OK`
+- [x] `/<lang>/privacy/`, `/<lang>/delete-account/` and `/<lang>/support/` exist for all four languages and are reachable from every page of the same language
+- [x] Each of the four privacy policies names every item of acceptance test 13 of the requirements (checked per language, recorded in the task's evidence), and every retention period matches the server code (each cited with its source)
+- [x] A privacy page with a different version or date than the others fails `:web:check`; four matching pages pass
+- [x] The maintainer approved the English privacy policy (recorded)
+- [ ] ~~In production, `curl -I` shows `https://polleninfo.ch/en/` and `/en/privacy/` answering 200 with a valid certificate, `https://www.polleninfo.ch` and `http://polleninfo.ch` redirecting to the HTTPS apex, and `https://api.polleninfo.ch/health` still answering `OK`~~ *(moved to task 07 with the go-live)*
 
 ### Quality gates
 
-- [ ] `./gradlew :web:check` passes
-- [ ] No Kotlin compiler warning
-- [ ] The contact address on every page is `app.dev.t3s@gmail.com` (grep over the site)
+- [x] `./gradlew :web:check` passes
+- [x] No Kotlin compiler warning
+- [x] The contact address on every page is `app.dev.t3s@gmail.com` (grep over the site)
 
 ## Task [03-privacy-policy-in-app]
 
@@ -207,6 +243,7 @@ task closes the feature with every gate.
 - [ ] Add "Publishing to the App Store" (app record with bundle id, App Privacy and age rating from the forms, availability Switzerland only, Xcode Archive → Distribute, TestFlight, review information with the review account and notes, submission, release)
 - [ ] Extend "Cutting a release" with the store uploads and the release notes from `:store`
 - [ ] Document switching a store badge from "Coming soon" to live on the website, then deploying the website
+- [ ] Go live (moved from task 02, the feature's one deploy): the maintainer runs `deploy/deploy.sh` with the currently deployed sha from this branch's last commit (DNS for the apex and `www` set and propagated since 2026-12-13); restart Caddy as documented if the website does not answer. The runbook puts this before the first console step that needs the privacy-policy or deletion URL
 - [ ] Update `README.md` (release overview mentions the manual store publishing) and check every instruction file touched by this feature is in step with the code
 
 ### Acceptance criteria
@@ -214,6 +251,7 @@ task closes the feature with every gate.
 - [ ] Each step of acceptance tests 27 and 28 of the requirements maps to a numbered step in the runbook (checked and recorded in the evidence)
 - [ ] "Cutting a release" lists the Play upload, the App Store upload and pasting the release notes from the store module
 - [ ] Switching the Play badge to live in all four languages with the official URL passes `:web:check`; switching it in only one language fails it
+- [ ] In production, `curl -I` shows `https://polleninfo.ch/en/` and `/en/privacy/` answering 200 with a valid certificate, `https://www.polleninfo.ch` and `http://polleninfo.ch` redirecting to the HTTPS apex, and `https://api.polleninfo.ch/health` still answering `OK` (moved from task 02)
 - [ ] The runbook names no password, no team id and no personal identifier besides the published contact
 
 ### Quality gates

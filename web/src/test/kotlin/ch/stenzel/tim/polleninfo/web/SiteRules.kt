@@ -6,6 +6,7 @@ import org.jsoup.nodes.Element
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.LocalDate
 import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.isDirectory
 import kotlin.io.path.isRegularFile
@@ -32,7 +33,22 @@ val ALLOWED_HOSTS = setOf(
     "www.meteoschweiz.admin.ch",
     "www.meteosuisse.admin.ch",
     "www.meteosvizzera.admin.ch",
+    // The privacy policy: the supervisory authority where a complaint goes (FDPIC / EDÖB) ...
+    "www.edoeb.admin.ch",
+    // ... and the privacy pages of the processors it names (Firebase, Apple, Brevo).
+    "firebase.google.com",
+    "www.apple.com",
+    "www.brevo.com",
 )
+
+/**
+ * The pages every language page links to (the footer): the privacy policy, how to delete an
+ * account, and support — relative to the language folder.
+ */
+val REQUIRED_PAGES = listOf("privacy/index.html", "delete-account/index.html", "support/index.html")
+
+/** The privacy policy of each language, relative to the language folder. */
+const val PRIVACY_PAGE = "privacy/index.html"
 
 /** The two stores a landing page has a badge for, with the official address a live badge links to. */
 val STORE_URLS = mapOf(
@@ -280,6 +296,55 @@ object SiteRules {
             if (states.values.toSet().size > 1) {
                 problems += "the $store badge differs between the languages: $states"
             }
+        }
+        return problems
+    }
+
+    /**
+     * Every language page links the pages of [REQUIRED_PAGES] in its own language, so the privacy
+     * policy, the deletion instructions and support are one tap away from anywhere on the site.
+     */
+    fun requiredPagesLinked(site: Site): List<String> = site.pages.flatMap { (page, document) ->
+        val language = site.languageOf(page) ?: return@flatMap emptyList()
+        val targets = references(document).mapNotNull { (_, reference) -> site.target(page, reference) }.toSet()
+        REQUIRED_PAGES.map { "$language/$it" }.filterNot { it in targets }.map { "$page: no link to $it" }
+    }
+
+    /**
+     * The four privacy policies are one policy: each has exactly one element carrying
+     * `data-version` and `data-effective` (an ISO date), shows that version in its text, and all four
+     * carry the same version and the same date. A content change raises both in every language.
+     */
+    fun privacyPoliciesInStep(site: Site): List<String> {
+        val problems = mutableListOf<String>()
+        val stamps = mutableMapOf<String, Pair<String, String>>()
+        for (language in LANGUAGES) {
+            val page = "$language/$PRIVACY_PAGE"
+            val document = site.pages[page]
+            if (document == null) {
+                problems += "$page is missing"
+                continue
+            }
+            val elements = document.select("[data-version], [data-effective]")
+            if (elements.size != 1) {
+                problems += "$page: ${elements.size} elements with data-version or data-effective, expected 1"
+                continue
+            }
+            val element = elements.single()
+            val version = element.attr("data-version").trim()
+            val effective = element.attr("data-effective").trim()
+            if (version.isEmpty()) problems += "$page: no data-version"
+            if (runCatching { LocalDate.parse(effective) }.isFailure) {
+                problems += "$page: data-effective \"$effective\" is not a date (yyyy-mm-dd)"
+            }
+            if (version.isNotEmpty() && version !in element.text()) {
+                problems += "$page: the text \"${element.text()}\" does not show version $version"
+            }
+            stamps[language] = version to effective
+        }
+        if (stamps.values.toSet().size > 1) {
+            problems += "the privacy policies differ in version or date: " +
+                stamps.entries.joinToString { (language, stamp) -> "$language ${stamp.first} ${stamp.second}" }
         }
         return problems
     }

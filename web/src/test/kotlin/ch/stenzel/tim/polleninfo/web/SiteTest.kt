@@ -48,6 +48,14 @@ class SiteTest {
         assertKept(SiteRules.storeBadges(site))
 
     @Test
+    fun `every language page links the privacy deletion and support pages of its language`() =
+        assertKept(SiteRules.requiredPagesLinked(site))
+
+    @Test
+    fun `the four privacy policies carry one version and one effective date`() =
+        assertKept(SiteRules.privacyPoliciesInStep(site))
+
+    @Test
     fun `the fonts are byte for byte the theme's fonts`() = assertKept(
         SiteRules.fontsMatchTheme(
             siteFonts = Path.of("src/site/fonts"),

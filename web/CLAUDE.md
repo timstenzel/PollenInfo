@@ -19,7 +19,11 @@ src/site/
 ├── css/site.css      the Meadow palette (light + dark via prefers-color-scheme)
 ├── fonts/            exact copies of :theme's composeResources/font/ (TTF + OFL texts)
 ├── img/              app icon, official store badges per language (local copies)
-└── {en,de,fr,it}/    index.html (landing page; task by task more pages, the same in each)
+└── {en,de,fr,it}/    the same pages in each language:
+    ├── index.html                 landing page
+    ├── privacy/index.html         privacy policy (version + effective date)
+    ├── delete-account/index.html  deleting an account, in the app or by email
+    └── support/index.html         contact address, what to include, common questions
 ```
 
 ## Rules (each checked by `SiteTest`, shown to bite by `SiteRulesTest`)
@@ -31,7 +35,8 @@ src/site/
   No cookies, no analytics, no external fonts or images. The Content-Security-Policy in the
   Caddyfile enforces the same in the browser — a rule broken here would break the page there.
   Store badge SVGs use `fill` attributes, not `style` (the policy blocks inline styles in them too).
-  Adding a host: extend `ALLOWED_HOSTS` with a comment saying why.
+  Adding a host: extend `ALLOWED_HOSTS` with a comment saying why (today: the stores, MeteoSwiss,
+  the FDPIC and the privacy pages of the processors the policy names).
 - **Four languages in step:** every page exists in `en`, `de`, `fr` and `it` (same relative path).
   Every page: `<html lang>` = its folder (root pages `en`), a non-blank `<title>`, a
   `<meta name="description">`, a viewport. Every language page: `<link rel="alternate" hreflang>`
@@ -41,6 +46,18 @@ src/site/
 - **A language page links only into its own language** — except links carrying the other
   language's `hreflang` (switch, alternates). Never link a language page to `/` (it redirects by
   `Accept-Language` and may change the language).
+- **Every language page links its language's privacy, deletion and support pages** (the footer's
+  `nav.footer-links`); the privacy policy also links the deletion page. The app links
+  `/<lang>/privacy/`, so these addresses never move.
+- **The privacy policy is one policy in four languages:** exactly one element per privacy page
+  carries `data-version` and `data-effective` (ISO date) and shows the version in its text. **Any
+  change to a privacy policy's content raises the version and the effective date in all four
+  languages at once** (minor version for a clarification, major for a new kind of data, purpose or
+  processor), and the four texts change together. The checks refuse four pages that differ. Every
+  fact in it is taken from the code (retention from `server/CLAUDE.md` and the stores'
+  constants, crash reports from `.claude/rules/push-and-crash.md`): when one of those changes, the
+  policy changes in the same pull request. The English text is the reference; the maintainer
+  approves it before it is translated.
 - **Every internal `href`/`src` and every `url()` in the stylesheet resolves** to a file in
   `src/site/` (`/xx/` → `/xx/index.html`). Prefer root-absolute paths (`/css/site.css`).
 - **Store badges:** each landing page has exactly one element `data-store="play"` and one
@@ -57,6 +74,9 @@ src/site/
 
 ## Wording
 
+- The pages quote the app's labels exactly as its strings in that language ("Use my location",
+  "Forgot password?", "Send crash reports", the consent sentence, "None"): change them with the
+  app's strings.
 - English is the default. The same style as the app: German "du" and "ss" (never "ß"), French
   "vous" with a narrow no-break space (U+202F) before `:` `;` `?` `!`, Italian "Lei".
 - The MeteoSwiss attribution uses each language's prescribed form, as `settings_data_source_attribution`

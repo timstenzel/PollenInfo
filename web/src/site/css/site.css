@@ -319,7 +319,7 @@ p {
   color: var(--on-surface-variant);
 }
 
-/* Text pages (task 02: privacy, account deletion, support) and the error page. */
+/* Text pages (privacy policy, account deletion, support) and the error page. */
 
 .page {
   padding: 1.5rem 0 3rem;
@@ -329,7 +329,53 @@ p {
   max-width: 44rem;
 }
 
-/* Footer: Impressum and the page links. */
+.prose h2 {
+  margin-top: 2.25rem;
+}
+
+.prose h3 {
+  margin-top: 1.5rem;
+}
+
+.prose ul,
+.prose ol {
+  margin: 0 0 1rem;
+  padding-left: 1.4rem;
+}
+
+.prose li {
+  margin-bottom: 0.35rem;
+}
+
+.policy-version {
+  display: inline-block;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--wash);
+  color: var(--on-surface);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* Footer: the page links and the Impressum. */
+
+.footer-links ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.footer-links a {
+  font-weight: 600;
+}
+
+.footer-links a[aria-current] {
+  color: var(--on-surface);
+  text-decoration: none;
+}
 
 .site-footer {
   padding: 2rem 0 2.5rem;

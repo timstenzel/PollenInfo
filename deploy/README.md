@@ -367,6 +367,11 @@ After a reboot (unattended upgrades, or `sudo reboot`) Docker starts on boot and
   HTTP of both names to HTTPS, written out like the API's.
 - **DNS:** the apex and `www` records in "DNS at Hostpoint" above — set and propagated before the
   first deploy of this Caddyfile.
+- **Pages:** per language the landing page, the privacy policy (`/<lang>/privacy/`, linked from
+  the app and from both store listings — keep the address), how to delete an account
+  (`/<lang>/delete-account/`, the deletion URL for Google Play) and support (`/<lang>/support/`).
+  A change to the privacy policy raises its version and date in all four languages
+  (`web/CLAUDE.md`).
 
 **Deploying the website:** `deploy/deploy.sh` copies `web/src/site` with every deploy, replacing the
 remote `site/`'s content (Caddy's mount holds on to the folder itself), so a deleted page
@@ -472,9 +477,9 @@ whatever `ufw status` says. Only Infomaniak's firewall would still stand in the 
 
 The app sends a device identifier and a push address to this server, and an account holds an email
 address and diary answers about how its owner felt — health information. A public listing on Google
-Play therefore needs a privacy-policy URL (for example a page on `polleninfo.ch`, which this stack does not
-serve) and a filled-in Data safety form; since the app creates accounts, Play also asks for a way to
-request deletion outside the app — the contact address in Settings serves for that. Internal and
+Play therefore needs a privacy-policy URL (`https://polleninfo.ch/en/privacy/`, see "The website")
+and a filled-in Data safety form; since the app creates accounts, Play also asks for a way to
+request deletion outside the app — `https://polleninfo.ch/en/delete-account/`. Internal and
 closed testing tracks need none of this.
 
 Release builds report crashes to Firebase Crashlytics, so with the first release that contains it:
@@ -482,9 +487,9 @@ Release builds report crashes to Firebase Crashlytics, so with the first release
 - **Play Console, Data safety:** declare *App info and performance → Crash logs* and
   *Diagnostics* as collected, not shared (Google Firebase processes them on the app's behalf),
   optional (the user can switch them off), purpose *Analytics* (app stability).
-- **Privacy policy:** mention Firebase Crashlytics — what a report holds (stack trace, device model,
-  Android and app version, the Firebase Installation ID), that it goes to Google Firebase, and that
-  it holds no location, station, account, email or diary data.
+- **Privacy policy** (`web/src/site/<lang>/privacy/`): names Firebase Crashlytics — what a report
+  holds (stack trace, device model, OS and app version, the Firebase Installation ID), that it goes
+  to Google Firebase, and that it holds no location, station, account, email or diary data.
 
 ### Crash reporting manual check
 
