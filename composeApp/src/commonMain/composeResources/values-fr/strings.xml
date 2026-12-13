@@ -27,6 +27,10 @@
     <string name="settings_crash_reports_label">Envoyer les rapports de plantage</string>
     <string name="settings_crash_reports_description">Si l’app plante, un rapport technique est envoyé à Google Firebase afin que le développeur puisse corriger l’erreur. Il ne contient ni position, ni station, ni données de compte ou de journal.</string>
     <string name="settings_crash_reports_save_failed">Votre choix n’a pas pu être enregistré. Veuillez réessayer.</string>
+    <string name="settings_privacy_policy">Politique de confidentialité</string>
+    <string name="settings_privacy_policy_subtitle">Découvrez comment vos données sont traitées</string>
+    <string name="settings_privacy_policy_action">Ouvrir la politique de confidentialité</string>
+    <string name="settings_privacy_policy_url">https://polleninfo.ch/fr/privacy/</string>
     <string name="settings_section_impressum">Mentions légales</string>
     <string name="settings_developed_by">Développé par %1$s</string>
     <string name="settings_email_action">Écrire un e-mail</string>
@@ -318,6 +322,7 @@
     <string name="account_password_hidden">Mot de passe masqué</string>
     <string name="account_forgot_password">Mot de passe oublié ?</string>
     <string name="account_consent">J’accepte que mes réponses quotidiennes sur mon état soient enregistrées dans mon compte PollenInfo.</string>
+    <string name="account_privacy_policy_link">Lire la politique de confidentialité</string>
     <string name="account_switch_to_login">Vous avez déjà un compte ? Se connecter</string>
     <string name="account_switch_to_register">Pas encore de compte ? En créer un</string>
     <string name="diary_gate_title">Votre journal nécessite un compte</string>

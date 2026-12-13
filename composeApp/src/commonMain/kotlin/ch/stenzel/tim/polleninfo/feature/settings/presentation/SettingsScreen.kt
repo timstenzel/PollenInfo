@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Person
@@ -50,7 +51,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -67,6 +67,7 @@ import ch.stenzel.tim.polleninfo.core.ui.layout.LocalBottomBarPadding
 import ch.stenzel.tim.polleninfo.core.ui.layout.MeadowCard
 import ch.stenzel.tim.polleninfo.core.ui.layout.ScreenHeader
 import ch.stenzel.tim.polleninfo.core.ui.layout.TabScreenFrame
+import ch.stenzel.tim.polleninfo.core.ui.link.openSafely
 import ch.stenzel.tim.polleninfo.resources.Res
 import ch.stenzel.tim.polleninfo.resources.common_cancel
 import ch.stenzel.tim.polleninfo.resources.settings_account_delete
@@ -92,6 +93,10 @@ import ch.stenzel.tim.polleninfo.resources.settings_language_system
 import ch.stenzel.tim.polleninfo.resources.settings_meteoswiss_link_action
 import ch.stenzel.tim.polleninfo.resources.settings_meteoswiss_url
 import ch.stenzel.tim.polleninfo.resources.settings_overline
+import ch.stenzel.tim.polleninfo.resources.settings_privacy_policy
+import ch.stenzel.tim.polleninfo.resources.settings_privacy_policy_action
+import ch.stenzel.tim.polleninfo.resources.settings_privacy_policy_subtitle
+import ch.stenzel.tim.polleninfo.resources.settings_privacy_policy_url
 import ch.stenzel.tim.polleninfo.resources.settings_privacy_title
 import ch.stenzel.tim.polleninfo.resources.settings_section_account
 import ch.stenzel.tim.polleninfo.resources.settings_section_data_source
@@ -114,8 +119,8 @@ private const val CONTACT_URI = "mailto:$DEVELOPER_EMAIL?subject=PollenInfo"
 
 /**
  * The Settings tab: one scrolling screen of sections — Default station, Account, Language, Privacy
- * (only where the platform reports crashes), Impressum, Data source — and the version line at the
- * bottom. Tapping the default station calls
+ * (the policy link always, the crash-report switch only where the platform reports crashes), Impressum,
+ * Data source — and the version line at the bottom. Tapping the default station calls
  * [onChangeStation], "Log in" (while nobody is logged in) [onLogIn], "Delete account" (while logged in)
  * [onDeleteAccount].
  *
@@ -221,9 +226,7 @@ private fun SettingsContent(
                 if (uiState.accountChecked) AccountCard(uiState.accountEmail, onLogIn, onLogOut)
                 StationSection(uiState.stationName, onChangeStation)
                 LanguageSection(uiState.language, onLanguageRowClicked)
-                if (uiState.crashReportsAvailable) {
-                    PrivacySection(uiState.crashReportsEnabled, onCrashReportsToggled)
-                }
+                PrivacySection(uiState.crashReportsAvailable, uiState.crashReportsEnabled, onCrashReportsToggled)
                 DataSourceSection()
                 ImpressumSection()
                 if (uiState.accountChecked && uiState.accountEmail != null) DeleteAccountSection(onDeleteAccount)
@@ -370,21 +373,38 @@ private fun LanguageSection(language: AppLanguage, onClick: () -> Unit) {
 }
 
 /**
- * The crash-report switch with one sentence on what is sent and to whom. The whole row is the
+ * The privacy policy on polleninfo.ch, in the app's language (the URL is a per-language resource,
+ * "System default" falling back to English), then — where the platform reports crashes — the
+ * crash-report switch with one sentence on what is sent and to whom. The switch's whole row is the
  * toggle, so a screen reader announces label, explanation and state as one switch; the [Switch]
  * itself takes no clicks of its own.
  */
 @Composable
-private fun PrivacySection(enabled: Boolean, onToggled: (Boolean) -> Unit) {
+private fun PrivacySection(crashReportsAvailable: Boolean, enabled: Boolean, onToggled: (Boolean) -> Unit) {
+    val uriHandler = LocalUriHandler.current
+    val url = stringResource(Res.string.settings_privacy_policy_url)
     SettingsGroup(stringResource(Res.string.settings_privacy_title)) {
-        RowLayout(
-            icon = Icons.Default.Shield,
-            title = stringResource(Res.string.settings_crash_reports_label),
-            subtitle = stringResource(Res.string.settings_crash_reports_description),
-            modifier = Modifier.toggleable(value = enabled, role = Role.Switch, onValueChange = onToggled),
-        ) {
-            Switch(checked = enabled, onCheckedChange = null)
-        }
+        SettingsRow(
+            icon = Icons.Default.Description,
+            title = stringResource(Res.string.settings_privacy_policy),
+            subtitle = stringResource(Res.string.settings_privacy_policy_subtitle),
+            trailing = RowTrailing.OpenLink,
+            onClickLabel = stringResource(Res.string.settings_privacy_policy_action),
+            onClick = { uriHandler.openSafely(url) },
+        )
+        if (crashReportsAvailable) CrashReportsRow(enabled, onToggled)
+    }
+}
+
+@Composable
+private fun CrashReportsRow(enabled: Boolean, onToggled: (Boolean) -> Unit) {
+    RowLayout(
+        icon = Icons.Default.Shield,
+        title = stringResource(Res.string.settings_crash_reports_label),
+        subtitle = stringResource(Res.string.settings_crash_reports_description),
+        modifier = Modifier.toggleable(value = enabled, role = Role.Switch, onValueChange = onToggled),
+    ) {
+        Switch(checked = enabled, onCheckedChange = null)
     }
 }
 
@@ -611,17 +631,6 @@ private fun RowLayout(
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
         }
         trailing()
-    }
-}
-
-/**
- * A device with no mail app or browser has nothing to open the link with; the tap then does nothing
- * rather than crash the screen.
- */
-private fun UriHandler.openSafely(uri: String) {
-    try {
-        openUri(uri)
-    } catch (_: Exception) {
     }
 }
 

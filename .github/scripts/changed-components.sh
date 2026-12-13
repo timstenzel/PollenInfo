@@ -4,7 +4,8 @@
 # Usage: changed-components.sh <base> <head>
 #
 # Lists the files changed between the merge base of <base> and <head> and <head>
-# (`git diff <base>...<head>`), and prints `server=`, `android=` and `ios=` as `true`/`false`,
+# (`git diff <base>...<head>`), and prints `server=`, `android=`, `ios=`, `web=` and `store=` as
+# `true`/`false`,
 # appended to $GITHUB_OUTPUT when it is set, otherwise to stdout. A missing or all-zero base (first
 # push, rewritten history) or one git cannot resolve means "everything changed".
 #
@@ -13,9 +14,12 @@
 #   server/**, deploy/**, .github/workflows/server.yml          -> server
 #   androidApp/**, .github/workflows/android.yml                 -> android
 #   iosApp/**, .github/workflows/ios.yml                          -> ios
-#   composeApp/**, theme/**                                       -> android, ios
+#   web/**, .github/workflows/web.yml                             -> web
+#   store/**, .github/workflows/store.yml                         -> store
+#   composeApp/**                                                 -> android, ios
+#   theme/** (the website's fonts are copies of :theme's)         -> android, ios, web
 #   gradle/**, root Gradle files, gradlew(.bat), buildSrc/**,
-#   .github/actions/**, .github/scripts/**                        -> server, android, ios
+#   .github/actions/**, .github/scripts/**                        -> server, android, ios, web, store
 #
 # Every case is pinned by changed-components-test.sh, which each workflow runs first.
 set -euo pipefail
@@ -31,11 +35,15 @@ head="${2:-HEAD}"
 server=false
 android=false
 ios=false
+web=false
+store=false
 
 all() {
   server=true
   android=true
   ios=true
+  web=true
+  store=true
 }
 
 if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
@@ -56,9 +64,17 @@ else
         android=true ;;
       iosApp/* | .github/workflows/ios.yml)
         ios=true ;;
-      composeApp/* | theme/*)
+      web/* | .github/workflows/web.yml)
+        web=true ;;
+      store/* | .github/workflows/store.yml)
+        store=true ;;
+      composeApp/*)
         android=true
         ios=true ;;
+      theme/*)
+        android=true
+        ios=true
+        web=true ;;
       gradle/* | build.gradle.kts | settings.gradle.kts | gradle.properties | gradlew | gradlew.bat \
         | buildSrc/* | .github/actions/* | .github/scripts/*)
         all ;;
@@ -71,4 +87,6 @@ out="${GITHUB_OUTPUT:-/dev/stdout}"
   echo "server=$server"
   echo "android=$android"
   echo "ios=$ios"
+  echo "web=$web"
+  echo "store=$store"
 } >> "$out"

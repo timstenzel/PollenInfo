@@ -350,6 +350,36 @@ class ServerConfigTest {
     }
 
     @Test
+    fun `the demo switch is off when unset in development and in production`() {
+        assertFalse(load(emptyMap()).demo)
+        assertFalse(load(production).demo)
+    }
+
+    @Test
+    fun `the demo switch is accepted in development either way`() {
+        assertTrue(load(mapOf("POLLENINFO_DEMO" to "true")).demo)
+        assertTrue(load(mapOf("POLLENINFO_DEMO" to "TRUE")).demo)
+        assertFalse(load(mapOf("POLLENINFO_DEMO" to "false")).demo)
+    }
+
+    @Test
+    fun `production with the demo switch set fails naming the switch whatever its value`() {
+        listOf("true", "false").forEach { value ->
+            val error = assertFailsWith<ConfigException> { load(production + ("POLLENINFO_DEMO" to value)) }
+
+            assertEquals(listOf("POLLENINFO_DEMO is for development only and must not be set in production"), error.problems)
+            assertTrue("POLLENINFO_DEMO" in error.message.orEmpty())
+        }
+    }
+
+    @Test
+    fun `a malformed demo switch fails in development`() {
+        val error = assertFailsWith<ConfigException> { load(mapOf("POLLENINFO_DEMO" to "yes")) }
+
+        assertEquals(listOf("POLLENINFO_DEMO must be 'true' or 'false', not 'yes'"), error.problems)
+    }
+
+    @Test
     fun `the real file reader returns null for a missing file`() {
         assertNull(ServerConfig.readFileOrNull(Path.of("/definitely/not/here")))
     }

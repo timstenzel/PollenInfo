@@ -9,11 +9,13 @@ import ch.stenzel.tim.polleninfo.server.account.store.UserStore
 import ch.stenzel.tim.polleninfo.server.alarm.alarmRoutes
 import ch.stenzel.tim.polleninfo.server.alarm.store.AlarmStore
 import ch.stenzel.tim.polleninfo.server.alarm.store.DeviceStore
+import ch.stenzel.tim.polleninfo.server.config.ServerConfig
 import ch.stenzel.tim.polleninfo.server.pollen.domain.PollenThresholds
 import ch.stenzel.tim.polleninfo.server.pollen.history.HistoryService
 import ch.stenzel.tim.polleninfo.server.pollen.measurement.MeasurementService
 import ch.stenzel.tim.polleninfo.server.pollen.measurement.TtlCache
 import ch.stenzel.tim.polleninfo.server.pollen.pollenRoutes
+import ch.stenzel.tim.polleninfo.server.pollen.upstream.DemoPollenService
 import ch.stenzel.tim.polleninfo.server.pollen.upstream.MeteoSwissPollenService
 import ch.stenzel.tim.polleninfo.server.pollen.upstream.PollenService
 import io.ktor.client.HttpClient
@@ -21,6 +23,7 @@ import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationStopped
+import io.ktor.server.application.log
 import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
@@ -82,12 +85,9 @@ fun Application.configureAccountRouting(
 }
 
 /**
- * The production upstream wiring for readings: the live MeteoSwiss service, cached per station for
- * [MeasurementService.CACHE_TTL].
- *
- * There is no offline alternative to reach for here — the only other `PollenService` is the fake in
- * the test source set, and tests install their own [MeasurementService] rather than switching a
- * flag on this one.
+ * The upstream wiring for readings: [pollenService] (the live MeteoSwiss service unless the
+ * development demo switch picked [DemoPollenService]), cached per station for
+ * [MeasurementService.CACHE_TTL]. Tests install their own [MeasurementService] instead.
  */
 fun Application.meteoSwissMeasurementService(
     thresholds: PollenThresholds,
@@ -113,6 +113,18 @@ fun Application.meteoSwissPollenService(): PollenService {
     }
     monitor.subscribe(ApplicationStopped) { client.close() }
     return MeteoSwissPollenService(client)
+}
+
+/**
+ * Where readings and history come from: [meteoSwissPollenService], or — with
+ * [ServerConfig.demo], development only — the generated spring day of [DemoPollenService] with a
+ * startup warning. Production cannot get here with the switch set ([ServerConfig.load] refuses).
+ */
+fun Application.pollenService(config: ServerConfig, clock: Clock): PollenService {
+    if (!config.demo) return meteoSwissPollenService()
+    check(config.environment == ServerConfig.Environment.DEVELOPMENT) { "The demo pollen data is for development only" }
+    log.warn("${ServerConfig.DEMO} is set: readings and history are generated demo data, not MeteoSwiss's (development only)")
+    return DemoPollenService(clock)
 }
 
 private const val UPSTREAM_TIMEOUT_MILLIS = 15_000L

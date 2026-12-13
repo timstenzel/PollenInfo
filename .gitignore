@@ -43,7 +43,7 @@ Podfile.lock
 node_modules/
 .kotlin/
 dist/
-web/
+# (no `web/` here: the :web module, the website, is committed; its build/ is ignored below)
 
 # Desktop
 *.exe

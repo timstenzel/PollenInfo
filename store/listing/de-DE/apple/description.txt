@@ -1,0 +1,26 @@
+PollenInfo zeigt, wie viele Pollen gerade an deiner Station in der Luft sind – für sieben Pollenarten, an allen 15 Messstationen der Schweiz, in vier Sprachen. Kostenlos, ohne Werbung und ohne Tracking.
+
+DEINE STATION AUF EINEN BLICK
+Die neueste Messung deiner Station: die Gesamtbelastung, die Pollenart dahinter und eine Kachel für jede Art – Hasel, Erle, Birke, Esche, Buche, Eiche und Gräser – von «Keine» bis «Sehr hoch». Wähle deine Station aus der Liste oder tippe auf «Meinen Standort verwenden»: Die nächste Station wird auf deinem Handy bestimmt, und dein Standort verlässt es nie.
+
+ALLE STATIONEN
+Eine Karte der Schweiz mit einem farbigen Punkt für jede Station. Tippe auf einen, um die ganze Messung zu sehen.
+
+TAGEBUCH
+Halte einmal am Tag fest, wie es dir geht, und sieh deine Antworten neben der Pollenbelastung über eine Woche, einen Monat oder ein Jahr. Das Tagebuch liegt in einem kostenlosen PollenInfo-Konto und wird nur mit deiner Einwilligung gespeichert. Du kannst das Konto und alle Antworten jederzeit in der App löschen.
+
+ALARME
+Ein täglicher Bericht zur Zeit und an den Tagen deiner Wahl, oder eine Warnung, sobald eine Pollenart – zum Beispiel Birke oder Gräser – die gewählte Stufe erreicht. Alarme funktionieren ohne Konto.
+
+PRIVATSPHÄRE INKLUSIVE
+Keine Werbung, kein Tracking, keine Analyse. Messwerte und Alarme brauchen kein Konto, und dein Standort bleibt auf deinem Handy.
+
+IN DEINER SPRACHE
+Deutsch, Französisch, Italienisch und Englisch.
+
+WOHER DIE DATEN KOMMEN
+Quelle: MeteoSchweiz. Die Pollenmessungen stammen vom Bundesamt für Meteorologie und Klimatologie MeteoSchweiz. PollenInfo ist eine unabhängige App und nicht mit MeteoSchweiz verbunden. Ausserhalb der Pollensaison, wenn nichts blüht, zeigen die Stationen «Keine».
+
+PollenInfo gibt keine medizinischen Ratschläge. Bei Beschwerden wende dich bitte an deine Ärztin, deinen Arzt oder deine Apotheke.
+
+Fragen oder Ideen? Schreib an app.dev.t3s@gmail.com.

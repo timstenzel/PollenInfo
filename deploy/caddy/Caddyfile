@@ -1,9 +1,11 @@
 # The stack's front door: HTTPS with automatically obtained and renewed certificates, plain HTTP
-# redirected (the last block), and a reverse proxy to the server on the internal network.
+# redirected, a reverse proxy to the server on the internal network (the API, api.polleninfo.ch),
+# and the website (polleninfo.ch, the files of web/src/site mounted at /srv/site).
 #
 # Caddy sets X-Forwarded-For / X-Forwarded-Proto itself; with no `trusted_proxies`, whatever a client
 # sent in those headers is discarded, so the server (TRUSTED_PROXY) sees the real client address.
-# There is no `log` directive, so no access log: the server's call log covers requests.
+# There is no `log` directive, so no access log: the server's call log covers the API's requests,
+# and the website keeps no record of its visitors.
 {
 	servers {
 		timeouts {
@@ -39,4 +41,68 @@
 http://{$SITE_ADDRESS:api.polleninfo.ch} {
 	header -Server
 	redir https://{host}{uri} permanent
+}
+
+# The website: static files only, no cookies, nothing from another host (the Content-Security-Policy
+# enforces it in the browser; web/CLAUDE.md and the :web tests keep the pages to it).
+(website_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Content-Security-Policy "default-src 'self'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		-Server
+		-Via
+	}
+}
+
+{$WEB_SITE_ADDRESS:polleninfo.ch} {
+	import website_headers
+	root * /srv/site
+
+	# "/" has no page of its own: it sends the browser to its language, English when it lists none
+	# of the four first. In this order, so the first match wins.
+	@de {
+		path /
+		header_regexp Accept-Language (?i)^\s*de\b
+	}
+	@fr {
+		path /
+		header_regexp Accept-Language (?i)^\s*fr\b
+	}
+	@it {
+		path /
+		header_regexp Accept-Language (?i)^\s*it\b
+	}
+	route / {
+		header Vary Accept-Language
+		redir @de /de/ 302
+		redir @fr /fr/ 302
+		redir @it /it/ 302
+		redir * /en/ 302
+	}
+
+	file_server
+
+	# An unknown path: the English error page, with the 404 status kept.
+	handle_errors {
+		import website_headers
+		rewrite * /404.html
+		file_server
+	}
+}
+
+# The name with "www" only redirects, permanently, to the address without it.
+www.{$WEB_SITE_ADDRESS:polleninfo.ch} {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	redir https://{$WEB_SITE_ADDRESS:polleninfo.ch}{uri} permanent
+}
+
+# Plain HTTP of both names, written out like the API's (see there).
+http://{$WEB_SITE_ADDRESS:polleninfo.ch}, http://www.{$WEB_SITE_ADDRESS:polleninfo.ch} {
+	header -Server
+	redir https://{$WEB_SITE_ADDRESS:polleninfo.ch}{uri} permanent
 }

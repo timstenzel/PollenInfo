@@ -1,0 +1,1 @@
+The first release of PollenInfo: the latest pollen reading of your station, a map of all 15 Swiss stations, a diary of how you feel against the pollen levels, and daily reports and alerts – in English, German, French and Italian.
