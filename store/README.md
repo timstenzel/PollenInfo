@@ -44,8 +44,9 @@ French, Italian; English (U.S.) is the primary language).
   already in the name or subtitle are indexed anyway — don't repeat them, and never use another
   company's trademark (no "MeteoSwiss").
 - The Play title is "PollenInfo – Swiss Pollen" / "– Pollen Schweiz" / "– Pollen Suisse" /
-  "– Pollini Svizzera"; the App Store name is "PollenInfo" everywhere (the name on the phone stays
-  "PollenInfo").
+  "– Pollini Svizzera"; the App Store name is "PollenInfo" in English and Italian, "PollenInfo - Schweiz"
+  and "PollenInfo - Suisse" (plain hyphen) in German and French, as saved in App Store Connect
+  (the name on the phone stays "PollenInfo").
 - Both full descriptions carry the MeteoSwiss attribution in the app's prescribed form ("Source:
   MeteoSwiss", "Quelle: MeteoSchweiz", "Source: MétéoSuisse", "Fonte: MeteoSvizzera"), say that
   PollenInfo is independent of MeteoSwiss and that it gives no medical advice — in the website's

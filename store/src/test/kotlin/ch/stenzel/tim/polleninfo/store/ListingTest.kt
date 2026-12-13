@@ -40,9 +40,9 @@ class ListingTest {
     )
 
     @Test
-    fun `the app store name is PollenInfo in every locale`() = assertKept(
-        LOCALES.mapNotNull { locale ->
-            text(locale, "apple/name.txt").takeIf { it != "PollenInfo" }?.let { "$locale: \"$it\"" }
+    fun `the app store name is the one saved in app store connect in each language`() = assertKept(
+        APPLE_NAMES.mapNotNull { (locale, name) ->
+            text(locale, "apple/name.txt").takeIf { it != name }?.let { "$locale: \"$it\", expected \"$name\"" }
         },
     )
 
@@ -80,6 +80,17 @@ class ListingTest {
             "de-DE" to "PollenInfo – Pollen Schweiz",
             "fr-FR" to "PollenInfo – Pollen Suisse",
             "it-IT" to "PollenInfo – Pollini Svizzera",
+        )
+
+        /**
+         * The App Store name per locale, as saved in App Store Connect: German and French carry the
+         * country after a plain hyphen, since saving those localizations as "PollenInfo" failed.
+         */
+        val APPLE_NAMES = mapOf(
+            "en-US" to "PollenInfo",
+            "de-DE" to "PollenInfo - Schweiz",
+            "fr-FR" to "PollenInfo - Suisse",
+            "it-IT" to "PollenInfo",
         )
 
         /**

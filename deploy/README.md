@@ -1112,7 +1112,9 @@ done. Every text, image and answer comes from [`store/`](../store/README.md). Th
    content rights and the rest from
    [`store/forms/other-declarations.md`](../store/forms/other-declarations.md). Add the
    localizations **German**, **French** and **Italian** (language menu) with their name and subtitle
-   from `store/listing/<locale>/apple/`.
+   from `store/listing/<locale>/apple/`. If saving a localization says "The app name you entered is
+   already being used" even for a name no app could have, reload the page and save again (seen
+   with the first release: after a reload the localizations saved).
 3. **Age Rating.** *App Information* → *Age Rating* → *Edit*: every answer from
    [`store/forms/content-rating.md`](../store/forms/content-rating.md) (expected 4+); "Made for
    Kids" off ([`store/forms/target-audience.md`](../store/forms/target-audience.md)).
@@ -1127,7 +1129,9 @@ done. Every text, image and answer comes from [`store/`](../store/README.md). Th
    `store/graphics/apple/<locale>/` (`01-home.png` … `05-alarm-editor.png`) in *Product Page
    Information* → **iPhone with Dynamic Island (medium display)**, in their order, and in its
    *Header and Search Results* tab `header.png` (**Header**) and `search-results.png`
-   (**Search Results**) from the same folder. Once, for
+   (**Search Results**) from the same folder. The *App Previews and Screenshots* tab only appears
+   in a wide browser window (full screen); in a narrow one the page shows just the header and
+   search-results tab and the large-display sizes under *View All Sizes in Media Manager*. Once, for
    every localization: copyright from `other-declarations.md`. *What's New* exists only from the
    second version on (then: `release-notes.txt`). *Version Release*: **Manually release this
    version**.
