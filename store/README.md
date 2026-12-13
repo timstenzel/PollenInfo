@@ -86,9 +86,12 @@ cap.
 | `play/icon-512.png` | Play: *Main store listing* → **App icon** | 512 × 512, ≤ 1 MB |
 | `play/feature-graphic.png` | … → **Feature graphic** | 1024 × 500, no alpha |
 | `play/<locale>/01-home.png` … `05-alarm-editor.png` | … → **Phone screenshots** (per translation) | 1080 × 1920, ≤ 8 MB |
-| `apple/<locale>/01-home.png` … `05-alarm-editor.png` | App Store Connect → the version → **iPhone 6.9" Display** (per localization) | 1320 × 2868, no alpha, ≤ 8 MB |
+| `apple/<locale>/01-home.png` … `05-alarm-editor.png` | App Store Connect → the version → *Product Page Information* → **iPhone with Dynamic Island (medium display)** (per localization) | 1206 × 2622, no alpha, ≤ 8 MB |
 
-The five screens, in this order: Home, All stations, Diary, Alarms, alarm editor. The feature
+The five screens, in this order: Home, All stations, Diary, Alarms, alarm editor. The App Store
+screenshots are the 6.3-inch size: since October 2026 the medium-display slot (iPhone 6.1" and
+6.3", 1179 × 2556 or 1206 × 2622) is the one App Store Connect asks for; a 6.9-inch set
+(1320 × 2868) is offered only for the large-display slot under *View All Sizes in Media Manager*. The feature
 graphic carries no words besides "PollenInfo", so one serves every language; the App Store has no
 icon upload (it takes the build's).
 
@@ -99,7 +102,7 @@ icon upload (it takes the build's).
 - `play/icon-512` — the approved iOS icon ("App Icon" page, section "iOS", *Default*) at half size,
   square (Play rounds the corners itself).
 - Two components, `Store shot / Google Play` (1080 × 1920) and `Store shot / App Store`
-  (1320 × 2868): the Meadow background, the **Caption** (text property, Fraunces SemiBold, two
+  (1206 × 2622): the Meadow background, the **Caption** (text property, Fraunces SemiBold, two
   balanced lines) and the capture in a simple device outline (layer `Screen`, image fill).
 - One section per store and locale (`Google Play · en-US`, …, `App Store · it-IT`) with five
   instances, each named by its path (`play/en-US/01-home`, …). Captions are written in English

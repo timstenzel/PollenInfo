@@ -20,8 +20,9 @@ private const val MEGABYTE = 1024L * 1024L
 /**
  * Every image of both listings: Google Play's icon (32-bit PNG, alpha allowed, ≤ 1 MB) and feature
  * graphic (1024 × 500 without alpha), and five screenshots per locale and store — Play's 9:16 at
- * 1080 × 1920, the App Store's 6.9-inch iPhone size 1320 × 2868 without alpha. Screenshots stay
- * under 8 MB, the smaller of the two stores' caps.
+ * 1080 × 1920, the App Store's 6.3-inch iPhone size 1206 × 2622 without alpha (the size its
+ * "iPhone with Dynamic Island (medium display)" slot takes). Screenshots stay under 8 MB, the
+ * smaller of the two stores' caps.
  */
 val GRAPHICS: List<Graphic> = listOf(
     Graphic("play/icon-512.png", 512, 512, opaque = false, maxBytes = MEGABYTE),
@@ -30,7 +31,7 @@ val GRAPHICS: List<Graphic> = listOf(
     SCREENS.flatMap { screen ->
         listOf(
             Graphic("play/$locale/$screen.png", 1080, 1920, opaque = false, maxBytes = 8 * MEGABYTE),
-            Graphic("apple/$locale/$screen.png", 1320, 2868, opaque = true, maxBytes = 8 * MEGABYTE),
+            Graphic("apple/$locale/$screen.png", 1206, 2622, opaque = true, maxBytes = 8 * MEGABYTE),
         )
     }
 }
