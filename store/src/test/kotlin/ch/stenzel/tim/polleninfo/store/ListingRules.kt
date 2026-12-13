@@ -19,6 +19,12 @@ const val CONTACT_ADDRESS = "app.dev.t3s@gmail.com"
  */
 const val REVIEW_LOGIN = "app.dev.t3s+review@gmail.com"
 
+/**
+ * The local demo account the screenshot procedure logs in with (`README.md`, "Capturing the
+ * screenshots"): development only, on the reserved `.invalid` domain, so it can never reach anyone.
+ */
+const val DEMO_LOGIN = "demo@polleninfo.invalid"
+
 /** How a store counts a text's length. */
 enum class Counting { CODE_POINTS, UTF8_BYTES }
 
@@ -112,7 +118,7 @@ object ListingRules {
      */
     fun noPrivateData(store: Path): List<String> = textFiles(store).flatMap { (name, text) ->
         val addresses = EMAIL.findAll(text).map { it.value }
-            .filter { it != CONTACT_ADDRESS && it != REVIEW_LOGIN }
+            .filter { it !in setOf(CONTACT_ADDRESS, REVIEW_LOGIN, DEMO_LOGIN) }
             .map { "$name: address $it" }
         val passwords = PASSWORD_VALUE.findAll(text).map { "$name: a password value \"${it.groupValues[1]}\"" }
         (addresses + passwords).toList()

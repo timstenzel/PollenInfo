@@ -124,7 +124,7 @@ class ListingRulesTest {
     @Test
     fun `the contact address and the review login pass and any other address is reported`() {
         val store = Files.createTempDirectory("store").also { dirs.add(it) }
-        store.resolve("ok.md").writeText("Write to $CONTACT_ADDRESS. Log in as $REVIEW_LOGIN.")
+        store.resolve("ok.md").writeText("Write to $CONTACT_ADDRESS. Log in as $REVIEW_LOGIN, locally as $DEMO_LOGIN.")
         assertEquals(emptyList(), ListingRules.noPrivateData(store))
         store.resolve("bad.txt").writeText("Write to someone@example.com.")
         assertEquals(listOf("bad.txt: address someone@example.com"), ListingRules.noPrivateData(store))

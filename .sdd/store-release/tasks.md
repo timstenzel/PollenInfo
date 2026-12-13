@@ -261,25 +261,25 @@ the `:store` module.
 
 ### Implementation steps
 
-- [ ] Capture the five screens per language on the emulator and the Simulator following the procedure from task 05
-- [ ] Figma: create the "Store" page — feature graphic, Play icon from the "App Icon" page, and one frame per screenshot × language × store (caption in the app's title font over the Meadow background, the capture in a simple device outline); captions written in English and translated
-- [ ] Get the maintainer's approval of the English set, then build the other languages
-- [ ] Export everything at 1× into the store graphics folders (Play screenshots 1080×1920, App Store 1320×2868 without alpha, Play icon 512×512, feature graphic 1024×500 without alpha)
-- [ ] Add graphics tests to `:store`: every expected image exists per store and language with its exact size, and the ones that must not have alpha have none
-- [ ] Record the Figma page and export steps in `store/README.md`
+- [x] Capture the five screens per language on the emulator and the Simulator following the procedure from task 05 *(Medium_Phone_37 1080×2400 and iPhone 17 Pro Max Simulator 1320×2868 against the demo backend; kept in `captures/store-release/06/{android,ios}/<locale>/`)*
+- [x] Figma: create the "Store" page — feature graphic, Play icon from the "App Icon" page, and one frame per screenshot × language × store (caption in the app's title font over the Meadow background, the capture in a simple device outline); captions written in English and translated
+- [x] Get the maintainer's approval of the English set, then build the other languages
+- [x] Export everything at 1× into the store graphics folders (Play screenshots 1080×1920, App Store 1320×2868 without alpha, Play icon 512×512, feature graphic 1024×500 without alpha)
+- [x] Add graphics tests to `:store`: every expected image exists per store and language with its exact size, and the ones that must not have alpha have none
+- [x] Record the Figma page and export steps in `store/README.md`
 
 ### Acceptance criteria
 
-- [ ] A wrongly sized image and an App Store screenshot with alpha each fail `:store:check`
-- [ ] 40 screenshots exist (5 screens × 4 languages × 2 stores), plus the Play icon and the feature graphic
-- [ ] In every screenshot the caption and the app screen are in the same language; every Home screenshot shows birch or grasses High or Very high
-- [ ] The maintainer approved the English set in Figma (recorded)
+- [x] A wrongly sized image and an App Store screenshot with alpha each fail `:store:check` *(swapped in an App Store-sized file as `play/en-US/01-home.png` and the RGBA iPhone capture as `apple/en-US/01-home.png`: `:store:check` exit 1 with "play/en-US/01-home.png: 1320×2868, expected 1080×1920" and "apple/en-US/01-home.png: has an alpha channel"; restored, exit 0; plus `GraphicsRulesTest`, 6 tests, both sides of each boundary)*
+- [x] 40 screenshots exist (5 screens × 4 languages × 2 stores), plus the Play icon and the feature graphic *(`GraphicsTest` passes: 42 files, exact sizes)*
+- [x] In every screenshot the caption and the app screen are in the same language; every Home screenshot shows birch or grasses High or Very high *(OCR of all 40 exports: each file's screen heading matches its locale and screen, 0 mismatches; each caption read in that language; all eight Homes "Very high" driven by birch)*
+- [x] The maintainer approved the English set in Figma (recorded) *(approved by the maintainer on 2026-12-13: Store page, sections "Google Play · en-US" and "App Store · en-US", captions "Pollen right now, / at your station", "All 15 Swiss stations / at a glance", "See how pollen affects / how you feel", "Daily reports / and pollen alerts", "Alerts for the pollen / you react to")*
 
 ### Quality gates
 
-- [ ] `./gradlew :store:check` passes
-- [ ] No Kotlin compiler warning
-- [ ] All images are PNG; no screenshot exceeds 8 MB and the Play icon does not exceed 1 MB
+- [x] `./gradlew :store:check` passes *(27 tests, 0 failures)*
+- [x] No Kotlin compiler warning *(`:store` compiles its tests with allWarningsAsErrors)*
+- [x] All images are PNG; no screenshot exceeds 8 MB and the Play icon does not exceed 1 MB *(42 PNG files, the largest 1.15 MB, Play icon 158 KB)*
 
 ## Task [07-publishing-runbook]
 

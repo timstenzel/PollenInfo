@@ -9,7 +9,8 @@ declares the same, and `./gradlew :store:check` (CI gate `store-check`,
 reject.
 
 The module is Kotlin/JVM with **no main code**: only the tests in `src/test/kotlin` that check the
-content.
+content, and one build task that prepares exported graphics (`flattenGraphics`, see
+[Store graphics](#store-graphics)).
 
 ## Listing texts
 
@@ -48,7 +49,8 @@ French, Italian; English (U.S.) is the primary language).
   PollenInfo is independent of MeteoSwiss and that it gives no medical advice — in the website's
   words, so the three places say the same.
 - No password anywhere in the module, and no email address except the contact
-  `app.dev.t3s@gmail.com` and the review account's login.
+  `app.dev.t3s@gmail.com`, the review account's login and the local demo account
+  (`demo@polleninfo.invalid`, development only).
 
 **Wording:** as the app and the website — German "du" and "ss" (never "ß"), French "vous" with a
 narrow no-break space (U+202F) before `:` `;` `?` `!` and inside « », Italian "Lei". Quote the app's
@@ -70,6 +72,51 @@ privacy-policy section it rests on. When the app's data changes, the privacy pol
 | [`health-declaration.md`](forms/health-declaration.md) | Play: *App content* → **Health apps** |
 | [`app-access.md`](forms/app-access.md) | Play: *App content* → **App access**; App Store: the version → **App Review Information** (sign-in) |
 | [`other-declarations.md`](forms/other-declarations.md) | Play: privacy policy, ads, advertising ID, government, financial features, news, category, contact; App Store: categories, content rights, support and marketing URLs, copyright |
+
+## Store graphics
+
+`graphics/` — every image both consoles ask for, checked by `GraphicsTest` (rules shown to bite by
+`GraphicsRulesTest`): exactly this pixel size, PNG, no alpha channel where marked, within the size
+cap.
+
+| File | Console field | Size |
+| --- | --- | --- |
+| `play/icon-512.png` | Play: *Main store listing* → **App icon** | 512 × 512, ≤ 1 MB |
+| `play/feature-graphic.png` | … → **Feature graphic** | 1024 × 500, no alpha |
+| `play/<locale>/01-home.png` … `05-alarm-editor.png` | … → **Phone screenshots** (per translation) | 1080 × 1920, ≤ 8 MB |
+| `apple/<locale>/01-home.png` … `05-alarm-editor.png` | App Store Connect → the version → **iPhone 6.9" Display** (per localization) | 1320 × 2868, no alpha, ≤ 8 MB |
+
+The five screens, in this order: Home, All stations, Diary, Alarms, alarm editor. The feature
+graphic carries no words besides "PollenInfo", so one serves every language; the App Store has no
+icon upload (it takes the build's).
+
+**Source:** the [Figma redesign file](https://www.figma.com/design/naeELzkiFSdMuXsnmZVKnW), page
+**Store**:
+
+- `play/feature-graphic` — the app icon and the wordmark in Fraunces on the Meadow background.
+- `play/icon-512` — the approved iOS icon ("App Icon" page, section "iOS", *Default*) at half size,
+  square (Play rounds the corners itself).
+- Two components, `Store shot / Google Play` (1080 × 1920) and `Store shot / App Store`
+  (1320 × 2868): the Meadow background, the **Caption** (text property, Fraunces SemiBold, two
+  balanced lines) and the capture in a simple device outline (layer `Screen`, image fill).
+- One section per store and locale (`Google Play · en-US`, …, `App Store · it-IT`) with five
+  instances, each named by its path (`play/en-US/01-home`, …). Captions are written in English
+  first and translated with the app's wording (German "du", French "vous" with U+202F before
+  `?` `!` `:` `;`, Italian "Lei").
+
+**After a new capture:** select the instance's `Screen` layer and replace its image fill (Fill →
+image → *Choose image*, mode **Fill**).
+
+**Export:**
+
+1. On the Store page select `play/feature-graphic`, `play/icon-512` and all 40 screenshot
+   instances; each has an export setting PNG at 1×. *Export* writes them into folders by their
+   layer names (`play/en-US/01-home.png`, …) — export into `store/graphics/`.
+2. `./gradlew :store:flattenGraphics` — Figma writes every PNG with an alpha channel, which the
+   App Store screenshots and the feature graphic must not have; the task rewrites those as RGB
+   (the pixels stay the same) and changes nothing on a second run.
+3. `./gradlew :store:check` — fails on a missing image, a wrong size, a leftover alpha channel or
+   a file over its cap.
 
 ## Review and testing
 
@@ -116,22 +163,33 @@ mode**, and System UI demo mode for a clean status bar:
 ```sh
 adb shell settings put global sysui_demo_allowed 1
 adb shell am broadcast -a com.android.systemui.demo -e command enter
-adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941
+adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm $(date +%H%M)
 adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
-adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile show -e level 4 -e datatype none
+adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile hide
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
 adb exec-out screencap -p > home-en.png                     # one per screen and language
 adb shell am broadcast -a com.android.systemui.demo -e command exit
 ```
 
-On an Android 17 emulator, grant local-network access after installing (`README.md`, "Run the
-Android app").
+The clock shows the current time, so it fits Home's "Data from …" (a fixed 9:41 would read before
+the reading's hour). Demo mode hides new notification icons but not those already in the status
+bar: clear them first (pull down the shade → *Clear all*). On an Android 17 emulator, grant
+local-network access after installing (`README.md`, "Run the Android app").
 
 **3. iPhone** — Simulator of a 6.9-inch iPhone (iPhone 17 Pro Max class, 1320 × 2868), Debug
-configuration (talks to `http://localhost:8080`), **light mode**, status bar overridden:
+configuration (talks to `http://localhost:8080`), **light mode**, status bar overridden. If your
+`iosApp/Config/Local.xcconfig` points Debug at your Mac's network address (for a real iPhone), the
+Simulator cannot reach the backend that way — override the address on the build line instead of
+editing the file. Build **signed** (Xcode's local signing applies the push entitlement on the
+Simulator): an unsigned build (`CODE_SIGNING_ALLOWED=NO`) gets no push address, cannot register the
+install, and Alarms shows "could not be loaded".
 
 ```sh
-xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100 \
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
+    -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' -derivedDataPath build/ios-capture \
+    -allowProvisioningUpdates 'API_BASE_URL=http:/$()/localhost:8080' build
+xcrun simctl install booted build/ios-capture/Build/Products/Debug-iphonesimulator/PollenInfo.app
+xcrun simctl status_bar booted override --time "$(date +%H:%M)" --batteryState charged --batteryLevel 100 \
     --cellularMode active --cellularBars 4 --wifiBars 3 --dataNetwork wifi
 xcrun simctl ui booted appearance light
 xcrun simctl io booted screenshot home-en.png                # one per screen and language
@@ -143,10 +201,15 @@ Settings (not the phone's), and go through all five before switching:
 
 1. **Home** — default station Zürich (or Bern): the gauge on High or Very high, the tiles below.
 2. **All stations** — the map with its coloured dots (let the list finish filling in).
-3. **Diary** — logged in as the demo account, range **Year**, station as on Home.
+3. **Diary** — logged in as the demo account, range **Year**, station as on Home, only **birch**
+   and **grasses** ticked (all seven make the year chart unreadable). The app keeps that choice
+   across language switches: set it once, then check it before each capture.
 4. **Alarms** — three alarms, created once in the app (they belong to the install, not the
-   account), e.g. a daily report at 07:30 Mon–Fri for Zürich, a threshold alert for birch and
-   grasses from High at Zürich, and a daily report at 18:00 for Bern.
-5. **Alarm editor** — one of the three opened, e.g. the threshold alert.
+   account): a daily report for Zürich Mon–Fri (Sat and Sun unticked), a threshold alert for birch
+   and grasses from High at Zürich, and a daily report for Bern sent only from Moderate.
+5. **Alarm editor** — the threshold alert opened.
+
+Name each file as in `graphics/` (`01-home.png` … `05-alarm-editor.png`), one folder per platform
+and locale; they go into the Figma frames, not into the repository.
 
 Push notifications are not captured; the alarm editor stands in for them.
