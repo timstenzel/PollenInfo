@@ -33,11 +33,12 @@ base_sha="$(git_ rev-parse HEAD)"
 
 # Prints what changed-components.sh prints for the given components (comma-separated, or "none").
 expected_output() {
-  local server=false android=false ios=false
+  local server=false android=false ios=false web=false
   case ",$1," in *,server,*) server=true ;; esac
   case ",$1," in *,android,*) android=true ;; esac
   case ",$1," in *,ios,*) ios=true ;; esac
-  printf 'server=%s\nandroid=%s\nios=%s\n' "$server" "$android" "$ios"
+  case ",$1," in *,web,*) web=true ;; esac
+  printf 'server=%s\nandroid=%s\nios=%s\nweb=%s\n' "$server" "$android" "$ios" "$web"
 }
 
 cases=0
@@ -79,31 +80,40 @@ changed android .github/workflows/android.yml
 changed ios iosApp/iosApp/iOSApp.swift
 changed ios iosApp/iosApp.xcodeproj/project.pbxproj
 changed ios .github/workflows/ios.yml
+changed web web/src/site/en/index.html
+changed web web/src/test/kotlin/SiteTest.kt
+changed web web/build.gradle.kts
+changed web .github/workflows/web.yml
 changed android,ios composeApp/src/commonMain/kotlin/App.kt
-changed android,ios theme/build.gradle.kts
-changed server,android,ios gradle/libs.versions.toml
-changed server,android,ios build.gradle.kts
-changed server,android,ios settings.gradle.kts
-changed server,android,ios gradle.properties
-changed server,android,ios gradlew
-changed server,android,ios gradlew.bat
-changed server,android,ios buildSrc/src/main/kotlin/Plugin.kt
-changed server,android,ios .github/actions/setup-jvm/action.yml
-changed server,android,ios .github/scripts/changed-components.sh
+changed android,ios,web theme/build.gradle.kts
+changed android,ios,web theme/src/commonMain/composeResources/font/fraunces_semibold.ttf
+changed server,android,ios,web gradle/libs.versions.toml
+changed server,android,ios,web build.gradle.kts
+changed server,android,ios,web settings.gradle.kts
+changed server,android,ios,web gradle.properties
+changed server,android,ios,web gradlew
+changed server,android,ios,web gradlew.bat
+changed server,android,ios,web buildSrc/src/main/kotlin/Plugin.kt
+changed server,android,ios,web .github/actions/setup-jvm/action.yml
+changed server,android,ios,web .github/scripts/changed-components.sh
 
 # Documentation and unmapped files run no gate.
 changed none README.md
 changed none .sdd/x/requirements.md
 changed none .github/dependabot.yml
 changed none CLAUDE.md deploy.md docs/ios.md
+changed none web/CLAUDE.md
 
 # A mixed change runs the union of its components.
 changed server,android server/src/main/kotlin/Main.kt androidApp/src/main/AndroidManifest.xml
 changed server,ios README.md deploy/README.md iosApp/Config/Base.xcconfig
+# The Caddyfile's website block is part of the stack: a server change, not a web one.
+changed server deploy/caddy/Caddyfile
+changed server,web deploy/deploy.sh web/src/site/de/index.html
 
 # No usable base: everything changed.
-check "all-zero base" 0000000000000000000000000000000000000000 server,android,ios
-check "empty base" "" server,android,ios
-check "unresolvable base" 1234567890abcdef1234567890abcdef12345678 server,android,ios
+check "all-zero base" 0000000000000000000000000000000000000000 server,android,ios,web
+check "empty base" "" server,android,ios,web
+check "unresolvable base" 1234567890abcdef1234567890abcdef12345678 server,android,ios,web
 
 echo "All $cases cases passed."

@@ -30,8 +30,11 @@ paths:
   `composeApp/CLAUDE.md` and `.claude/rules/push-and-crash.md`). iOS gate: `.github/workflows/ios.yml`
   (`ios-tests`, when `iosApp/`, shared app code or shared build files change: `macos-26` with
   Xcode 26.6 pinned via `xcode-select`, `:composeApp:iosSimulatorArm64Test`, unsigned Debug and
-  Release Simulator `xcodebuild`s; raise runner and Xcode together, see `deploy/README.md`).
-  Required checks: `Test, build and scan`, `android-tests`, `ios-tests`. Android release: job `Android release` on a push to `main` that changed the
+  Release Simulator `xcodebuild`s; raise runner and Xcode together, see `deploy/README.md`). Web
+  gate: `.github/workflows/web.yml` (`web-check`: `./gradlew :web:check`, when `web/`, `theme/` —
+  the site's fonts are `:theme`'s — or shared build files change; publishes nothing, the site goes
+  live with `deploy/deploy.sh`). Required checks: `Test, build and scan`, `android-tests`,
+  `ios-tests`, `web-check`. Android release: job `Android release` on a push to `main` that changed the
   app (environment `android-release`, the only job with `contents: write`): signed APK and bundle,
   mapping uploaded, GitHub prerelease `android-v<versionName>-<versionCode>`. Shared setup in
   `.github/actions/setup-jvm`; every action pinned by commit SHA. Rules in `deploy/README.md`.

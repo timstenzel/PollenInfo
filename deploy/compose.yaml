@@ -1,4 +1,5 @@
-# The production stack: Caddy (HTTPS, the only published ports), the server and PostgreSQL.
+# The production stack: Caddy (HTTPS, the only published ports; it also serves the website), the
+# server and PostgreSQL.
 #
 #   On the server:  /opt/polleninfo/deploy/  with .env (SERVER_TAG) — see deploy/README.md
 #   Locally:        with compose.local.yaml  — see "Try the production stack locally"
@@ -24,8 +25,10 @@ services:
     image: caddy:2.11.9
     mem_limit: 128m
     environment:
-      # The site Caddy serves and obtains a certificate for; compose.local.yaml sets localhost.
+      # The API's address Caddy serves and obtains a certificate for; compose.local.yaml sets localhost.
       SITE_ADDRESS: ${SITE_ADDRESS:-api.polleninfo.ch}
+      # The website's address, served with and without "www"; compose.local.yaml sets a local name.
+      WEB_SITE_ADDRESS: ${WEB_SITE_ADDRESS:-polleninfo.ch}
     ports:
       # The only published ports of the stack. Nothing else may ever publish one.
       - "80:80"
@@ -33,6 +36,8 @@ services:
       - "443:443/udp"
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # The website's files (web/src/site), copied here by deploy.sh; read-only for Caddy.
+      - ./site:/srv/site:ro
       - caddy_data:/data
       - caddy_config:/config
     networks:

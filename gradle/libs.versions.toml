@@ -43,6 +43,8 @@ bouncycastle = "1.86"
 angusMail = "2.0.5"
 # Built for slf4j 2.0, which is what Ktor brings.
 logback = "1.6.5"
+# The website's checks (:web tests) parse its pages.
+jsoup = "1.24.1"
 
 [libraries]
 # Ktor Client
@@ -143,6 +145,7 @@ kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-t
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 ktor-server-test-host = { module = "io.ktor:ktor-server-test-host", version.ref = "ktor" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql", version.ref = "testcontainers" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

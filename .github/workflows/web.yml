@@ -1,0 +1,67 @@
+# The website's gate: the checks of web/src/site (:web's tests — same pages in every language, links
+# and assets resolve, no script, only allowed hosts, store badges, fonts equal to :theme's). Nothing
+# is built or published; deploy/deploy.sh copies the site to production.
+#
+# Triggered by every pull request into develop or main and every push to main, with no path filter,
+# so its gate always reports and can be a required check. The `changes` job first runs the
+# self-test of .github/scripts/changed-components.sh (the one path -> component mapping, shared
+# with the other workflows), then asks it whether the website changed; when it did not, the gate is
+# skipped, which GitHub counts as passed. See deploy/README.md.
+name: Web
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [main]
+
+# Least privilege: every job reads the repository and nothing more.
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      web: ${{ steps.detect.outputs.web }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A broken mapping must fail every pipeline, not silently skip a gate.
+      - name: Test the change detection
+        run: .github/scripts/changed-components-test.sh
+
+      # Pull request: everything since its base; push to main: everything since the previous tip.
+      - name: Detect the changed components
+        id: detect
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: .github/scripts/changed-components.sh "$BASE" HEAD
+
+  web-check:
+    name: web-check
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK and Gradle
+        uses: ./.github/actions/setup-jvm
+
+      - name: Check the website
+        run: ./gradlew :web:check

@@ -11,29 +11,29 @@ every internal link to resolve, so the footer links them only then).
 
 ### Implementation steps
 
-- [ ] Create the `:web` Kotlin/JVM module (included in settings, JDK 21 toolchain, warnings as errors, no main code) with the site folder: four language folders each with a landing page, the shared stylesheet in the Meadow palette (light and dark, colours from `:theme`), the self-hosted font copies from `:theme` with their licence, the app icon, the official store badges per language, a root fallback page and a 404 page
-- [ ] Write the landing page content in English, German, French and Italian (what the app does, the five features in a sentence each, MeteoSwiss attribution with each language's prescribed wording, no medical advice, store badges "Coming soon", language switch, Impressum footer with name and contact address)
-- [ ] Add the site tests with jsoup (new catalog entry): same pages per language, internal links and assets resolve, no script or inline handlers or style attributes, absolute hosts on the allow-list and `mailto:` only to the contact address, `lang`/title/description/hreflang alternates/language switch on every page, internal links of a language page stay in that language, badge states equal across languages and a live badge only to the official URL, fonts byte-identical to `:theme`'s; boundaries from both sides
-- [ ] Serve it: a second Caddy site block for the website address (env with default `polleninfo.ch`, a local value in the local stack) with file server, the API's security headers plus the Content-Security-Policy, no `log` directive, 404 handling, the `Accept-Language` redirect on `/` with English fallback and `Vary`, `www` → apex permanent redirect, written-out HTTP → HTTPS; compose mounts the site read-only into Caddy
-- [ ] Extend `deploy.sh` to copy the site folder (covered by its clean-checkout check, removing deleted files remotely) and to check the website's English landing page after the API health check
-- [ ] Extend `DeployFilesTest`: site mounted read-only, website block carries the CSP and no `log` directive, `deploy.sh` packs the site, still only Caddy publishes ports
-- [ ] CI: `web` component in `changed-components.sh` (web folder and its workflow; shared Gradle/CI paths also trigger it) with cases in its test script, and a `web.yml` workflow running `:web:check` like the other workflows
-- [ ] Docs: `web/CLAUDE.md` (module rules), root `CLAUDE.md` (module, command, rules table), `README.md` (modules table, architecture: Caddy serves the website), `deploy/README.md` (DNS records for apex and `www`, "The website": serving and deploying, a website-only deploy with the current sha; the "CI" section gains `web.yml`), `.claude/rules/build-and-ci.md` (the new workflow)
+- [x] Create the `:web` Kotlin/JVM module (included in settings, JDK 21 toolchain, warnings as errors, no main code) with the site folder: four language folders each with a landing page, the shared stylesheet in the Meadow palette (light and dark, colours from `:theme`), the self-hosted font copies from `:theme` with their licence, the app icon, the official store badges per language, a root fallback page and a 404 page
+- [x] Write the landing page content in English, German, French and Italian (what the app does, the five features in a sentence each, MeteoSwiss attribution with each language's prescribed wording, no medical advice, store badges "Coming soon", language switch, Impressum footer with name and contact address)
+- [x] Add the site tests with jsoup (new catalog entry): same pages per language, internal links and assets resolve, no script or inline handlers or style attributes, absolute hosts on the allow-list and `mailto:` only to the contact address, `lang`/title/description/hreflang alternates/language switch on every page, internal links of a language page stay in that language, badge states equal across languages and a live badge only to the official URL, fonts byte-identical to `:theme`'s; boundaries from both sides
+- [x] Serve it: a second Caddy site block for the website address (env with default `polleninfo.ch`, a local value in the local stack) with file server, the API's security headers plus the Content-Security-Policy, no `log` directive, 404 handling, the `Accept-Language` redirect on `/` with English fallback and `Vary`, `www` → apex permanent redirect, written-out HTTP → HTTPS; compose mounts the site read-only into Caddy
+- [x] Extend `deploy.sh` to copy the site folder (covered by its clean-checkout check, removing deleted files remotely) and to check the website's English landing page after the API health check
+- [x] Extend `DeployFilesTest`: site mounted read-only, website block carries the CSP and no `log` directive, `deploy.sh` packs the site, still only Caddy publishes ports
+- [x] CI: `web` component in `changed-components.sh` (web folder and its workflow; shared Gradle/CI paths also trigger it) with cases in its test script, and a `web.yml` workflow running `:web:check` like the other workflows
+- [x] Docs: `web/CLAUDE.md` (module rules), root `CLAUDE.md` (module, command, rules table), `README.md` (modules table, architecture: Caddy serves the website), `deploy/README.md` (DNS records for apex and `www`, "The website": serving and deploying, a website-only deploy with the current sha; the "CI" section gains `web.yml`), `.claude/rules/build-and-ci.md` (the new workflow)
 
 ### Acceptance criteria
 
-- [ ] Each site rule has a test that fails on a deliberately broken input: a page missing in one language, a dangling link, a foreign host, a script tag, a mismatched badge state, a language page linking into another language
-- [ ] On the local production stack, `/` redirects to `/de/`, `/fr/`, `/it/` or `/en/` by `Accept-Language` and to `/en/` for `es`; `www` and plain HTTP end on the HTTPS apex; an unknown path answers 404 with the 404 page
-- [ ] On the local stack the website's responses carry the Content-Security-Policy and the security headers, no `Server`/`Via` header and no `Set-Cookie`; the API's `/health` and a pollen request answer as before
-- [ ] Screenshots of the landing page at 360 px width in all four languages show no horizontal scroll; with `prefers-color-scheme: dark` the dark palette applies; both badges are non-links in the "Coming soon" state
-- [ ] A change touching only `web/` sets `web=true` and every other component `false` in `changed-components.sh` (pinned in its test script)
+- [x] Each site rule has a test that fails on a deliberately broken input: a page missing in one language, a dangling link, a foreign host, a script tag, a mismatched badge state, a language page linking into another language
+- [x] On the local production stack, `/` redirects to `/de/`, `/fr/`, `/it/` or `/en/` by `Accept-Language` and to `/en/` for `es`; `www` and plain HTTP end on the HTTPS apex; an unknown path answers 404 with the 404 page
+- [x] On the local stack the website's responses carry the Content-Security-Policy and the security headers, no `Server`/`Via` header and no `Set-Cookie`; the API's `/health` and a pollen request answer as before
+- [x] Screenshots of the landing page at 360 px width in all four languages show no horizontal scroll; with `prefers-color-scheme: dark` the dark palette applies; both badges are non-links in the "Coming soon" state
+- [x] A change touching only `web/` sets `web=true` and every other component `false` in `changed-components.sh` (pinned in its test script)
 
 ### Quality gates
 
-- [ ] `./gradlew :web:check :server:test` pass (server tests with Docker)
-- [ ] No Kotlin compiler warning and no new Gradle deprecation
-- [ ] `bash .github/scripts/changed-components-test.sh` passes; `shellcheck` clean on the changed scripts
-- [ ] `git diff` contains no secret, no private address and no personal identifier besides the published contact
+- [x] `./gradlew :web:check :server:test` pass (server tests with Docker)
+- [x] No Kotlin compiler warning and no new Gradle deprecation
+- [x] `bash .github/scripts/changed-components-test.sh` passes; `shellcheck` clean on the changed scripts
+- [x] `git diff` contains no secret, no private address and no personal identifier besides the published contact
 
 ## Task [02-privacy-and-account-pages-live]
 

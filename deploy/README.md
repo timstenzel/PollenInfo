@@ -45,7 +45,7 @@ What the image is:
 
 | Service | Image | Published ports | Memory | Notes |
 | --- | --- | --- | --- | --- |
-| `caddy` | `caddy:2.11.7` | `80`, `443/tcp`, `443/udp` | 128 MB | HTTPS for `SITE_ADDRESS` (default `api.polleninfo.ch`), certificates obtained and renewed automatically |
+| `caddy` | `caddy:2.11.9` | `80`, `443/tcp`, `443/udp` | 128 MB | HTTPS for `SITE_ADDRESS` (the API, default `api.polleninfo.ch`) and `WEB_SITE_ADDRESS` (the website, default `polleninfo.ch`, plus `www.`), certificates obtained and renewed automatically; the website's files mounted read-only from `./site` |
 | `server` | `ghcr.io/timstenzel/polleninfo-server:${SERVER_TAG}` | none | 700 MB | Read-only root, `/tmp` a tmpfs, the image's uid 10001, `POLLENINFO_ENV=production`, reset emails through `smtp-relay.brevo.com:587` |
 | `postgres` | `postgres:19.0` (= `TestPostgres.IMAGE`) | none | 512 MB | Volume `pgdata`, `shared_buffers` 128 MB, `max_connections` 20, SCRAM only |
 
@@ -61,7 +61,8 @@ What the image is:
   `Referrer-Policy: no-referrer`; no `Server` or `Via` header; bodies over 16 KB refused; header,
   body, write and idle timeouts; no access log (the server's call log covers requests); plain HTTP
   redirected to HTTPS. Caddy sets `X-Forwarded-For` itself and drops what a client sent, which is
-  why the server may trust it (`TRUSTED_PROXY`, `true` in production).
+  why the server may trust it (`TRUSTED_PROXY`, `true` in production). The website's blocks are
+  described in "The website" below; the API's block does not change for them.
 - **Stopping** (`docker compose stop`, a deploy) sends `SIGTERM`: Netty refuses new requests and
   gives running ones 2 s (at most 5 s), then the alarm scheduler lets a running tick finish (at
   most 45 s, `TICK_STOP_TIMEOUT`) and logs "Alarm scheduler: the running tick finished, stopped",
@@ -172,6 +173,15 @@ logs in as `tim` (key only); the stack lives in `/opt/polleninfo/deploy`, its se
 | --- | --- | --- | --- |
 | `api.polleninfo.ch` | `A` | `179.237.126.96` | 300 |
 | `api.polleninfo.ch` | `AAAA` | `2001:1600:18:20b::24c` | 300 |
+| `polleninfo.ch` | `A` | `179.237.126.96` | 300 |
+| `polleninfo.ch` | `AAAA` | `2001:1600:18:20b::24c` | 300 |
+| `www.polleninfo.ch` | `A` | `179.237.126.96` | 300 |
+| `www.polleninfo.ch` | `AAAA` | `2001:1600:18:20b::24c` | 300 |
+
+The website's four records (see "The website" below) **replace** any `A`/`AAAA` record the apex
+`polleninfo.ch` has at Hostpoint (its own hosting); `www` gets records of its own, which win over the
+wildcard. Every other record of the apex stays — in particular Brevo's verification and SPF `TXT`
+records and any `MX` ("Brevo setup").
 
 Add the `AAAA` record only while the server really answers on that address
 (`ip -6 addr show scope global` lists it, and the firewall below admits IPv6): clients prefer IPv6,
@@ -183,10 +193,16 @@ Encrypt for a certificate as soon as it starts; validation against the old addre
 repeated failures are rate-limited for hours:
 
 ```sh
-for ns in ns.hostpoint.ch ns2.hostpoint.ch ns3.hostpoint.ch 1.1.1.1; do
-  echo "$ns: $(dig @$ns +short A api.polleninfo.ch) $(dig @$ns +short AAAA api.polleninfo.ch)"
+for name in api.polleninfo.ch polleninfo.ch www.polleninfo.ch; do
+  for ns in ns.hostpoint.ch ns2.hostpoint.ch ns3.hostpoint.ch 1.1.1.1; do
+    echo "$name @ $ns: $(dig @$ns +short A $name) $(dig @$ns +short AAAA $name)"
+  done
 done
 ```
+
+The same holds for the website: **set its records and wait for them before the first deploy of a
+Caddyfile with the website's blocks** — Caddy asks for the website's certificates at its next start,
+whatever was deployed.
 
 ### Infomaniak's firewall
 
@@ -314,9 +330,11 @@ deploy/deploy.sh <sha>
 ```
 
 It copies `compose.yaml`, `caddy/`, `postgres/`, `install-secrets.sh` and `.env.example` to
-`/opt/polleninfo/deploy`, sets `SERVER_TAG` in `.env` there (created from `.env.example` the first
+`/opt/polleninfo/deploy` and the website (`web/src/site`) to `/opt/polleninfo/deploy/site` (see
+"The website" below), sets `SERVER_TAG` in `.env` there (created from `.env.example` the first
 time), runs `docker compose pull server && docker compose up -d --wait`, waits up to a minute for
-`/health` and prints the tag it replaced. **Rollback is the same command with that tag** — mind that
+`/health`, checks that `https://polleninfo.ch/en/` answers (`POLLENINFO_WEB_URL` overrides) and
+prints the tag it replaced. Uncommitted changes in `deploy/` or `web/src/site/` stop it first. **Rollback is the same command with that tag** — mind that
 it also copies this checkout's stack files, so roll those back in git first if they changed. Only the
 server is replaced; Postgres and Caddy are recreated only when their entry in `compose.yaml`
 changes — **a new major Postgres version needs "Upgrading Postgres to a new major version" below
@@ -327,6 +345,40 @@ overrides the login (default `tim@api.polleninfo.ch`).
 
 After a reboot (unattended upgrades, or `sudo reboot`) Docker starts on boot and every service is
 `restart: unless-stopped`, so the API comes back without anything to do.
+
+### The website
+
+`https://polleninfo.ch` is the website: the static files of `web/src/site` (rules in
+`web/CLAUDE.md`), served by the same Caddy as the API from its second site block
+(`{$WEB_SITE_ADDRESS:polleninfo.ch}`), mounted read-only at `/srv/site`.
+
+- **Headers:** the API's (`Strict-Transport-Security` with `includeSubDomains`, `nosniff`,
+  `Referrer-Policy: no-referrer`, no `Server`/`Via`) plus a `Content-Security-Policy` that allows
+  only this site's own stylesheet, fonts and images and no script at all, also on error pages.
+  `includeSubDomains` on the apex means a browser that visited the website reaches **every**
+  `*.polleninfo.ch` name only over HTTPS for a year — fine while every name in use (`api`, the
+  website) has a certificate; mind it before pointing a new name at something without one.
+- **No cookies, no access log, no script:** Caddy sets no cookie and has no `log` directive; the
+  pages are plain HTML and CSS (checked by `:web:check`).
+- **`/`** redirects (`302`, `Vary: Accept-Language`) to `/de/`, `/fr/`, `/it/` or `/en/` by the
+  first language the browser lists, `/en/` when that is none of the four. An unknown path answers
+  `404` with `404.html`.
+- **`www.polleninfo.ch`** redirects permanently to `https://polleninfo.ch` (same path), and plain
+  HTTP of both names to HTTPS, written out like the API's.
+- **DNS:** the apex and `www` records in "DNS at Hostpoint" above — set and propagated before the
+  first deploy of this Caddyfile.
+
+**Deploying the website:** `deploy/deploy.sh` copies `web/src/site` with every deploy, replacing the
+remote `site/`'s content (Caddy's mount holds on to the folder itself), so a deleted page
+disappears. A website-only change goes live with the tag that is running already:
+
+```sh
+ssh tim@api.polleninfo.ch 'sed -n s/^SERVER_TAG=//p /opt/polleninfo/deploy/.env'   # the running tag
+deploy/deploy.sh <that tag>
+```
+
+The server is not restarted (its image did not change). Files are read on each request, so no
+Caddy restart is needed for pages — only for a changed `caddy/Caddyfile`, as above.
 
 ### Backups
 
@@ -462,8 +514,10 @@ that never leaves the machine.
 
 ## Try the production stack locally
 
-The same `compose.yaml`, with `compose.local.yaml` on top: Caddy serves `localhost` with a
-certificate from its own local CA, and the server runs the image built from this checkout. It runs
+The same `compose.yaml`, with `compose.local.yaml` on top: Caddy serves the API as `localhost` and
+the website as `polleninfo.localhost` (redirecting `www.polleninfo.localhost`), with certificates
+from its own local CA, and the server runs the image built from this checkout. The website is
+mounted from `web/src/site` directly, so an edited page shows on the next request. It runs
 in production mode, so it needs a full set of secrets, written to the git-ignored
 `deploy/local-secrets/`. Without a real Firebase key, `--fake-fcm-key` writes a well-formed one with
 a throw-away RSA key: the server starts, and every push fails and is logged. `--fake-smtp-key`
@@ -491,6 +545,16 @@ docker compose -f deploy/compose.yaml -f deploy/compose.local.yaml \
   cp caddy:/data/caddy/pki/authorities/local/root.crt /tmp/polleninfo-local-ca.crt
 curl -i --cacert /tmp/polleninfo-local-ca.crt https://localhost/health   # OK, with the headers above
 curl -i http://localhost/health                                         # 301 to https://localhost/health
+
+# The website (curl resolves *.localhost to this machine).
+curl -i --cacert /tmp/polleninfo-local-ca.crt -H 'Accept-Language: fr-CH,fr' \
+  https://polleninfo.localhost/                                         # 302 to /fr/, Vary: Accept-Language
+curl -I --cacert /tmp/polleninfo-local-ca.crt https://polleninfo.localhost/en/
+                                                                        # 200, Content-Security-Policy, no Server
+curl -I --cacert /tmp/polleninfo-local-ca.crt https://www.polleninfo.localhost/de/
+                                                                        # 301 to https://polleninfo.localhost/de/
+curl -I --cacert /tmp/polleninfo-local-ca.crt https://polleninfo.localhost/nothing
+                                                                        # 404, the error page
 ```
 
 Things worth checking there:
@@ -533,10 +597,10 @@ are merged from `develop` into `main` with a merge commit, nothing else lands on
    - Block force pushes: on.
    - Require a pull request before merging: on, **0** required approvals; allowed merge methods:
      **Squash** only.
-   - Require status checks to pass: on, with the checks `Test, build and scan`, `android-tests` and
-     `ios-tests`; "Require branches to be up to date before merging": **off**.
+   - Require status checks to pass: on, with the checks `Test, build and scan`, `android-tests`,
+     `ios-tests` and `web-check`; "Require branches to be up to date before merging": **off**.
 3. **Ruleset `main`** (target branch `main`): the same as `develop` — deletions restricted, force
-   pushes blocked, pull request required with 0 approvals, the same three required checks, branches
+   pushes blocked, pull request required with 0 approvals, the same four required checks, branches
    up to date off — but allowed merge methods: **Merge** only.
 4. **Automatically delete head branches:** Settings → General → Pull Requests → on.
 5. **Environment `android-release`** (Settings → Environments → New environment):
@@ -551,8 +615,8 @@ is not blocked by the required checks.
 
 ## CI
 
-Three workflows, `.github/workflows/server.yml` (backend), `.github/workflows/android.yml` (Android
-app) and `.github/workflows/ios.yml` (iPhone app). All run on **every** pull request into `develop`
+Four workflows, `.github/workflows/server.yml` (backend), `.github/workflows/android.yml` (Android
+app), `.github/workflows/ios.yml` (iPhone app) and `.github/workflows/web.yml` (website). All run on **every** pull request into `develop`
 or `main` and on every push to `main`, without a path filter, so their gates always report and can
 be required checks. In each, a first job, `changes`, runs the self-test
 `.github/scripts/changed-components-test.sh` (below) and then `.github/scripts/changed-components.sh`
@@ -561,14 +625,16 @@ for a push to `main` everything since the previous tip (a release pull request i
 for everything changed since the last release). An unknown or all-zero base counts as "everything
 changed". The script is the one place that maps paths to components:
 
-| Paths | server | android | ios |
-| --- | --- | --- | --- |
-| `server/`, `deploy/`, `.github/workflows/server.yml` | yes | | |
-| `androidApp/`, `.github/workflows/android.yml` | | yes | |
-| `iosApp/`, `.github/workflows/ios.yml` | | | yes |
-| `composeApp/`, `theme/` | | yes | yes |
-| `gradle/`, `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `gradlew`, `gradlew.bat`, `buildSrc/`, `.github/actions/`, `.github/scripts/` | yes | yes | yes |
-| anything else (`*.md` incl. `composeApp/CLAUDE.md` and `server/CLAUDE.md`, `.sdd/`, `.claude/`, `.github/dependabot.yml`, …) | | | |
+| Paths | server | android | ios | web |
+| --- | --- | --- | --- | --- |
+| `server/`, `deploy/` (the Caddyfile's website blocks included), `.github/workflows/server.yml` | yes | | | |
+| `androidApp/`, `.github/workflows/android.yml` | | yes | | |
+| `iosApp/`, `.github/workflows/ios.yml` | | | yes | |
+| `web/`, `.github/workflows/web.yml` | | | | yes |
+| `composeApp/` | | yes | yes | |
+| `theme/` (the website's fonts are copies of its fonts) | | yes | yes | yes |
+| `gradle/`, `build.gradle.kts`, `settings.gradle.kts`, `gradle.properties`, `gradlew`, `gradlew.bat`, `buildSrc/`, `.github/actions/`, `.github/scripts/` | yes | yes | yes | yes |
+| anything else (`*.md` incl. `composeApp/CLAUDE.md`, `server/CLAUDE.md` and `web/CLAUDE.md`, `.sdd/`, `.claude/`, `.github/dependabot.yml`, …) | | | | |
 
 **The mapping's self-test**, `.github/scripts/changed-components-test.sh`, builds a throwaway git
 repository in a temporary directory (fixed throwaway identity, no commit signing, no hooks), commits
@@ -654,6 +720,16 @@ check the image's README (`actions/runner-images`, `images/macos/`) for the inst
 versions, change `runs-on` and `XCODE_APP` in `ios.yml` together, and record the choice here.
 
 Concurrency group `ios-<ref>`, as for Android.
+
+### Web: `.github/workflows/web.yml`
+
+When `web` is false, the gate `web-check` is skipped and counts as passed. Otherwise it runs
+`./gradlew :web:check` on Linux: the website's tests (`web/CLAUDE.md`) — the same pages in every
+language, every internal link and asset resolving, no script or inline style, only allowed hosts and
+the contact address, every page's language, title, description, alternates and language switch,
+links staying in their language, the store badges' state, and fonts equal to `:theme`'s (which is
+why `theme/` also runs this gate). Nothing is built or published: the site reaches production with
+`deploy/deploy.sh` ("The website"). Concurrency group `web-<ref>`.
 
 Rules every workflow in `.github/` follows:
 

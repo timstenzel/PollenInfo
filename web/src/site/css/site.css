@@ -1,0 +1,358 @@
+/*
+ * The website's only stylesheet: the app's Meadow theme (:theme, Color.kt and MeadowColors.kt),
+ * light and dark following the visitor's setting, with the app's fonts served from this site.
+ * Keep the colours in step with :theme; the values are named after the Compose roles they copy.
+ */
+
+@font-face {
+  font-family: "Fraunces";
+  src: url("/fonts/fraunces_semibold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus_jakarta_sans_regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus_jakarta_sans_medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus_jakarta_sans_semibold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus_jakarta_sans_bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --background: #f1f0e2; /* backgroundLight */
+  --surface: #fbfaf3; /* surfaceLight */
+  --raised: #ffffff; /* surfaceContainerLowestLight */
+  --on-surface: #17241b; /* onSurfaceLight */
+  --on-surface-variant: #556356; /* onSurfaceVariantLight */
+  --primary: #2e5b3b; /* primaryLight */
+  --on-primary: #ffffff; /* onPrimaryLight */
+  --outline-variant: #cbd0ba; /* outlineVariantLight */
+  --wash: #d6e6c2; /* MeadowLightColors.wash */
+  --accent: #e2b93b; /* MeadowLightColors.accent */
+  --on-accent: #2a2207; /* MeadowLightColors.onAccent */
+  --serif: "Fraunces", Georgia, "Times New Roman", serif;
+  --sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0e1611; /* backgroundDark */
+    --surface: #16211a; /* surfaceDark */
+    --raised: #1f2c23; /* surfaceContainerLowestDark */
+    --on-surface: #e8eedf; /* onSurfaceDark */
+    --on-surface-variant: #a7b4a5; /* onSurfaceVariantDark */
+    --primary: #a6d5a0; /* primaryDark */
+    --on-primary: #0d2614; /* onPrimaryDark */
+    --outline-variant: #34443a; /* outlineVariantDark */
+    --wash: #1c3022; /* MeadowDarkColors.wash */
+    --accent: #f0cb5c; /* MeadowDarkColors.accent */
+    --on-accent: #2a2207; /* MeadowDarkColors.onAccent */
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--on-surface);
+  font-family: var(--sans);
+  font-weight: 400;
+  font-size: 1rem;
+  line-height: 1.6;
+  overflow-wrap: break-word;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: var(--primary);
+  text-underline-offset: 0.15em;
+}
+
+a:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+h1,
+h2 {
+  font-family: var(--serif);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+h1 {
+  font-size: clamp(2rem, 7vw, 3rem);
+  margin: 0 0 1rem;
+}
+
+h2 {
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  margin: 0 0 1rem;
+}
+
+h3 {
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.35;
+  margin: 0 0 0.25rem;
+}
+
+p {
+  margin: 0 0 1rem;
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -3rem;
+  padding: 0.5rem 1rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  z-index: 1;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+/* Header: the app's name beside its icon, the language switch on the right. */
+
+.site-header {
+  padding: 1rem 0;
+}
+
+.site-header .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--on-surface);
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 1.5rem;
+  text-decoration: none;
+}
+
+.brand img {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 22%;
+}
+
+.lang-switch ul {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lang-switch a,
+.lang-switch [aria-current] {
+  display: inline-block;
+  min-width: 2.75rem;
+  padding: 0.6rem 0.5rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.875rem;
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.lang-switch a {
+  color: var(--on-surface-variant);
+}
+
+.lang-switch a:hover {
+  background: var(--wash);
+  color: var(--on-surface);
+}
+
+.lang-switch [aria-current] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* The landing page. */
+
+.hero {
+  position: relative;
+  padding: 2.5rem 0 3rem;
+  background: radial-gradient(ellipse at 80% 0%, var(--wash) 0%, transparent 60%);
+}
+
+.lead {
+  max-width: 38rem;
+  font-size: 1.125rem;
+  font-weight: 500;
+  color: var(--on-surface-variant);
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin: 2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.badge {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--on-surface-variant);
+  text-decoration: none;
+}
+
+/* Google's badge carries its own transparent margin; Apple's does not. Both end up 40 px tall. */
+.badge-play img {
+  height: 3.6rem;
+  width: auto;
+  margin: -0.55rem -0.6rem;
+}
+
+.badge-apple img {
+  height: 2.5rem;
+  width: auto;
+}
+
+.badge-state {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+}
+
+.features {
+  padding: 1rem 0 2.5rem;
+}
+
+.feature-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feature-list li {
+  padding: 1.25rem;
+  border: 1px solid var(--outline-variant);
+  border-radius: 20px;
+  background: var(--raised);
+}
+
+.feature-list p {
+  margin: 0;
+  color: var(--on-surface-variant);
+}
+
+.note {
+  padding: 0 0 2.5rem;
+}
+
+.note p {
+  max-width: 42rem;
+  color: var(--on-surface-variant);
+}
+
+/* Text pages (task 02: privacy, account deletion, support) and the error page. */
+
+.page {
+  padding: 1.5rem 0 3rem;
+}
+
+.page .wrap {
+  max-width: 44rem;
+}
+
+/* Footer: Impressum and the page links. */
+
+.site-footer {
+  padding: 2rem 0 2.5rem;
+  border-top: 1px solid var(--outline-variant);
+  background: var(--surface);
+  font-size: 0.875rem;
+  color: var(--on-surface-variant);
+}
+
+.site-footer h2 {
+  font-family: var(--sans);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin: 0 0 0.5rem;
+}
+
+.site-footer p {
+  margin: 0 0 0.75rem;
+}
+
+.site-footer a {
+  display: inline-block;
+  padding: 0.25rem 0;
+}

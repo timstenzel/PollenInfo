@@ -6,7 +6,9 @@ alarms as push notifications, and a diary that sets how you felt against the pol
 PollenInfo is a [Compose Multiplatform](https://www.jetbrains.com/compose-multiplatform/) app and a
 [Ktor](https://ktor.io/) backend. The backend is the only part that talks to the
 [MeteoSwiss open pollen data](https://opendatadocs.meteoswiss.ch/a-data-groundbased/a7-pollen-stations);
-the apps speak only to our own REST API at `https://api.polleninfo.ch`.
+the apps speak only to our own REST API at `https://api.polleninfo.ch`. The website
+**`https://polleninfo.ch`** (in English, German, French and Italian) introduces the app; it is
+served by the same machine and sets no cookies, runs no script and loads nothing from other sites.
 
 > Source: MeteoSwiss. PollenInfo is independent and not affiliated with or endorsed by MeteoSwiss.
 
@@ -66,9 +68,10 @@ flowchart LR
     subgraph Phone
         app["composeApp<br/>(Android + iOS)"]
     end
+    browser["Browser"]
 
     subgraph Backend["Backend (VPS, Docker Compose)"]
-        caddy["Caddy<br/>HTTPS"]
+        caddy["Caddy<br/>HTTPS · website"]
         server["server<br/>Ktor / JVM<br/>cache · scheduler"]
         db[("PostgreSQL")]
     end
@@ -76,7 +79,8 @@ flowchart LR
     meteo["MeteoSwiss OGD<br/>pollen CSV"]
     fcm["Firebase Cloud<br/>Messaging"]
 
-    app -- "REST / JSON" --> caddy --> server
+    app -- "REST / JSON<br/>api.polleninfo.ch" --> caddy --> server
+    browser -- "polleninfo.ch<br/>static pages" --> caddy
     server --> db
     server -- "on demand,<br/>cached" --> meteo
     server -- "FCM HTTP v1<br/>(data, no text)" --> fcm -- "push (APNs on iPhone)" --> app
@@ -111,6 +115,7 @@ what the server computed.
 | [`composeApp`](composeApp) | KMP library (Android, iOS) | All app code: UI, ViewModels, repositories, REST client, push service, platform actuals, all app tests |
 | [`theme`](theme) | KMP library (Android, iOS) | The Meadow theme: colour schemes, extended colours, bundled fonts and type scale, shapes, plus the severity, species and map palettes |
 | [`server`](server) | Kotlin/JVM (Ktor + Netty) | REST API, station / species / threshold domain, MeteoSwiss fetching, alarm scheduler, accounts and diary, PostgreSQL store |
+| [`web`](web) | Kotlin/JVM, tests only | The website `polleninfo.ch`: hand-written pages in four languages (`src/site/`, served as they are by Caddy) and the tests that check them; later the browser host of a web version of the app |
 
 ### Inside the app
 
@@ -265,6 +270,7 @@ on a real iPhone.
 | iOS sources compile | `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` |
 | Translations complete | `./gradlew :composeApp:checkTranslations` |
 | Android Lint, warnings fail | `./gradlew :androidApp:lintRelease` |
+| Website checks | `./gradlew :web:check` |
 
 - App tests live in `commonTest` only, so they run on every target. Repositories are tested through
   a real `HttpClient` on Ktor's `MockEngine`; ViewModels under virtual time with hand-written fakes —
@@ -273,6 +279,9 @@ on a real iPhone.
   same role script as production.
 - No test ever contacts MeteoSwiss: the parser is checked against verbatim downloads of all 15
   stations' files in `server/src/test/resources/fixtures/`.
+- The website's tests ([`web/CLAUDE.md`](web/CLAUDE.md)) read every page: the same pages in every
+  language, every link and asset resolving, no script or inline style, only allowed hosts, every
+  page's language, title and alternates, the store badges' state, and fonts equal to `:theme`'s.
 
 ---
 
@@ -285,10 +294,12 @@ app tests, the translation check, Android Lint, a debug and an unsigned release 
 local-network access and "crash reports off" exist only in the debug build, and the iPhone app's
 [`.github/workflows/ios.yml`](.github/workflows/ios.yml), whose gate `ios-tests` runs the shared
 tests on an iOS Simulator and builds the Xcode wrapper unsigned in Debug and Release (pinned macOS
-runner and Xcode). All three run on every pull request into `develop` or `main` and every push to
-`main`; `.github/scripts/changed-components.sh` decides which gates actually run, and its self-test
-`changed-components-test.sh` runs first in every workflow. Required checks: `Test, build and
-scan`, `android-tests`, `ios-tests` ([CI](deploy/README.md#ci)). A push to `main` that changed the app also builds a **signed**
+runner and Xcode), and the website's [`.github/workflows/web.yml`](.github/workflows/web.yml),
+whose gate `web-check` runs `:web:check`. All four run on every pull request into `develop` or
+`main` and every push to `main`; `.github/scripts/changed-components.sh` decides which gates
+actually run, and its self-test `changed-components-test.sh` runs first in every workflow. Required
+checks: `Test, build and scan`, `android-tests`, `ios-tests`, `web-check`
+([CI](deploy/README.md#ci)). A push to `main` that changed the app also builds a **signed**
 APK and app bundle (version code = commit count) and publishes them with the R8 mapping as a GitHub
 prerelease `android-v<versionName>-<versionCode>` ([signing](deploy/README.md#android-release-signing),
 [cutting a release](deploy/README.md#cutting-a-release)).
@@ -331,7 +342,7 @@ Details: [deploy/README.md → CI](deploy/README.md#ci).
 ## Deployment
 
 The production backend runs at **`https://api.polleninfo.ch`** on a single Infomaniak VPS (Ubuntu
-26.04), as a Docker Compose stack. Everything needed to run it is versioned in
+26.04), as a Docker Compose stack; its Caddy also serves the website **`https://polleninfo.ch`**. Everything needed to run it is versioned in
 [`deploy/`](deploy), and **[`deploy/README.md`](deploy/README.md) is the runbook.**
 
 ### The stack
@@ -340,7 +351,7 @@ The production backend runs at **`https://api.polleninfo.ch`** on a single Infom
 flowchart LR
     internet(("Internet"))
     subgraph edge["network: edge"]
-        caddy["caddy<br/>:80 :443 (only published ports)<br/>HTTPS · HSTS · 16 KB body limit"]
+        caddy["caddy<br/>:80 :443 (only published ports)<br/>HTTPS · HSTS · 16 KB body limit<br/>website files (site/, read-only)"]
         server["server<br/>ghcr.io/…/polleninfo-server:SERVER_TAG<br/>read-only root"]
     end
     subgraph dbnet["network: db (internal, no route out)"]
@@ -352,12 +363,12 @@ flowchart LR
 | File | Purpose |
 | --- | --- |
 | [`deploy/compose.yaml`](deploy/compose.yaml) | The production stack: `caddy`, `server`, `postgres` — memory limits, `no-new-privileges`, rotated logs, `restart: unless-stopped` |
-| [`deploy/caddy/Caddyfile`](deploy/caddy/Caddyfile) | Reverse proxy, automatic certificates, security headers, timeouts, no access log |
+| [`deploy/caddy/Caddyfile`](deploy/caddy/Caddyfile) | Reverse proxy for the API, the website (static files, Content-Security-Policy, language redirect on `/`, `www` → apex), automatic certificates, security headers, timeouts, no access log |
 | [`deploy/postgres/`](deploy/postgres) | The role script shared by development, tests and production, and the production `pg_hba.conf` |
 | [`deploy/provision.sh`](deploy/provision.sh) | One-time, idempotent hardening of a fresh VPS (operator account, key-only SSH, `ufw`, fail2ban, unattended upgrades, Docker, swap) |
 | [`deploy/install-secrets.sh`](deploy/install-secrets.sh) | Lays out the secret files with the right owner and mode `0400`; generates database passwords on the server |
-| [`deploy/deploy.sh`](deploy/deploy.sh) | Deploys (or rolls back) a given image tag |
-| [`deploy/compose.local.yaml`](deploy/compose.local.yaml) | Overlay to try the production stack on `https://localhost` |
+| [`deploy/deploy.sh`](deploy/deploy.sh) | Deploys (or rolls back) a given image tag, and copies the website |
+| [`deploy/compose.local.yaml`](deploy/compose.local.yaml) | Overlay to try the production stack on `https://localhost` (website: `https://polleninfo.localhost`) |
 | [`deploy/compose.dev.yaml`](deploy/compose.dev.yaml) | The development database |
 | [`deploy/secrets.example/`](deploy/secrets.example), [`deploy/.env.example`](deploy/.env.example) | Placeholders showing the layout of secrets and settings |
 
@@ -374,9 +385,11 @@ reachable only from the server's internal network.
    deploy/deploy.sh <full commit sha>
    ```
 
-   It copies the stack files to `/opt/polleninfo/deploy` on the VPS, sets `SERVER_TAG`, pulls the
-   image, restarts the server, waits for `/health` and prints the tag it replaced.
-3. **Rollback** is the same command with the previous tag.
+   It copies the stack files and the website (`web/src/site`) to `/opt/polleninfo/deploy` on the
+   VPS, sets `SERVER_TAG`, pulls the image, restarts the server, waits for `/health`, checks the
+   website and prints the tag it replaced.
+3. **Rollback** is the same command with the previous tag. A change to the website alone goes live
+   with the tag already running ([the website](deploy/README.md#the-website)).
 
 Shutdown is graceful: running requests get a short grace period, and a running alarm-scheduler tick
 is allowed to finish, so a deploy never cuts a minute's notifications in half. Schema changes are
@@ -387,6 +400,7 @@ The runbook covers the rest step by step:
 [the stack](deploy/README.md#the-production-stack) ·
 [secrets](deploy/README.md#secrets) ·
 [DNS](deploy/README.md#dns-at-hostpoint) ·
+[the website](deploy/README.md#the-website) ·
 [provisioning](deploy/README.md#provisioning) ·
 [first start](deploy/README.md#first-start) ·
 [deploying and rolling back](deploy/README.md#deploying-and-rolling-back) ·
@@ -400,7 +414,8 @@ The runbook covers the rest step by step:
 
 - [`CLAUDE.md`](CLAUDE.md) — the implementation guide: core rules, commands, git workflow and where
   the rest lives: [`composeApp/CLAUDE.md`](composeApp/CLAUDE.md) (app conventions),
-  [`server/CLAUDE.md`](server/CLAUDE.md) (REST API contract, server rules), `.claude/rules/`
+  [`server/CLAUDE.md`](server/CLAUDE.md) (REST API contract, server rules),
+  [`web/CLAUDE.md`](web/CLAUDE.md) (the website's rules), `.claude/rules/`
   (path-scoped topics) and `.claude/skills/` (step-by-step procedures).
 - [`deploy/README.md`](deploy/README.md) — the operations runbook.
 - [MeteoSwiss pollen open data documentation](https://opendatadocs.meteoswiss.ch/a-data-groundbased/a7-pollen-stations)
