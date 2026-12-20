@@ -1,0 +1,260 @@
+# iOS native controls — Tasks
+
+Requirements: `requirements.md`. Every task changes the iPhone app only; Android looks and works as
+before after each one. Each task updates the rules files it makes untrue (`.claude/rules/screens.md`,
+`composeApp/CLAUDE.md`).
+
+## Task [01-native-time-picker]
+
+On the iPhone, the alarm editor's three time fields (report time, window from, window until) show
+the native iOS compact time pill; tapping it opens the iOS wheel in 24-hour time, and the chosen time
+is set in the editor as before. This first slice establishes the shared pattern for the whole
+feature: a platform package in the app's UI core with an `expect` composable whose Android side is
+today's Material field and dialog, moved unchanged, and whose iOS side creates the UIKit control
+from Kotlin, tinted with the Meadow primary colour and following light/dark mode. Closes #55.
+
+### Implementation steps
+
+- [ ] Add the platform UI package and a small iOS helper that turns a Compose colour into the UIKit
+      tint colour, for reuse by the later tasks.
+- [ ] Turn the time field into a platform field with the existing signature (label, time, enabled,
+      on time selected, modifier, error); move today's field and Material dialog into the Android side
+      unchanged.
+- [ ] iOS side: the Meadow label and frame around a native compact time picker in time mode, fixed
+      24-hour locale and UTC time zone so a time of day converts without a time-zone shift; value
+      changes report the new time; disabled follows the field; error stays shown by the Meadow frame.
+- [ ] Keep the field's accessibility description ("Report time, 08:00") on iOS.
+- [ ] If any hour/minute ↔ time-of-day conversion is pure, put it in common code and test it.
+- [ ] Update `screens.md` (alarm editor) and `composeApp/CLAUDE.md` (multiplatform gotchas: the
+      platform-control pattern and that the glass blur cannot draw over UIKit views).
+
+### Acceptance criteria
+
+- [ ] On the iPhone Simulator, each of the three time fields shows the iOS compact time pill;
+      tapping a pill set to 07:30 opens the wheel at 07:30 in 24-hour values (screenshot of the pill
+      and of the open wheel).
+- [ ] Setting the window from 06:00 until 22:00, saving, then reopening the alarm shows 06:00–22:00
+      (observed).
+- [ ] Choosing 23:59 and 00:00 in the wheel shows exactly those times in the editor and saves them
+      (Simulator check; plus a passing unit test if a pure conversion exists, both bounds pinned).
+- [ ] A disabled time field opens no picker on the iPhone; a field in error is still marked
+      (screenshots).
+- [ ] VoiceOver / the accessibility tree announces the field with its label and time; with the app
+      in French the label and announcement are French.
+- [ ] In dark mode and at the largest Dynamic Type size the pill is readable, Meadow-tinted and
+      unclipped (screenshots).
+- [ ] Scrolling the editor so a time pill passes under the glass bar shows no artefact (screenshot).
+- [ ] On the Android emulator the time field and its clock dialog are unchanged (screenshot).
+
+### Quality gates
+
+- [ ] `./gradlew :composeApp:testAndroidHostTest` passes.
+- [ ] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` passes; `iosSimulatorArm64Test` passes
+      if shared logic was added.
+- [ ] iPhone Simulator build (`xcodebuild … Debug` and `Release`, unsigned) passes with no new warning.
+- [ ] `./gradlew :androidApp:lintRelease` passes.
+- [ ] `./gradlew :composeApp:checkTranslations` passes if strings changed.
+- [ ] No compiler warning; the quality-gates text checks (hard-coded text, Crashlytics greps) find nothing.
+
+## Task [02-native-confirm-alerts]
+
+On the iPhone, every confirmation question (discard alarm changes, delete alarm, log out) is a native
+iOS alert: the confirm answer red when the question deletes or discards something, the dismiss
+answer in the iOS cancel role. Which answer gets which role is decided in shared, tested code (an
+alert description of title, message and actions with roles); the iOS side only turns that
+description into the UIKit alert and presents it from the top-most screen. Android keeps the Meadow
+dialog with its icon badge. Closes #62.
+
+### Implementation steps
+
+- [ ] Add the shared alert description (title, message, actions with a default / destructive / cancel
+      role) and the mapping from a confirmation's tone and labels to it.
+- [ ] Unit tests for the mapping: neutral tone → default confirm plus one cancel; destructive tone →
+      destructive confirm plus one cancel; labels passed through.
+- [ ] Turn the confirm dialog into a platform dialog with its existing signature; Android side is
+      today's dialog unchanged.
+- [ ] iOS side: present the alert from the top-most presented view controller when the dialog enters
+      composition; each answer calls its callback exactly once; leaving composition dismisses an
+      alert still shown.
+- [ ] Update `screens.md` (alarm editor, Settings).
+
+### Acceptance criteria
+
+- [ ] Mapping unit tests pass on the JVM and the iOS Simulator.
+- [ ] On the iPhone Simulator, discarding unsaved alarm changes shows an iOS alert with a red discard
+      answer and Cancel; Cancel stays in the editor, discard leaves it (screenshot, observed).
+- [ ] Deleting a saved alarm and logging out each show an iOS alert; the delete answer is red
+      (screenshots).
+- [ ] Cancel is in the alert's cancel position (bold, left of the red answer in a two-button alert)
+      (screenshot).
+- [ ] Each answer acts once: after Delete the editor closes and the list shows the alarm gone; after
+      Discard exactly one screen is popped (the alarm list is shown); after Log out Settings shows the
+      logged-out state (observed).
+- [ ] The accessibility tree / VoiceOver reads the alert's title, message and each answer.
+- [ ] In dark mode the alert is readable and its non-destructive answers Meadow-tinted (screenshot).
+- [ ] The alert texts follow the app language (French screenshot of one alert).
+- [ ] On the Android emulator the Meadow dialog with its icon badge is unchanged (screenshot).
+
+### Quality gates
+
+- [ ] `./gradlew :composeApp:testAndroidHostTest` passes.
+- [ ] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` and `iosSimulatorArm64Test` pass.
+- [ ] iPhone Simulator build (Debug and Release, unsigned) passes with no new warning.
+- [ ] `./gradlew :androidApp:lintRelease` passes.
+- [ ] `./gradlew :composeApp:checkTranslations` passes if strings changed.
+- [ ] No compiler warning; the quality-gates text checks (hard-coded text, Crashlytics greps) find nothing.
+
+## Task [03-native-language-sheet]
+
+On the iPhone, tapping the language in Settings opens a native iOS action sheet listing every
+language with the current one marked, and Cancel; choosing one applies it as before. Blocked by: 02.
+Built on task 02's alert description and presenter: a choice sheet description marks exactly the current option.
+Android keeps its radio-button dialog.
+
+### Implementation steps
+
+- [ ] Add the choice-sheet mapping to the shared alert description (options as default actions, the
+      current one marked with a check mark in its label, one cancel action last).
+- [ ] Unit tests for it: exactly the current option is marked, all options in order, one cancel last.
+- [ ] Turn the language dialog into a platform choice dialog; Android side is today's dialog.
+- [ ] iOS side: present the action sheet with task 02's presenter, with a popover anchor so it also
+      works on wide screens.
+- [ ] Update `screens.md` (Settings).
+
+### Acceptance criteria
+
+- [ ] Choice-sheet unit tests pass on the JVM and the iOS Simulator.
+- [ ] On the iPhone Simulator, the language row opens an iOS action sheet with all languages and the
+      current one marked (screenshot).
+- [ ] Choosing French switches the app to French at once; Cancel changes nothing (observed).
+- [ ] VoiceOver reads each language and identifies the current one as selected (observed; check how
+      the check mark is read).
+- [ ] In dark mode the sheet is readable and Meadow-tinted (screenshot).
+- [ ] On the Android emulator the radio-button dialog is unchanged (screenshot).
+
+### Quality gates
+
+- [ ] `./gradlew :composeApp:testAndroidHostTest` passes.
+- [ ] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` and `iosSimulatorArm64Test` pass.
+- [ ] iPhone Simulator build (Debug and Release, unsigned) passes with no new warning.
+- [ ] `./gradlew :androidApp:lintRelease` passes.
+- [ ] `./gradlew :composeApp:checkTranslations` passes if strings changed.
+- [ ] No compiler warning; the quality-gates text checks (hard-coded text, Crashlytics greps) find nothing.
+
+## Task [04-native-list-menus]
+
+On the iPhone, the station field (onboarding, Change station, alarm editor) and the diary's station
+pill open the native iOS pull-down menu, the current choice ticked; choosing an entry sets it as
+before. The fields keep their Meadow look: a shared platform menu anchor wraps the Compose field, on
+Android with today's Material menus, on iOS with an invisible native button of the same size over it
+that opens the menu. Closes #64.
+
+### Implementation steps
+
+- [ ] Add the platform menu anchor (options, selected, option text, on selected, the field as
+      content); Android side is today's dropdown menu and exposed dropdown menu, unchanged.
+- [ ] iOS side: a transparent native button over the field, showing its menu on tap, one action per
+      option, the selected one ticked, rebuilt when options or selection change, tinted with the
+      Meadow primary colour.
+- [ ] Use it in the diary's station pill and the station field.
+- [ ] Accessibility: the field is announced once, with label and value, and activates the menu.
+- [ ] Update `screens.md` (onboarding, Diary, alarm editor, Settings' Change station).
+
+### Acceptance criteria
+
+- [ ] On the iPhone Simulator, the station field on onboarding, Change station and the alarm editor
+      opens an iOS pull-down menu with the stations and the current one ticked (screenshot of one,
+      observed on all three).
+- [ ] Choosing a station sets it on each of those screens (observed).
+- [ ] The diary's station pill opens the same kind of menu and choosing changes the diary's station
+      (screenshot, observed).
+- [ ] The accessibility tree shows each field once, with label and value (dump); with VoiceOver on,
+      activating the field opens the menu (observed).
+- [ ] After switching the app to French in Settings, the menus' texts and accessibility labels are
+      French without a restart (screenshot, observed).
+- [ ] In dark mode and at the largest Dynamic Type size the field and menu are readable and unclipped,
+      and scrolling the field under the glass bar shows no artefact (screenshots).
+- [ ] On the Android emulator both menus are unchanged (screenshot).
+
+### Quality gates
+
+- [ ] `./gradlew :composeApp:testAndroidHostTest` passes.
+- [ ] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` passes; `iosSimulatorArm64Test` passes
+      if shared logic was added.
+- [ ] iPhone Simulator build (Debug and Release, unsigned) passes with no new warning.
+- [ ] `./gradlew :androidApp:lintRelease` passes.
+- [ ] `./gradlew :composeApp:checkTranslations` passes if strings changed.
+- [ ] No compiler warning; the quality-gates text checks (hard-coded text, Crashlytics greps) find nothing.
+
+## Task [05-ios-style-switch]
+
+On the iPhone, the alarm card's on/off switch and Settings' crash-reports switch look like iOS
+switches — pill track, round thumb with shadow, animated — drawn by the app in the Meadow colours
+(primary when on, the highest surface container when off). Toggling works as before, the switch is
+announced as a switch with its state. Android keeps the Material switch. Closes #65.
+
+### Implementation steps
+
+- [ ] Add a platform switch (checked, optional on-change for rows that are toggleable themselves,
+      modifier); Android side is the Material switch.
+- [ ] iOS side: the iOS-style switch drawn in Compose, switch role and toggle state in its semantics,
+      thumb animated between the ends.
+- [ ] Use it on the alarm card and in Settings.
+- [ ] If a new colour pairing is introduced, add it to `PaletteContrastTest`.
+- [ ] Update `screens.md` (Alarms, Settings) and, if colours are added, `theme-and-colours.md`.
+
+### Acceptance criteria
+
+- [ ] On the iPhone Simulator, the alarm card and Settings show the iOS-style switch, on and off, in
+      light and dark mode (screenshots).
+- [ ] Toggling an alarm's switch turns the alarm on and off as before; tapping the crash-reports row
+      toggles it (observed).
+- [ ] The accessibility tree shows a switch with its on/off state and the alarm card's description,
+      in French when the app is French.
+- [ ] At the largest Dynamic Type size the switch stays usable and unclipped (screenshot).
+- [ ] On the Android emulator both switches are the Material switch, unchanged (screenshot).
+
+### Quality gates
+
+- [ ] `./gradlew :composeApp:testAndroidHostTest` passes.
+- [ ] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` passes; `iosSimulatorArm64Test` passes
+      if shared logic was added.
+- [ ] iPhone Simulator build (Debug and Release, unsigned) passes with no new warning.
+- [ ] `./gradlew :androidApp:lintRelease` passes.
+- [ ] `PaletteContrastTest` passes, with an entry for any new colour pairing.
+- [ ] `./gradlew :composeApp:checkTranslations` passes if strings changed.
+- [ ] No compiler warning; the quality-gates text checks (hard-coded text, Crashlytics greps) find nothing.
+
+## Task [06-swipe-back]
+
+On the iPhone, swiping from the left edge goes back on every screen that shows a back button, through
+the same path as the back button — so the alarm editor's unsaved-changes question (an iOS alert since
+task 02) and the delete-account screen's own back handling also catch the swipe. First checked on
+the Simulator; only what fails is fixed. Blocked by: 02. Closes #63.
+
+### Implementation steps
+
+- [ ] On the Simulator, swipe back from the left edge on each pushed screen (Account, Reset password,
+      Alarm editor, Change station, Delete account) and record the result.
+- [ ] Check that the iOS entry point's Compose configuration has the back gesture enabled; enable it
+      if not.
+- [ ] Fix every screen where the swipe does not go back, or bypasses the screen's own back handling.
+- [ ] Update `screens.md` (back navigation on iOS) and `ios-wrapper.md` if the entry point changed.
+
+### Acceptance criteria
+
+- [ ] On the iPhone Simulator, a left-edge swipe goes back on Account, Reset password, Change station
+      and Delete account (observed, recorded per screen).
+- [ ] In the alarm editor with unsaved changes, a left-edge swipe shows the discard question and the
+      changes stay until it is confirmed (screenshot, observed).
+- [ ] In the alarm editor without changes, a left-edge swipe leaves at once (observed).
+- [ ] The tab screens are not left by a swipe (observed).
+- [ ] On the Android emulator, system back behaves as before on the same screens (observed).
+
+### Quality gates
+
+- [ ] `./gradlew :composeApp:testAndroidHostTest` passes.
+- [ ] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` passes.
+- [ ] iPhone Simulator build (Debug and Release, unsigned) passes with no new warning.
+- [ ] `./gradlew :androidApp:lintRelease` passes if Android or shared code changed.
+- [ ] No compiler warning; the quality-gates text checks (hard-coded text, Crashlytics greps) find nothing.
