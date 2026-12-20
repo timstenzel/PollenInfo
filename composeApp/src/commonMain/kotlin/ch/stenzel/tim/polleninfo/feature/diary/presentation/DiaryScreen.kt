@@ -210,10 +210,12 @@ private fun ColumnScope.DiaryView(content: DiaryUiState.Content, actions: DiaryA
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         // Any station; choosing one here never changes the home station.
+        val station = content.stations.firstOrNull { it.abbr == content.stationAbbr }
         DropdownPill(
             label = stringResource(Res.string.diary_station_label),
-            value = content.stations.firstOrNull { it.abbr == content.stationAbbr }?.name ?: content.stationAbbr,
+            value = station?.name ?: content.stationAbbr,
             options = content.stations,
+            selected = station,
             optionText = { it.name },
             onSelected = { actions.onStationSelected(it.abbr) },
         )

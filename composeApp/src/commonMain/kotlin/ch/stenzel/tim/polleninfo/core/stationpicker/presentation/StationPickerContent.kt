@@ -16,20 +16,10 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
@@ -44,6 +34,8 @@ import ch.stenzel.tim.polleninfo.core.ui.button.PillButtonStyle
 import ch.stenzel.tim.polleninfo.core.ui.error.message
 import ch.stenzel.tim.polleninfo.core.ui.field.SelectField
 import ch.stenzel.tim.polleninfo.core.ui.layout.MeadowCard
+import ch.stenzel.tim.polleninfo.core.ui.platform.MenuAnchorStyle
+import ch.stenzel.tim.polleninfo.core.ui.platform.PlatformMenuAnchor
 import ch.stenzel.tim.polleninfo.core.ui.status.Banner
 import ch.stenzel.tim.polleninfo.core.ui.status.ShimmerBox
 import ch.stenzel.tim.polleninfo.core.ui.status.SkeletonCanvas
@@ -207,42 +199,33 @@ private val LocationError.text: StringResource
         LocationError.UNAVAILABLE -> Res.string.station_picker_location_unavailable
     }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The station field and its menu: Material's exposed dropdown menu on Android, the iOS pull-down
+ * menu with the chosen station ticked on the iPhone ([PlatformMenuAnchor]).
+ */
 @Composable
 private fun StationDropdown(
     stations: List<Station>,
     selected: Station?,
     onStationSelected: (Station) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = it },
-    ) {
+    val label = stringResource(Res.string.station_picker_label)
+    val value = selected?.name.orEmpty()
+    PlatformMenuAnchor(
+        label = label,
+        value = value,
+        options = stations,
+        selected = selected,
+        // Name only — canton, coordinates and altitude would only slow the list down.
+        optionText = { it.name },
+        onSelected = onStationSelected,
+        style = MenuAnchorStyle.Exposed,
+    ) { expanded, anchor ->
         SelectField(
-            label = stringResource(Res.string.station_picker_label),
-            value = selected?.name.orEmpty(),
+            label = label,
+            value = value,
             trailingIcon = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-            modifier = Modifier
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
-                .fillMaxWidth(),
+            modifier = anchor.fillMaxWidth(),
         )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            stations.forEach { station ->
-                // Name only — canton, coordinates and altitude would only slow the list down.
-                DropdownMenuItem(
-                    text = { Text(station.name) },
-                    onClick = {
-                        onStationSelected(station)
-                        expanded = false
-                    },
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                )
-            }
-        }
     }
 }

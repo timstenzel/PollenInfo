@@ -46,7 +46,7 @@ module. Code moves to `core/<area>` (same `data/`/`domain/` layering) once a sec
 | `result`, `network`, `di`, `startup` | `Result`/`AppError`; `API_BASE_URL`, `createHttpClient`, `checkSuccess()`; Koin; startup gate |
 | `ui/severity`, `ui/species`, `ui/feeling`, `ui/format`, `ui/error`, `ui/password` | Shared composables and wording: `SeverityBar`, `SeverityGauge`, `SpeciesTile`/`SpeciesTileGrid`/`SpeciesListHeading`, `ReadingAgePill`, `speciesColor`/`speciesName`/`speciesIcon`, `Feeling.label()`/`icon()`, `DateWording`, `ResourceText`, `AppError.message()`, `PasswordField` |
 | `ui/layout` | `TabScreenFrame`, `ScreenFrame` (non-tab), `GlassBar`, `ScreenHeader`, `TabCenteredContent`, `TabPullToRefreshBox`, `LocalBottomBarPadding`, `MeadowCard` (raised card with Figma's card shadow), `KeyBadge` (log-in and reset emblem) |
-| `ui/selection` | `SegmentedToggle` (single choice as a pill, e.g. Week/Month/Year), `DropdownPill` (compact dropdown in a row of controls; its label is only spoken), `MeadowFilterChip` + `ChipLabel` (pill chips, filled `primary` when selected, no check mark), `MeadowCheckbox` (the box only; the row around it is `toggleable` with `Role.Checkbox`) |
+| `ui/selection` | `SegmentedToggle` (single choice as a pill, e.g. Week/Month/Year), `DropdownPill` (compact dropdown in a row of controls over `PlatformMenuAnchor`; its label is only spoken), `MeadowFilterChip` + `ChipLabel` (pill chips, filled `primary` when selected, no check mark), `MeadowCheckbox` (the box only; the row around it is `toggleable` with `Role.Checkbox`) |
 | `ui/field` | `SelectField` (label above value on raised with a hairline edge and a trailing icon, for values picked from a menu or picker; red edge and label on error), `MeadowTextField` (the same box for typed text in a `TextFieldState`: `primary` 2 dp edge while focused, hint or error below, `readOnly` dimmed like disabled; with an `obfuscation` mode a `BasicSecureTextField`, which `PasswordField` builds on, its eye switching `Visible`/`Hidden`) |
 | `ui/status` | `StatusCard` + `StatusTone` (error, empty and gate states; `Neutral` adds pollen-gold grains (`grains = true` on any tone, e.g. Alarms' notifications gate), `centered = false` for a gate that lists points), `Banner` (warning that is not an error; `icon = null` for a caution, `iconTint = error` for a failed action, e.g. Account's log-in error), `ShimmerBox` + `SkeletonBlock`/`SkeletonCanvas` (loading skeletons) |
 | `ui/button`, `ui/dialog` | `PillButton` + `PillButtonStyle`; `ConfirmDialog` + `DialogTone` |
@@ -339,9 +339,17 @@ the compat one (see `libs.versions.toml`).
   `actual` builds the UIKit control from Kotlin (`UIKitView`, no Swift, nothing added to
   `objc-entry-points.txt`), tinted with `Color.toUIColor()` (`UIKitColors.kt`). Anything pure
   (conversions, roles) stays in `commonMain` and is tested there (`TimeOfDay.kt`, `AlertSpec.kt`).
+  Today: `PlatformTimeField`, `PlatformConfirmDialog`, `PlatformChoiceDialog` and
+  `PlatformMenuAnchor` (a choice from a menu, opened from a Meadow field the caller draws: Android
+  Material's dropdown or exposed dropdown menu, iOS a pull-down `UIMenu` from an invisible
+  `UIButton` over the field).
 - **A `UIKitView` sits behind Compose's canvas**, in a transparent cut-out: Compose drawn later
   (the glass bars) covers it, but the glass blur cannot sample it, and around the native control the
   cut-out shows the window's colour unless the view's own background is set to the colour under it.
   With `isNativeAccessibilityEnabled` VoiceOver reads the UIKit view, so give it the label and value
   in the app language (UIKit's own texts follow the device language) and hide the Compose label.
+  An invisible control over Compose content uses `placedAsOverlay = true` (above the canvas, no
+  cut-out); Compose's hit testing still decides whether a touch reaches it. Neither kind gets
+  touches a Compose layer above takes — but the glass bars take none outside their buttons, so a tap
+  on a bar's margin reaches the control beneath, as it reaches a Compose control there.
 - **Always compile an iOS target after touching `commonMain`.**

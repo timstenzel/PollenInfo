@@ -42,8 +42,9 @@ Details live in the ViewModels and their tests; these are the decisions that are
   line would read as "no answers"). Station, range and checked types are ViewModel fields, never
   persisted; the station dropdown never writes the stored station. Feelings share the y-axis via
   `Feeling.level` (higher is worse). The chart never bridges a missing day; today is never plotted.
-  `DiaryChartGeometry` and `diaryChartDescription` are pure. Layout: intro line, `DropdownPill` +
-  `SegmentedToggle` (wrapping when they don't fit), the chart card titled with
+  `DiaryChartGeometry` and `diaryChartDescription` are pure. Layout: intro line, `DropdownPill`
+  (Android a Material dropdown menu; iOS the native pull-down menu with the diary's station ticked,
+  see Onboarding and Change station) + `SegmentedToggle` (wrapping when they don't fit), the chart card titled with
   `DateWording.dateRange` plus the "Your feeling" legend, then one tick chip per type in its line
   colour (unmeasured: disabled, dimmed, "Not measured here"), then the disclaimer. The chart keeps
   feeling words on its right axis (decided with the maintainer, unlike Figma); week ticks are
@@ -79,7 +80,8 @@ Details live in the ViewModels and their tests; these are the decisions that are
   the Meadow dialog (discard: sage badge, red `Danger` button; delete: warm badge); iOS a native
   `UIAlertController` alert without icon — the discard and delete answers red (`.destructive`),
   "Keep editing" / Cancel in the cancel role (bold, left of the red answer). A save or delete error sits
-  in the action bar above Save. Loading is `AlarmEditorSkeleton`, a load error a `StatusCard` with
+  in the action bar above Save. The station is a `SelectField` whose menu is the platform's, as on
+  Onboarding and Change station (disabled while saving: no menu opens). Loading is `AlarmEditorSkeleton`, a load error a `StatusCard` with
   Retry. Windows across midnight are out of scope.
 - **Account**: `MeadowTextField`/`PasswordField`s, a request error as a `Banner` (red error icon) under the fields (registration has **no** no-recovery caution since a password can be reset), the consent as a raised card with `MeadowCheckbox` (one toggleable `Role.Checkbox` focus stop) holding, under the sentence, a "Read the privacy policy" link (`settings_privacy_policy_url`, its own ≥ 48 dp `clickable` and focus stop with the click label `settings_privacy_policy_action`; its tap never toggles the consent); the log-in form opens with a key badge (`core/ui/layout/KeyBadge`) and has a right-aligned `Text` button "Forgot password?" under the password (log-in mode only, `AccountUiState.showsForgotPassword`; `AccountEvent.ForgotPassword(email)` opens `Screen.ResetPassword` with the trimmed address typed so far, `null` when empty). After a successful login/registration, offer the credentials to `CredentialStore.save`
   (except a login made with the credential the manager just handed over); `Done` follows whatever
@@ -134,6 +136,13 @@ Details live in the ViewModels and their tests; these are the decisions that are
   content: `SelectField` dropdown, then the tonal "Use my location", a location failure as a
   `Banner` below; a shimmer while loading; a failed list is an inline card with Retry in their place
   (Continue stays disabled, nothing is picked). Change station puts the two on a `surface` card
-  (`inCard`). Onboarding opens with `OnboardingIllustration` (decorative `Canvas`: outline and
+  (`inCard`). The station menu (here, in the alarm editor and the Diary's pill) is
+  `core/ui/platform/PlatformMenuAnchor` around the Meadow field: Android the Material exposed
+  dropdown menu (the Diary pill: a dropdown menu); iOS the native pull-down `UIMenu`, opened by an
+  invisible `UIButton` laid over the field (`placedAsOverlay`), one entry per station in list order
+  (`.fixed`), the current one ticked (`.on`; none before a pick), the field's arrow not turned.
+  VoiceOver reads the field once, as that button, "Station, Bern" in the app language. While a menu
+  is open on the Simulator, UIKit also raises the software keyboard (any first responder does it;
+  Compose always keeps one). Onboarding opens with `OnboardingIllustration` (decorative `Canvas`: outline and
   station dots through `SwissMapProjection`, gold halo on the current pick, grains — dots only once
   the list has loaded) and its own `OnboardingWashes` via `ScreenFrame(washes = …)`.

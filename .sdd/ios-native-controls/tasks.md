@@ -151,40 +151,40 @@ that opens the menu. Closes #64.
 
 ### Implementation steps
 
-- [ ] Add the platform menu anchor (options, selected, option text, on selected, the field as
-      content); Android side is today's dropdown menu and exposed dropdown menu, unchanged.
-- [ ] iOS side: a transparent native button over the field, showing its menu on tap, one action per
+- [x] Add the platform menu anchor (options, selected, option text, on selected, the field as
+      content); Android side is today's dropdown menu and exposed dropdown menu, unchanged. *(`PlatformMenuAnchor` + `MenuAnchorStyle` (`Dropdown` / `Exposed`); `content(expanded, anchor)` gets the modifier that makes the field the anchor; `enabled` for the alarm editor's saving state; Android actual holds the former menus and anchor modifiers unchanged)*
+- [x] iOS side: a transparent native button over the field, showing its menu on tap, one action per
       option, the selected one ticked, rebuilt when options or selection change, tinted with the
-      Meadow primary colour.
-- [ ] Use it in the diary's station pill and the station field.
-- [ ] Accessibility: the field is announced once, with label and value, and activates the menu.
-- [ ] Update `screens.md` (onboarding, Diary, alarm editor, Settings' Change station).
+      Meadow primary colour. *(`UIButton` (`showsMenuAsPrimaryAction`, `.fixed` order) in a `UIKitView` with `placedAsOverlay = true`, so the field shows through and Compose's hit testing still routes touches; `UIMenu` of `UIAction`s remembered on labels + selected index, `.on` for the selected one)*
+- [x] Use it in the diary's station pill and the station field. *(`DropdownPill` (now takes `selected`), `StationPickerContent`'s and `AlarmEditorScreen`'s `StationDropdown`)*
+- [x] Accessibility: the field is announced once, with label and value, and activates the menu. *(Compose content under `clearAndSetSemantics {}`; the button carries `accessibilityLabel` / `accessibilityValue` and the button (+ not enabled) traits, `isNativeAccessibilityEnabled`)*
+- [x] Update `screens.md` (onboarding, Diary, alarm editor, Settings' Change station). *(and `composeApp/CLAUDE.md`: the platform-control list, `placedAsOverlay`, `ui/selection`)*
 
 ### Acceptance criteria
 
-- [ ] On the iPhone Simulator, the station field on onboarding, Change station and the alarm editor
+- [x] On the iPhone Simulator, the station field on onboarding, Change station and the alarm editor
       opens an iOS pull-down menu with the stations and the current one ticked (screenshot of one,
-      observed on all three).
-- [ ] Choosing a station sets it on each of those screens (observed).
-- [ ] The diary's station pill opens the same kind of menu and choosing changes the diary's station
-      (screenshot, observed).
-- [ ] The accessibility tree shows each field once, with label and value (dump); with VoiceOver on,
-      activating the field opens the menu (observed).
-- [ ] After switching the app to French in Settings, the menus' texts and accessibility labels are
-      French without a restart (screenshot, observed).
-- [ ] In dark mode and at the largest Dynamic Type size the field and menu are readable and unclipped,
-      and scrolling the field under the glass bar shows no artefact (screenshots).
-- [ ] On the Android emulator both menus are unchanged (screenshot).
+      observed on all three). *(iPhone 17 Pro / iOS 26.2, signed Debug against the local backend, throwaway XCUITest driver: Change station `Button 'Bern', Selected` + checkmark — `01-change-station-menu`; alarm editor Bern ticked — `01-editor-menu`; onboarding before a pick: the menu with no entry ticked — `01-onboarding-menu`; entries top to bottom in list order on all)*
+- [x] Choosing a station sets it on each of those screens (observed). *(Change station: Lugano → field `value: Lugano`, Save enabled, reopened menu ticks Lugano — `02-change-station-lugano-ticked`; alarm editor: Lausanne → `value: Lausanne`; onboarding: Luzern → `value: Luzern`, Continue enabled, reopened menu ticks Luzern)*
+- [x] The diary's station pill opens the same kind of menu and choosing changes the diary's station
+      (screenshot, observed). *(throwaway account on the local backend: pill menu with Bern ticked — `03-diary-menu`; Genève → `value: Genève`, server log `GET /pollen/stations/PGE/history`)*
+- [ ] ~~The accessibility tree shows each field once, with label and value (dump); with VoiceOver on,
+      activating the field opens the menu (observed).~~ *(partly skipped: the tree has one `Button` per field — `'Station', value: Bern` (Change station, alarm editor, onboarding), `'Station', value: Genève` (Diary pill), no separate Compose text for label or value (`a11y-change-station-menu.txt`, `a11y-diary-geneve.txt`); activating it with VoiceOver not observed — no VoiceOver on the Simulator; needs a check on an iPhone)*
+- [x] After switching the app to French in Settings, the menus' texts and accessibility labels are
+      French without a restart (screenshot, observed). *(menu entries are station names, never translated; French: `'Station', value: Genève` (the French word is "Station" too), back button `'Retour'` — `05-diary-menu-fr`, `a11y-fr-change-station.txt`; to see the label change, then Italian without restart: `'Stazione', value: Genève` — `a11y-it-diary.txt`)*
+- [x] In dark mode and at the largest Dynamic Type size the field and menu are readable and unclipped,
+      and scrolling the field under the glass bar shows no artefact (screenshots). *(dark + AX XXXL: pill readable, overlay button the pill's size (163×49.7) — `06-diary-dark-xxxl`; menu entries wrap, none cut — `06-diary-menu-dark-xxxl`; the pill under the top scrim and the editor's field under the Save bar draw dimmed like the content around, no hole — `06-diary-under-scrim`, `06-editor-field-under-glass`. Seen on the way: a tap on the glass bar's margin over the field opens the menu (`06-bar-margin-tap`) — the bar has no pointer input outside its button, so a Compose field there got the same tap before)*
+- [x] On the Android emulator both menus are unchanged (screenshot). *(Medium_Phone_37: onboarding's exposed dropdown menu, field-wide above the field, arrow turned up — `07-android-onboarding`; Diary pill's dropdown menu on the raised colour, no tick — `07-android-diary`; the pill keeps its clickable `Role.DropdownList` node with "Station" merged)*
 
 ### Quality gates
 
-- [ ] `./gradlew :composeApp:testAndroidHostTest` passes.
-- [ ] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` passes; `iosSimulatorArm64Test` passes
-      if shared logic was added.
-- [ ] iPhone Simulator build (Debug and Release, unsigned) passes with no new warning.
-- [ ] `./gradlew :androidApp:lintRelease` passes.
-- [ ] `./gradlew :composeApp:checkTranslations` passes if strings changed.
-- [ ] No compiler warning; the quality-gates text checks (hard-coded text, Crashlytics greps) find nothing.
+- [x] `./gradlew :composeApp:testAndroidHostTest` passes. *(908 tests, 0 failures)*
+- [x] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` passes; `iosSimulatorArm64Test` passes
+      if shared logic was added. *(compiles; no shared logic added, so the Simulator test run was not needed)*
+- [x] iPhone Simulator build (Debug and Release, unsigned) passes with no new warning. *(only Xcode's `appintentsmetadataprocessor` note)*
+- [x] `./gradlew :androidApp:lintRelease` passes.
+- [x] `./gradlew :composeApp:checkTranslations` passes if strings changed. *(no string changed; passes)*
+- [x] No compiler warning; the quality-gates text checks (hard-coded text, Crashlytics greps) find nothing. *(hard-coded-text hits in the touched files are KDoc only; the iOS Crashlytics grep's `log\(` matches `PlatformConfirmDialog(` / `PlatformChoiceDialog(` — false positives)*
 
 ## Task [05-ios-style-switch]
 
