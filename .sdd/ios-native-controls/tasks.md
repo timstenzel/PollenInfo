@@ -15,46 +15,46 @@ from Kotlin, tinted with the Meadow primary colour and following light/dark mode
 
 ### Implementation steps
 
-- [ ] Add the platform UI package and a small iOS helper that turns a Compose colour into the UIKit
-      tint colour, for reuse by the later tasks.
-- [ ] Turn the time field into a platform field with the existing signature (label, time, enabled,
+- [x] Add the platform UI package and a small iOS helper that turns a Compose colour into the UIKit
+      tint colour, for reuse by the later tasks. *(`core/ui/platform/`; `UIKitColors.kt`: `Color.toUIColor()`)*
+- [x] Turn the time field into a platform field with the existing signature (label, time, enabled,
       on time selected, modifier, error); move today's field and Material dialog into the Android side
       unchanged.
-- [ ] iOS side: the Meadow label and frame around a native compact time picker in time mode, fixed
+- [x] iOS side: the Meadow label and frame around a native compact time picker in time mode, fixed
       24-hour locale and UTC time zone so a time of day converts without a time-zone shift; value
       changes report the new time; disabled follows the field; error stays shown by the Meadow frame.
-- [ ] Keep the field's accessibility description ("Report time, 08:00") on iOS.
-- [ ] If any hour/minute ↔ time-of-day conversion is pure, put it in common code and test it.
-- [ ] Update `screens.md` (alarm editor) and `composeApp/CLAUDE.md` (multiplatform gotchas: the
+- [x] Keep the field's accessibility description ("Report time, 08:00") on iOS. *(one button, label = field label, value = time, both from the app's resources; the picker's own "Time Picker" button is hidden behind a holder view)*
+- [x] If any hour/minute ↔ time-of-day conversion is pure, put it in common code and test it. *(`TimeOfDay.kt`, `TimeOfDayTest`)*
+- [x] Update `screens.md` (alarm editor) and `composeApp/CLAUDE.md` (multiplatform gotchas: the
       platform-control pattern and that the glass blur cannot draw over UIKit views).
 
 ### Acceptance criteria
 
-- [ ] On the iPhone Simulator, each of the three time fields shows the iOS compact time pill;
+- [x] On the iPhone Simulator, each of the three time fields shows the iOS compact time pill;
       tapping a pill set to 07:30 opens the wheel at 07:30 in 24-hour values (screenshot of the pill
-      and of the open wheel).
-- [ ] Setting the window from 06:00 until 22:00, saving, then reopening the alarm shows 06:00–22:00
-      (observed).
-- [ ] Choosing 23:59 and 00:00 in the wheel shows exactly those times in the editor and saves them
-      (Simulator check; plus a passing unit test if a pure conversion exists, both bounds pinned).
-- [ ] A disabled time field opens no picker on the iPhone; a field in error is still marked
-      (screenshots).
-- [ ] VoiceOver / the accessibility tree announces the field with its label and time; with the app
-      in French the label and announcement are French.
-- [ ] In dark mode and at the largest Dynamic Type size the pill is readable, Meadow-tinted and
-      unclipped (screenshots).
-- [ ] Scrolling the editor so a time pill passes under the glass bar shows no artefact (screenshot).
-- [ ] On the Android emulator the time field and its clock dialog are unchanged (screenshot).
+      and of the open wheel). *(iPhone 17 Pro / iOS 26.2, signed Debug against the local backend, driven by a throwaway XCUITest runner in the scratchpad: report time, window start and window end each a pill (`01-pill-0800`, `02-window-0600-2200`); set to 07:30, reopened: wheels `07 o’clock` / `30 minutes`, hours 00–23 (`01-pill-0730`, `01-wheel-0730`))*
+- [x] Setting the window from 06:00 until 22:00, saving, then reopening the alarm shows 06:00–22:00
+      (observed). *(list card "Threshold alert 06:00–22:00"; reopened: Window start 06:00, Window end 22:00 — `02-list-after-save`, `02-reopened-0600-2200`)*
+- [x] Choosing 23:59 and 00:00 in the wheel shows exactly those times in the editor and saves them
+      (Simulator check; plus a passing unit test if a pure conversion exists, both bounds pinned). *(window 00:00–23:59 chosen in the wheels, saved (card "Threshold alert 00:00–23:59"), reopened 00:00 / 23:59 — `03-reopened-0000-2359`; `TimeOfDayTest` (7 tests, JVM and iOS Simulator): `midnight is the start of the day`, `the last minute of the day is 23 59`, `the day wraps to 00 00 at its end`, `a minute before 1970 is 23 59`)*
+- [x] A disabled time field opens no picker on the iPhone; a field in error is still marked
+      (screenshots). *(server paused with `kill -STOP` during Save: both fields `Disabled` in the tree, tapping Window start opened no wheel (no `PickerWheel`) — `04-disabled-no-picker`; window 22:00–06:00: Window end frame and label red, hint shown — `04-window-error`)*
+- [x] VoiceOver / the accessibility tree announces the field with its label and time; with the app
+      in French the label and announcement are French. *(tree: one `Button` per field, `label: 'Report time', value: 08:00`, no separate "Time Picker" element; app French without restart: `'Début de la plage', value: 00:00`, `'Fin de la plage', value: 23:59` — `a11y-report-time.txt`, `05-a11y-fr.txt`. Spoken output not listened to)*
+- [x] In dark mode and at the largest Dynamic Type size the pill is readable, Meadow-tinted and
+      unclipped (screenshots). *(dark: pill on the field's dark surface (a first build showed a black box: fixed by giving the holder the field colour), open pill text `#93BE8E`, primaryDark `#A6D5A0` anti-aliased — `06-dark`, `06-dark-wheel`; AX XXXL: pill capped at Accessibility Medium, whole within both half-width fields — `06-dark-largest-text`)*
+- [x] Scrolling the editor so a time pill passes under the glass bar shows no artefact (screenshot). *(both window pills under the bottom glass bar and the Save button: drawn under them, dimmed like the Compose content around, no hole or pill on top — `07-pill-under-glass`)*
+- [x] On the Android emulator the time field and its clock dialog are unchanged (screenshot). *(Medium_Phone_37: `SelectField` with clock icon, content-desc "Report time 08:00"; dialog with REPORT TIME overline, 08 : 00 boxes, 24-hour dial, Cancel / OK — `08-android-field`, `08-android-dialog`)*
 
 ### Quality gates
 
-- [ ] `./gradlew :composeApp:testAndroidHostTest` passes.
-- [ ] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` passes; `iosSimulatorArm64Test` passes
-      if shared logic was added.
-- [ ] iPhone Simulator build (`xcodebuild … Debug` and `Release`, unsigned) passes with no new warning.
-- [ ] `./gradlew :androidApp:lintRelease` passes.
-- [ ] `./gradlew :composeApp:checkTranslations` passes if strings changed.
-- [ ] No compiler warning; the quality-gates text checks (hard-coded text, Crashlytics greps) find nothing.
+- [x] `./gradlew :composeApp:testAndroidHostTest` passes.
+- [x] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` passes; `iosSimulatorArm64Test` passes
+      if shared logic was added. *(894 tests, 0 failures)*
+- [x] iPhone Simulator build (`xcodebuild … Debug` and `Release`, unsigned) passes with no new warning. *(both BUILD SUCCEEDED; only Xcode's `appintentsmetadataprocessor` note)*
+- [x] `./gradlew :androidApp:lintRelease` passes.
+- [x] `./gradlew :composeApp:checkTranslations` passes if strings changed. *(no string changed; passes)*
+- [x] No compiler warning; the quality-gates text checks (hard-coded text, Crashlytics greps) find nothing. *(new hard-coded-text hits are KDoc only; Crashlytics greps empty)*
 
 ## Task [02-native-confirm-alerts]
 

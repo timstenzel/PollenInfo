@@ -324,4 +324,14 @@ the compat one (see `libs.versions.toml`).
 - **`Icons.Default.*` is not transitive** for iOS; `material-icons-extended` is an explicit
   `commonMain` dependency — keep it.
 - `expect`/`actual` files use `.android.kt` / `.ios.kt` suffixes. A composable `expect fun` works.
+- **Native controls on iOS** live in `core/ui/platform/` as `@Composable expect fun Platform…`
+  with the screens' one shared call: the Android `actual` is the Material/Meadow control, the iOS
+  `actual` builds the UIKit control from Kotlin (`UIKitView`, no Swift, nothing added to
+  `objc-entry-points.txt`), tinted with `Color.toUIColor()` (`UIKitColors.kt`). Anything pure
+  (conversions, roles) stays in `commonMain` and is tested there (`TimeOfDay.kt`).
+- **A `UIKitView` sits behind Compose's canvas**, in a transparent cut-out: Compose drawn later
+  (the glass bars) covers it, but the glass blur cannot sample it, and around the native control the
+  cut-out shows the window's colour unless the view's own background is set to the colour under it.
+  With `isNativeAccessibilityEnabled` VoiceOver reads the UIKit view, so give it the label and value
+  in the app language (UIKit's own texts follow the device language) and hide the Compose label.
 - **Always compile an iOS target after touching `commonMain`.**

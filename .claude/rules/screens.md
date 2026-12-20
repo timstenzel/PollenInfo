@@ -69,8 +69,13 @@ Details live in the ViewModels and their tests; these are the decisions that are
   `NavigationBackHandler` (`navigationevent-compose`). The type is two `TypeCards` (one radio
   group); an existing alarm's type is locked — neither card selectable, the other one dimmed with a
   lock. Days are `DayToggles` (one checkbox per circle, spoken by its full name; each circle keeps its size and its `DayLabel` shrinks to fit at a large font size, as on the cards); times are
-  `TimeField`s (`SelectField` opening the Meadow time picker: overline, large hour/minute boxes,
-  24-hour dial, Cancel/OK); an invalid window turns the end field red. A save or delete error sits
+  `TimeField`s (`core/ui/platform/PlatformTimeField`). Android: a `SelectField` opening the Meadow
+  time picker (overline, large hour/minute boxes, 24-hour dial, Cancel/OK). iOS: the Meadow frame
+  and label around the native compact `UIDatePicker` pill, which opens the iOS wheel — 24-hour
+  (`de_CH` locale), UTC so a time of day is not shifted, Meadow primary tint, the pill's Dynamic
+  Type capped at Accessibility Medium so the window's two fields fit side by side; VoiceOver reads
+  one button "label, time" in the app language, a disabled field opens nothing. An invalid window
+  turns the end field red on both. A save or delete error sits
   in the action bar above Save. Loading is `AlarmEditorSkeleton`, a load error a `StatusCard` with
   Retry. Windows across midnight are out of scope.
 - **Account**: `MeadowTextField`/`PasswordField`s, a request error as a `Banner` (red error icon) under the fields (registration has **no** no-recovery caution since a password can be reset), the consent as a raised card with `MeadowCheckbox` (one toggleable `Role.Checkbox` focus stop) holding, under the sentence, a "Read the privacy policy" link (`settings_privacy_policy_url`, its own ≥ 48 dp `clickable` and focus stop with the click label `settings_privacy_policy_action`; its tap never toggles the consent); the log-in form opens with a key badge (`core/ui/layout/KeyBadge`) and has a right-aligned `Text` button "Forgot password?" under the password (log-in mode only, `AccountUiState.showsForgotPassword`; `AccountEvent.ForgotPassword(email)` opens `Screen.ResetPassword` with the trimmed address typed so far, `null` when empty). After a successful login/registration, offer the credentials to `CredentialStore.save`
