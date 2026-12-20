@@ -67,42 +67,42 @@ dialog with its icon badge. Closes #62.
 
 ### Implementation steps
 
-- [ ] Add the shared alert description (title, message, actions with a default / destructive / cancel
-      role) and the mapping from a confirmation's tone and labels to it.
-- [ ] Unit tests for the mapping: neutral tone → default confirm plus one cancel; destructive tone →
-      destructive confirm plus one cancel; labels passed through.
-- [ ] Turn the confirm dialog into a platform dialog with its existing signature; Android side is
-      today's dialog unchanged.
-- [ ] iOS side: present the alert from the top-most presented view controller when the dialog enters
+- [x] Add the shared alert description (title, message, actions with a default / destructive / cancel
+      role) and the mapping from a confirmation's tone and labels to it. *(`core/ui/platform/AlertSpec.kt`: `AlertSpec`, `AlertAction`, `AlertActionRole`, `confirmAlertSpec`. Confirm is `Destructive` when the tone is `Destructive` **or** the confirm style is `Danger`: the discard question has a neutral (sage) tone but a red `Danger` button, and must be red on iOS too)*
+- [x] Unit tests for the mapping: neutral tone → default confirm plus one cancel; destructive tone →
+      destructive confirm plus one cancel; labels passed through. *(`AlertSpecTest`, 7 tests, incl. neutral + `Danger` → destructive and every other style → default)*
+- [x] Turn the confirm dialog into a platform dialog with its existing signature; Android side is
+      today's dialog unchanged. *(`ConfirmDialog` keeps its signature and calls `PlatformConfirmDialog`; the Meadow dialog moved unchanged to `PlatformConfirmDialog.android.kt`)*
+- [x] iOS side: present the alert from the top-most presented view controller when the dialog enters
       composition; each answer calls its callback exactly once; leaving composition dismisses an
-      alert still shown.
-- [ ] Update `screens.md` (alarm editor, Settings).
+      alert still shown. *(`AlertPresenter.kt` + `NativeAlert`: presented from the top of `LocalUIViewController`'s presented chain in a `DisposableEffect`, an `answered` flag guards the callback, `onDispose` dismisses an unanswered alert)*
+- [x] Update `screens.md` (alarm editor, Settings). *(and `composeApp/CLAUDE.md`: Confirmation dialogs, platform-control pattern)*
 
 ### Acceptance criteria
 
-- [ ] Mapping unit tests pass on the JVM and the iOS Simulator.
-- [ ] On the iPhone Simulator, discarding unsaved alarm changes shows an iOS alert with a red discard
-      answer and Cancel; Cancel stays in the editor, discard leaves it (screenshot, observed).
-- [ ] Deleting a saved alarm and logging out each show an iOS alert; the delete answer is red
-      (screenshots).
-- [ ] Cancel is in the alert's cancel position (bold, left of the red answer in a two-button alert)
-      (screenshot).
-- [ ] Each answer acts once: after Delete the editor closes and the list shows the alarm gone; after
+- [x] Mapping unit tests pass on the JVM and the iOS Simulator. *(`AlertSpecTest` 7/7 on both; all 901 tests pass on each)*
+- [x] On the iPhone Simulator, discarding unsaved alarm changes shows an iOS alert with a red discard
+      answer and Cancel; Cancel stays in the editor, discard leaves it (screenshot, observed). *(iPhone 17 Pro / iOS 26.2: `Alert 'Discard changes?'`, "Keep editing" + red "Discard" — `01-discard-alert`; Keep editing → still "Edit alarm" with Moderate selected; Discard → alarm list, alarm still "from High")*
+- [x] Deleting a saved alarm and logging out each show an iOS alert; the delete answer is red
+      (screenshots). *(`02-delete-alert`: Cancel + red Delete; `03-logout-alert`: Cancel + "Log out" not red)*
+- [x] Cancel is in the alert's cancel position (bold, left of the red answer in a two-button alert)
+      (screenshot). *(left in all three two-button alerts; in the French stacked alert Cancel is last, at the bottom. iOS 26's glass alerts draw Cancel in regular weight, not bold — the system's own rendering of `.cancel`)*
+- [x] Each answer acts once: after Delete the editor closes and the list shows the alarm gone; after
       Discard exactly one screen is popped (the alarm list is shown); after Log out Settings shows the
-      logged-out state (observed).
-- [ ] The accessibility tree / VoiceOver reads the alert's title, message and each answer.
-- [ ] In dark mode the alert is readable and its non-destructive answers Meadow-tinted (screenshot).
-- [ ] The alert texts follow the app language (French screenshot of one alert).
-- [ ] On the Android emulator the Meadow dialog with its icon badge is unchanged (screenshot).
+      logged-out state (observed). *(Delete: editor closed, list shows only the threshold alert, the daily report gone; Discard: Alarms tab list shown, not Home; Log out (French): "Non connecté" + "Se connecter")*
+- [x] The accessibility tree / VoiceOver reads the alert's title, message and each answer. *(tree: `Alert` labelled with the title, two `StaticText`s title and message, one `Button` per answer — `discard-alert.txt`, `delete-alert.txt`, `logout-alert.txt`. Spoken output not listened to)*
+- [ ] ~~In dark mode the alert is readable and its non-destructive answers Meadow-tinted (screenshot).~~ *(partly skipped: readable in dark mode, observed — `04-dark-discard`, `04-dark-logout` (white text on dark glass, Discard red). The Meadow tint is set (`view.tintColor`), but iOS 26's glass alerts draw non-destructive answers in the label colour whatever the tint (also tried setting it after presentation: no change); only iOS 26.2/27 runtimes are installed, so the tint on iOS 18 could not be seen)*
+- [x] The alert texts follow the app language (French screenshot of one alert). *(app switched to Français in Settings: `Alert 'Se déconnecter ?'`, message, "Se déconnecter" / "Annuler" — `05-fr-logout`)*
+- [x] On the Android emulator the Meadow dialog with its icon badge is unchanged (screenshot). *(Medium_Phone_37: sage pencil badge, serif "Discard changes?", red outlined Discard, "Keep editing" text button — `07-android-discard`)*
 
 ### Quality gates
 
-- [ ] `./gradlew :composeApp:testAndroidHostTest` passes.
-- [ ] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` and `iosSimulatorArm64Test` pass.
-- [ ] iPhone Simulator build (Debug and Release, unsigned) passes with no new warning.
-- [ ] `./gradlew :androidApp:lintRelease` passes.
-- [ ] `./gradlew :composeApp:checkTranslations` passes if strings changed.
-- [ ] No compiler warning; the quality-gates text checks (hard-coded text, Crashlytics greps) find nothing.
+- [x] `./gradlew :composeApp:testAndroidHostTest` passes.
+- [x] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` and `iosSimulatorArm64Test` pass. *(901 tests, 0 failures)*
+- [x] iPhone Simulator build (Debug and Release, unsigned) passes with no new warning. *(only Xcode's `appintentsmetadataprocessor` note)*
+- [x] `./gradlew :androidApp:lintRelease` passes.
+- [x] `./gradlew :composeApp:checkTranslations` passes if strings changed. *(no string changed; passes)*
+- [x] No compiler warning; the quality-gates text checks (hard-coded text, Crashlytics greps) find nothing. *(hard-coded-text hits are task 01's KDoc only; the iOS Crashlytics grep's `log\(` matches `PlatformConfirmDialog(` — a false positive, no logging)*
 
 ## Task [03-native-language-sheet]
 

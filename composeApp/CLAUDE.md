@@ -240,9 +240,15 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
 - **Buttons** are `core/ui/button/PillButton(style)`: 52 dp pills in `Primary` (main action),
   `Tonal`, `Outline`, `Text` (least emphasis, e.g. Cancel), `Danger` (red outline, destructive) and
   `Accent` (pollen gold, at most one per screen); `busy` shows the progress spinner in the label.
-- **Confirmation dialogs** are `core/ui/dialog/ConfirmDialog`: centred icon badge (`DialogTone.Neutral`
-  sage, `Destructive` warm with a red icon), serif title (a heading), centred text, confirm and a
-  `Text` dismiss stacked full width. Used by discard changes, delete alarm and log out. **No text
+- **Confirmation dialogs** are `core/ui/dialog/ConfirmDialog` (over `core/ui/platform/PlatformConfirmDialog`).
+  Android: centred icon badge (`DialogTone.Neutral` sage, `Destructive` warm with a red icon), serif
+  title (a heading), centred text, confirm and a `Text` dismiss stacked full width. iOS: a native
+  `UIAlertController` alert, no icon, presented from the top-most view controller over
+  `LocalUIViewController` and dismissed when it leaves composition; the roles come from the pure,
+  tested `confirmAlertSpec` (`AlertSpec.kt`): confirm `Destructive` (red) when the tone is
+  `Destructive` or the confirm style `Danger`, else `Default`; dismiss `Cancel`. The alert's view gets the Meadow primary as `tintColor`, which colours
+  the default answers up to iOS 18 only — iOS 26's glass alerts draw them in the label colour. Each
+  answer calls back once. Used by discard changes, delete alarm and log out. **No text
   field in a dialog:** on iOS, a field in a Compose dialog gets a hidden keyboard and scrambled input —
   typing goes on a screen of its own (the account deletion's password is the `DeleteAccount` screen).
 - **Adding a tab:** a `Screen` object, a `TopLevelDestination` entry (icon + `nav_*` string in all
@@ -328,7 +334,7 @@ the compat one (see `libs.versions.toml`).
   with the screens' one shared call: the Android `actual` is the Material/Meadow control, the iOS
   `actual` builds the UIKit control from Kotlin (`UIKitView`, no Swift, nothing added to
   `objc-entry-points.txt`), tinted with `Color.toUIColor()` (`UIKitColors.kt`). Anything pure
-  (conversions, roles) stays in `commonMain` and is tested there (`TimeOfDay.kt`).
+  (conversions, roles) stays in `commonMain` and is tested there (`TimeOfDay.kt`, `AlertSpec.kt`).
 - **A `UIKitView` sits behind Compose's canvas**, in a transparent cut-out: Compose drawn later
   (the glass bars) covers it, but the glass blur cannot sample it, and around the native control the
   cut-out shows the window's colour unless the view's own background is set to the colour under it.
