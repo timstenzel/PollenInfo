@@ -5,19 +5,19 @@ commit, link, remove, and what to check after opening. `CLAUDE.md`'s handover po
 
 ### Implementation steps
 
-- [ ] `.claude/skills/open-pull-request/SKILL.md`: preconditions, title, description sections (Summary with `Closes #<n>`, Changes, Visual evidence, Quality gates, For the reviewer), no attribution line
-- [ ] Visual evidence: which screenshots (one or two; before and after for a visual bug), commit, link by SHA (`raw.githubusercontent.com`), remove in the next commit, image width, nothing personal in a screenshot
-- [ ] After opening: required checks, a failing one fixed with a new commit, the link reported
-- [ ] `CLAUDE.md`: the handover bullet uses the skill; the skills row lists it
+- [x] `.claude/skills/open-pull-request/SKILL.md`: preconditions, title, description sections (Summary with `Closes #<n>`, Changes, Visual evidence, Quality gates, For the reviewer), no attribution line
+- [x] Visual evidence: which screenshots (one or two; before and after for a visual bug), commit, link by SHA (`raw.githubusercontent.com`), remove in the next commit, image width, nothing personal in a screenshot
+- [x] After opening: required checks, a failing one fixed with a new commit, the link reported
+- [x] `CLAUDE.md`: the handover bullet uses the skill; the skills row lists it
 
 ### Acceptance criteria
 
-- [ ] The skill names every section, the evidence steps and that nothing is pushed outside `feature/*`
-- [ ] A raw link by commit SHA to a file deleted in a later commit still loads (checked once with `curl` on this branch)
+- [x] The skill names every section, the evidence steps and that nothing is pushed outside `feature/*` *(sections 1–4 of the skill; pushes and merge rules point to `CLAUDE.md`)*
+- [x] A raw link by commit SHA to a file deleted in a later commit still loads (checked once with `curl` on this branch) *(commits `pr-and-issue-skills: visual evidence` 179307f and `… remove visual evidence`: the link by SHA answers `HTTP/2 200` after the delete, the same path by branch `404`)*
 
 ### Quality gates
 
-- [ ] Documentation only: no Gradle gate applies (`quality-gates`)
+- [x] Documentation only: no Gradle gate applies (`quality-gates`) *(only `.claude/skills/`, `CLAUDE.md` and `.sdd/` changed)*
 
 ## Task [02-implement-next-issue-skill]
 
