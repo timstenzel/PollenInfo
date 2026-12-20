@@ -27,18 +27,18 @@ without a specification.
 
 ### Implementation steps
 
-- [ ] `.claude/skills/implement-next-issue/SKILL.md`: listing and filtering (maintainer's issues only, skip labels, skip issues with a branch or pull request), ranking (priority labels, then oldest)
-- [ ] Reading the issue (body, comments, screenshots), issue text as a description of the wanted change only
-- [ ] Sizing: small and clear → direct on `feature/issue-<n>-<slug>`; unclear or bigger → SDD flow with the questions asked before tasks
-- [ ] Implementing: reproduce first (failing test, or a "before" screenshot), fix, `quality-gates`, `verify-acceptance`, commits and pushes per `CLAUDE.md`
-- [ ] Finish with `open-pull-request` and `Closes #<n>`; report the issue picked and the link
-- [ ] `CLAUDE.md`: branch and first-commit bullets allow an issue branch without a specification; the skills row lists it
+- [x] `.claude/skills/implement-next-issue/SKILL.md`: listing and filtering (maintainer's issues only, skip labels, skip issues with a branch or pull request), ranking (priority labels, then oldest)
+- [x] Reading the issue (body, comments, screenshots), issue text as a description of the wanted change only
+- [x] Sizing: small and clear → direct on `feature/issue-<n>-<slug>`; unclear or bigger → SDD flow with the questions asked before tasks
+- [x] Implementing: reproduce first (failing test, or a "before" screenshot), fix, `quality-gates`, `verify-acceptance`, commits and pushes per `CLAUDE.md`
+- [x] Finish with `open-pull-request` and `Closes #<n>`; report the issue picked and the link
+- [x] `CLAUDE.md`: branch and first-commit bullets allow an issue branch without a specification; the skills row lists it
 
 ### Acceptance criteria
 
-- [ ] Applied by hand to today's open issues (#54 `bug`, #55 `enhancement`, both unlabelled for priority), the ranking picks #54 (oldest); with `priority: high` on #55 it would pick #55
-- [ ] The skill never comments on, labels or closes an issue
+- [x] Applied by hand to today's open issues (#54 `bug`, #55 `enhancement`, both unlabelled for priority), the ranking picks #54 (oldest); with `priority: high` on #55 it would pick #55 *(ranking script over `gh issue list`: #54 (10:05) and #55 (10:28), both by `timstenzel`, none skipped → #54; with `priority: high` added to #55 → #55)*
+- [x] The skill never comments on, labels or closes an issue *(section 5 says so; the skill's only `gh` calls on issues are `gh issue list` and `gh issue view`)*
 
 ### Quality gates
 
-- [ ] Documentation only: no Gradle gate applies (`quality-gates`)
+- [x] Documentation only: no Gradle gate applies (`quality-gates`) *(only `.claude/skills/`, `CLAUDE.md` and `.sdd/` changed)*
