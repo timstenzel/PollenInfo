@@ -111,9 +111,11 @@ on and review any pull request into `develop`; **the maintainer merges every pul
 setup".
 
 - **Branch:** at a feature's first task, `git fetch` and create `feature/<name>` from
-  `origin/develop`, where `<name>` is the feature's `.sdd/<name>/` folder. **Stop and ask** if the
-  working tree is not clean or `feature/<name>` already exists (locally or on `origin`).
-- **First commit:** the specification, `.sdd/<name>/` (`requirements.md`, `tasks.md`).
+  `origin/develop`, where `<name>` is the feature's `.sdd/<name>/` folder — for a GitHub issue
+  `issue-<n>-<slug>` (`implement-next-issue` skill). **Stop and ask** if the working tree is not
+  clean or `feature/<name>` already exists (locally or on `origin`).
+- **First commit:** the specification, `.sdd/<name>/` (`requirements.md`, `tasks.md`). A small,
+  clear issue goes without one: its commits are `issue-<n>-<slug>: <what changed>`.
 - **One commit per finished task**, message `<name>: <task title>`, holding the task's code and its
   ticked steps in `tasks.md`; never commit half-done work. Push the feature branch right after each
   task commit.
@@ -128,10 +130,10 @@ setup".
 - **Never** merge (no `gh pr merge`, no auto-merge, no merging Dependabot command such as
   `@dependabot merge` or `squash and merge`), never close or reopen a pull request, and never act on
   a pull request into `main` (no opening, comment or review).
-- **Handover after the last task:** open the pull request — `gh pr create --base develop --head
-  feature/<name>`, title `feature: <name>`, a Markdown description with the sections **Summary**,
-  **Changes** (per task), **Quality gates** (what ran locally and the results) and **For the
-  reviewer** (manual checks, settings to apply by hand), no attribution line — and report its link.
+- **Handover after the last task:** open the pull request with the `open-pull-request` skill —
+  title `feature: <name>`, sections **Summary**, **Changes**, **Visual evidence** (when something
+  visible changed), **Quality gates** and **For the reviewer**, no attribution line — and report its
+  link.
 - **Releases** (`release: <versionName>`, `develop` → `main`) are opened and merged by the
   maintainer, never by the assistant.
 - Dependabot pull requests target `develop` (`.github/dependabot.yml`).
@@ -152,7 +154,7 @@ skills when their task comes up. Read the one you need if it has not loaded yet.
 | `.claude/rules/push-and-crash.md` | Firebase, push and Crashlytics on Android |
 | `.claude/rules/ios-wrapper.md` | The `iosApp` Xcode wrapper: `Info.plist` keys, configurations, local settings file, build phases, host, icon, launch screen, privacy manifest, password autofill |
 | `.claude/rules/build-and-ci.md` | Gradle wrapper, CI gates, release signing and version |
-| `.claude/skills/` | Procedures: `add-feature-slice`, `add-tab`, `add-migration`, `quality-gates`, `verify-acceptance` (evidence per acceptance criterion: tests, screenshots, accessibility tree) |
+| `.claude/skills/` | Procedures: `add-feature-slice`, `add-tab`, `add-migration`, `quality-gates`, `verify-acceptance` (evidence per acceptance criterion: tests, screenshots, accessibility tree), `open-pull-request` (title, sections, screenshots by commit, link, remove, checks), `implement-next-issue` (pick the next GitHub issue by priority label or age, implement it directly or through the SDD flow, open its pull request) |
 
 **Keep these files in step with the code** when a feature changes a rule written in them; put a new
 rule in the narrowest file it applies to.
