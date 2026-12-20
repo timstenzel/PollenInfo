@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -39,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ch.stenzel.tim.polleninfo.core.ui.format.DateWording
 import ch.stenzel.tim.polleninfo.core.ui.layout.MeadowCard
+import ch.stenzel.tim.polleninfo.core.ui.platform.PlatformSwitch
 import ch.stenzel.tim.polleninfo.feature.alarms.domain.model.AlarmSchedule
 import ch.stenzel.tim.polleninfo.resources.Res
 import ch.stenzel.tim.polleninfo.resources.alarm_edit_action
@@ -130,7 +130,7 @@ internal fun AlarmCard(
                     }
                 }
                 Spacer(Modifier.width(8.dp))
-                Switch(
+                PlatformSwitch(
                     checked = enabled,
                     onCheckedChange = onEnabledToggled,
                     modifier = Modifier.semantics { contentDescription = switchDescription },

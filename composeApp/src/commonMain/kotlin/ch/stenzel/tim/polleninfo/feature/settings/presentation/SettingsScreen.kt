@@ -34,7 +34,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +63,7 @@ import ch.stenzel.tim.polleninfo.core.ui.layout.ScreenHeader
 import ch.stenzel.tim.polleninfo.core.ui.layout.TabScreenFrame
 import ch.stenzel.tim.polleninfo.core.ui.link.openSafely
 import ch.stenzel.tim.polleninfo.core.ui.platform.PlatformChoiceDialog
+import ch.stenzel.tim.polleninfo.core.ui.platform.PlatformSwitch
 import ch.stenzel.tim.polleninfo.resources.Res
 import ch.stenzel.tim.polleninfo.resources.common_cancel
 import ch.stenzel.tim.polleninfo.resources.settings_account_delete
@@ -372,8 +372,8 @@ private fun LanguageSection(language: AppLanguage, onClick: () -> Unit) {
  * The privacy policy on polleninfo.ch, in the app's language (the URL is a per-language resource,
  * "System default" falling back to English), then — where the platform reports crashes — the
  * crash-report switch with one sentence on what is sent and to whom. The switch's whole row is the
- * toggle, so a screen reader announces label, explanation and state as one switch; the [Switch]
- * itself takes no clicks of its own.
+ * toggle, so a screen reader announces label, explanation and state as one switch; the
+ * [PlatformSwitch] itself takes no clicks of its own.
  */
 @Composable
 private fun PrivacySection(crashReportsAvailable: Boolean, enabled: Boolean, onToggled: (Boolean) -> Unit) {
@@ -400,7 +400,7 @@ private fun CrashReportsRow(enabled: Boolean, onToggled: (Boolean) -> Unit) {
         subtitle = stringResource(Res.string.settings_crash_reports_description),
         modifier = Modifier.toggleable(value = enabled, role = Role.Switch, onValueChange = onToggled),
     ) {
-        Switch(checked = enabled, onCheckedChange = null)
+        PlatformSwitch(checked = enabled, onCheckedChange = null)
     }
 }
 

@@ -55,7 +55,10 @@ Details live in the ViewModels and their tests; these are the decisions that are
   flip back + `ToggleFailed` event on failure). Limit `MAX_ALARMS` = 10 (backend's limit).
   Each alarm is an `AlarmCard` worded from `AlarmSummary`'s parts (`typeSummary`, `daysSummary` —
   spoken for the weekday circles — `speciesSummary`; the minimum tag `alarm_tag_minimum` /
-  `alarm_tag_any`); the card is one focus stop, its switch ("Alarm for …") another. A paused card
+  `alarm_tag_any`); the card is one focus stop, its switch ("Alarm for …") another. The switch is
+  `core/ui/platform/PlatformSwitch`: Android Material's switch; iOS an iOS-style switch drawn in
+  Compose (51×31 track, `primary` on / `surfaceContainerHighest` off, white thumb with a shadow,
+  animated, no ripple, `Role.Switch`), not `UISwitch`. A paused card
   dims only its fill and type tile (`PAUSED_ALPHA`) — dimming its text would break 4.5:1 — and
   shows the `alarm_paused_label` overline. The header carries the `alarm_count` chip ("3 of 10")
   once there are alarms. The gold create button (Material's extended FAB names itself by its icon, so the icon carries `alarm_create`) and the snackbar (inverse colours) float in one
@@ -127,7 +130,8 @@ Details live in the ViewModels and their tests; these are the decisions that are
   applies the language at once. The Privacy section is always shown: first the "Privacy policy" row
   (open-link, `settings_privacy_policy_url` — `https://polleninfo.ch/<lang>/privacy/` per language,
   so "System default" on an unsupported language opens `en`), then the crash-report switch (whole
-  row `toggleable` with `Role.Switch`), only when `CrashReporter.isAvailable`; the switch only writes
+  row `toggleable` with `Role.Switch`; the `PlatformSwitch` in it takes no clicks — Material on
+  Android, the iOS-style switch on the iPhone, as on the alarm card), only when `CrashReporter.isAvailable`; the switch only writes
   `CrashReportingPreferences`, never the reporter; a failed write puts the switch back and sends
   `SettingsEvent.CrashReportsSaveFailed` (snackbar). The MeteoSwiss attribution (`settings_data_source_attribution`) is prescribed
   per language — **do not rephrase** (French keeps "Source:" without the space). Links go through

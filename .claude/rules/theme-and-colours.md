@@ -31,8 +31,9 @@ paths:
   **must stay `surface`** (on raised, dark Ash is 3.11:1), and ≥ 3:1 on raised and background (the
   Diary's tick chips), the dashed feeling line (`primary`) ≥ 3.5:1 on it too; body text (`onSurface`,
   `onSurfaceVariant`) and on-primary/on-accent/on-warning ≥ 4.5:1; button labels (`primary`,
-  `error`, on-primary-container) ≥ 4.5:1 and the dialog badge icon and the back arrow on glass ≥ 3:1
-  — both schemes. **Add every new foreground/background pairing to it.**
+  `error`, on-primary-container) ≥ 4.5:1 and the dialog badge icon and the back arrow on glass ≥ 3:1;
+  the iPhone switch's on track (`primary`) ≥ 3:1 on raised and on its off track (sunken) — both
+  schemes. **Add every new foreground/background pairing to it.**
 - `:theme` never sees `PollenSeverity`; the mapping is `core/ui/severity/SeverityColors.kt`, and it
   picks light/dark by **luminance of `colorScheme.surface`**, not `isSystemInDarkTheme()` (same rule
   for species and lake colours).

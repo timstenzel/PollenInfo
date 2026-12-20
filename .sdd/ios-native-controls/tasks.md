@@ -195,35 +195,35 @@ announced as a switch with its state. Android keeps the Material switch. Closes 
 
 ### Implementation steps
 
-- [ ] Add a platform switch (checked, optional on-change for rows that are toggleable themselves,
-      modifier); Android side is the Material switch.
-- [ ] iOS side: the iOS-style switch drawn in Compose, switch role and toggle state in its semantics,
-      thumb animated between the ends.
-- [ ] Use it on the alarm card and in Settings.
-- [ ] If a new colour pairing is introduced, add it to `PaletteContrastTest`.
-- [ ] Update `screens.md` (Alarms, Settings) and, if colours are added, `theme-and-colours.md`.
+- [x] Add a platform switch (checked, optional on-change for rows that are toggleable themselves,
+      modifier); Android side is the Material switch. *(`core/ui/platform/PlatformSwitch`; Android actual is `Switch(checked, onCheckedChange, modifier)`)*
+- [x] iOS side: the iOS-style switch drawn in Compose, switch role and toggle state in its semantics,
+      thumb animated between the ends. *(51×31 dp track, 27 dp white thumb 2 dp inset with a 3 dp shadow; track colour and thumb offset animated; with a callback `toggleable(role = Switch)` without ripple and the 48 dp minimum target; without one no semantics or clicks of its own)*
+- [x] Use it on the alarm card and in Settings.
+- [x] If a new colour pairing is introduced, add it to `PaletteContrastTest`. *(`switchPairs`: on track `primary` on raised and on the off track (sunken), test `the iPhone switch tells on from off`)*
+- [x] Update `screens.md` (Alarms, Settings) and, if colours are added, `theme-and-colours.md`. *(and `composeApp/CLAUDE.md`: the platform-control list; no colour added to the theme, the pairing is recorded in `theme-and-colours.md`)*
 
 ### Acceptance criteria
 
-- [ ] On the iPhone Simulator, the alarm card and Settings show the iOS-style switch, on and off, in
-      light and dark mode (screenshots).
-- [ ] Toggling an alarm's switch turns the alarm on and off as before; tapping the crash-reports row
-      toggles it (observed).
-- [ ] The accessibility tree shows a switch with its on/off state and the alarm card's description,
-      in French when the app is French.
-- [ ] At the largest Dynamic Type size the switch stays usable and unclipped (screenshot).
-- [ ] On the Android emulator both switches are the Material switch, unchanged (screenshot).
+- [x] On the iPhone Simulator, the alarm card and Settings show the iOS-style switch, on and off, in
+      light and dark mode (screenshots). *(iPhone 17 Pro / iOS 26.2, signed Debug against the local backend, throwaway XCUITest driver: alarm cards one paused, one on — `01-alarms-light` (on track `#2E5B3B`, off `#E7E8D6`, thumbs `#FFFFFF`), `02-alarms-dark` (`#A6D5A0` / `#0A110C`); Settings dark on and off — `03-settings-dark-on`, `03-settings-dark-off`; light on — `04-settings-light-on`)*
+- [x] Toggling an alarm's switch turns the alarm on and off as before; tapping the crash-reports row
+      toggles it (observed). *(alarm switch off: card "PAUSED", `value: 0`, server `PUT /devices/me/alarms/…` 200; on again: `value: 1`, another `PUT`; crash-reports row tapped: `value: 1` → `0` → `1`)*
+- [x] The accessibility tree shows a switch with its on/off state and the alarm card's description,
+      in French when the app is French. *(`Switch 'Alarm for Bern', value: 1` (51×48) beside the card's own button; Settings one `Switch` for the whole row (label + explanation), no second node for the drawn switch; French without restart: `Switch 'Alarme pour Bern', value: 0` / `1`, `Switch 'Envoyer les rapports de plantage, …'` — `05-settings-fr.txt`, `05-alarms-fr.txt`. Spoken output not listened to)*
+- [x] At the largest Dynamic Type size the switch stays usable and unclipped (screenshot). *(AX XXXL, French: switch keeps its 51×31 shape beside the wrapped title, whole and toggled by a tap (`value: 0` → `1`) — `06-alarms-xxxl`; crash-reports row — `06-settings-xxxl`)*
+- [x] On the Android emulator both switches are the Material switch, unchanged (screenshot). *(Medium_Phone_37: alarm card's Material switch, checkable node, content-desc "Alarm for Bern" — `07-android-alarms`; crash-reports row one checkable clickable node, the switch inside not clickable — `07-android-settings`)*
 
 ### Quality gates
 
-- [ ] `./gradlew :composeApp:testAndroidHostTest` passes.
-- [ ] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` passes; `iosSimulatorArm64Test` passes
-      if shared logic was added.
-- [ ] iPhone Simulator build (Debug and Release, unsigned) passes with no new warning.
-- [ ] `./gradlew :androidApp:lintRelease` passes.
-- [ ] `PaletteContrastTest` passes, with an entry for any new colour pairing.
-- [ ] `./gradlew :composeApp:checkTranslations` passes if strings changed.
-- [ ] No compiler warning; the quality-gates text checks (hard-coded text, Crashlytics greps) find nothing.
+- [x] `./gradlew :composeApp:testAndroidHostTest` passes. *(909 tests, 0 failures)*
+- [x] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` passes; `iosSimulatorArm64Test` passes
+      if shared logic was added. *(no shared logic, but the contrast test changed: 909 tests, 0 failures)*
+- [x] iPhone Simulator build (Debug and Release, unsigned) passes with no new warning. *(only Xcode's `appintentsmetadataprocessor` note)*
+- [x] `./gradlew :androidApp:lintRelease` passes.
+- [x] `PaletteContrastTest` passes, with an entry for any new colour pairing. *(on/raised 7.85:1 light, 8.77:1 dark; on/off 6.32:1 light, 11.51:1 dark)*
+- [x] `./gradlew :composeApp:checkTranslations` passes if strings changed. *(no string changed; passes)*
+- [x] No compiler warning; the quality-gates text checks (hard-coded text, Crashlytics greps) find nothing. *(hard-coded-text hits in the touched files are KDoc/comments only; the iOS Crashlytics grep's `log\(` matches `PlatformConfirmDialog(` / `PlatformChoiceDialog(` — false positives)*
 
 ## Task [06-swipe-back]
 

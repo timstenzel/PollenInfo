@@ -339,10 +339,12 @@ the compat one (see `libs.versions.toml`).
   `actual` builds the UIKit control from Kotlin (`UIKitView`, no Swift, nothing added to
   `objc-entry-points.txt`), tinted with `Color.toUIColor()` (`UIKitColors.kt`). Anything pure
   (conversions, roles) stays in `commonMain` and is tested there (`TimeOfDay.kt`, `AlertSpec.kt`).
-  Today: `PlatformTimeField`, `PlatformConfirmDialog`, `PlatformChoiceDialog` and
+  Today: `PlatformTimeField`, `PlatformConfirmDialog`, `PlatformChoiceDialog`,
   `PlatformMenuAnchor` (a choice from a menu, opened from a Meadow field the caller draws: Android
   Material's dropdown or exposed dropdown menu, iOS a pull-down `UIMenu` from an invisible
-  `UIButton` over the field).
+  `UIButton` over the field) and `PlatformSwitch` — the one iOS `actual` drawn in Compose instead
+  of UIKit (an iOS-style switch in the Meadow colours), so it scrolls and sits under the glass like
+  any Compose content; `onCheckedChange = null` inside a `toggleable` row.
 - **A `UIKitView` sits behind Compose's canvas**, in a transparent cut-out: Compose drawn later
   (the glass bars) covers it, but the glass blur cannot sample it, and around the native control the
   cut-out shows the window's colour unless the view's own background is set to the colour under it.
