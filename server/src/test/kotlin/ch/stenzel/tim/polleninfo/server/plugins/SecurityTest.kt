@@ -616,7 +616,7 @@ private class RecordingUserStore : UserStore {
 
     /** The email of an account whose password is "correct horse", created on first use. */
     fun existing(hasher: PasswordHasher): String {
-        accounts.getOrPut(EXISTING) { StoredCredentials(UserId(UUID.randomUUID()), hasher.hash("correct horse")) }
+        if (EXISTING !in accounts) accounts[EXISTING] = StoredCredentials(UserId(UUID.randomUUID()), hasher.hash("correct horse"))
         return EXISTING
     }
 
