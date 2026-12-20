@@ -144,7 +144,7 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
   these two files. On iOS (`PlatformModule.ios.kt`) all stores live in `Library/Application Support/`
   (not Documents), these two in its `secrets/` subdirectory, which is marked
   `NSURLIsExcludedFromBackupKey` on every launch — the **directory**, since DataStore's
-  write-and-rename would drop a flag on the file; a failure is logged (`NSLog`), not thrown.
+  write-and-rename would drop a flag on the file; a failure is logged (`writeToConsole`), not thrown.
 - `CrashReportingPreferences.enabled` (key `crash_reports_enabled`, `true` when unset) is an ordinary
   preference in the default DataStore — not a secret, kept in backups.
 - `FeelingPromptPreferences` (Home prompt dismissal) stays on the device under the legacy key
@@ -346,6 +346,10 @@ the compat one (see `libs.versions.toml`).
 - **`Icons.Default.*` is not transitive** for iOS; `material-icons-extended` is an explicit
   `commonMain` dependency — keep it.
 - `expect`/`actual` files use `.android.kt` / `.ios.kt` suffixes. A composable `expect fun` works.
+- **iOS logging goes through `core/console/writeToConsole(message)`**, never `NSLog` directly: a
+  Kotlin `String` handed to `NSLog`'s variadic arguments is no Objective-C object, so `%@` reads
+  garbage and the app crashes (issue #71). Build the text in Kotlin; the helper escapes `%`.
+  Check: `grep -rn 'NSLog' composeApp/src/iosMain` finds only `WriteToConsole.kt`.
 - **Native controls on iOS** live in `core/ui/platform/` as `@Composable expect fun Platform…`
   with the screens' one shared call: the Android `actual` is the Material/Meadow control, the iOS
   `actual` builds the UIKit control from Kotlin (`UIKitView`, no Swift, nothing added to
