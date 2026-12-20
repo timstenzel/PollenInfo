@@ -248,7 +248,11 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
   tested `confirmAlertSpec` (`AlertSpec.kt`): confirm `Destructive` (red) when the tone is
   `Destructive` or the confirm style `Danger`, else `Default`; dismiss `Cancel`. The alert's view gets the Meadow primary as `tintColor`, which colours
   the default answers up to iOS 18 only — iOS 26's glass alerts draw them in the label colour. Each
-  answer calls back once. Used by discard changes, delete alarm and log out. **No text
+  answer calls back once. Used by discard changes, delete alarm and log out. **A choice of one
+  option** (the app language) is `PlatformChoiceDialog`: Android a radio-button dialog, iOS the same
+  presenter as an action sheet (`AlertStyle.Sheet`) from the tested `choiceSheetSpec` — one `Default`
+  answer per option, the current one prefixed `CURRENT_CHOICE_MARK`, one `Cancel` last. The popover
+  anchor is set on an iPad only: an iPhone given one shows the sheet as a popover without Cancel. **No text
   field in a dialog:** on iOS, a field in a Compose dialog gets a hidden keyboard and scrambled input —
   typing goes on a screen of its own (the account deletion's password is the `DeleteAccount` screen).
 - **Adding a tab:** a `Screen` object, a `TopLevelDestination` entry (icon + `nav_*` string in all

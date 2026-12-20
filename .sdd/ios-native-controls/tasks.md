@@ -113,33 +113,33 @@ Android keeps its radio-button dialog.
 
 ### Implementation steps
 
-- [ ] Add the choice-sheet mapping to the shared alert description (options as default actions, the
-      current one marked with a check mark in its label, one cancel action last).
-- [ ] Unit tests for it: exactly the current option is marked, all options in order, one cancel last.
-- [ ] Turn the language dialog into a platform choice dialog; Android side is today's dialog.
-- [ ] iOS side: present the action sheet with task 02's presenter, with a popover anchor so it also
-      works on wide screens.
-- [ ] Update `screens.md` (Settings).
+- [x] Add the choice-sheet mapping to the shared alert description (options as default actions, the
+      current one marked with a check mark in its label, one cancel action last). *(`choiceSheetSpec` in `AlertSpec.kt`, `CURRENT_CHOICE_MARK = "✓ "`; `AlertSpec` gained `style` (`AlertStyle.Alert` / `Sheet`) and a nullable `message`)*
+- [x] Unit tests for it: exactly the current option is marked, all options in order, one cancel last. *(`ChoiceSheetSpecTest`, 7 tests: each option as current, first and last pinned, a current outside the options marks nothing, sheet style without message, a confirmation stays an alert)*
+- [x] Turn the language dialog into a platform choice dialog; Android side is today's dialog. *(`PlatformChoiceDialog` (generic over the option type); Android actual is the former `AlertDialog` with radio buttons, unchanged; `LanguageDialog` in `SettingsScreen.kt` calls it)*
+- [x] iOS side: present the action sheet with task 02's presenter, with a popover anchor so it also
+      works on wide screens. *(`presentAlert` maps `AlertStyle.Sheet` to `.actionSheet`; the anchor (screen centre, no arrow) is set on an iPad only — on the iPhone, iOS 26 turned an anchored sheet into a popover without its Cancel answer (first build, observed))*
+- [x] Update `screens.md` (Settings). *(and `composeApp/CLAUDE.md`, Confirmation dialogs: the choice sheet)*
 
 ### Acceptance criteria
 
-- [ ] Choice-sheet unit tests pass on the JVM and the iOS Simulator.
-- [ ] On the iPhone Simulator, the language row opens an iOS action sheet with all languages and the
-      current one marked (screenshot).
-- [ ] Choosing French switches the app to French at once; Cancel changes nothing (observed).
-- [ ] VoiceOver reads each language and identifies the current one as selected (observed; check how
-      the check mark is read).
-- [ ] In dark mode the sheet is readable and Meadow-tinted (screenshot).
-- [ ] On the Android emulator the radio-button dialog is unchanged (screenshot).
+- [x] Choice-sheet unit tests pass on the JVM and the iOS Simulator. *(`ChoiceSheetSpecTest` 7/7 on both; all 908 tests pass on each)*
+- [x] On the iPhone Simulator, the language row opens an iOS action sheet with all languages and the
+      current one marked (screenshot). *(iPhone 17 Pro / iOS 26.2: `Sheet 'Language'`, "✓ System default", English, Deutsch, Français, Italiano, Cancel — `01-sheet`; iOS 26 shows the iPhone sheet centred)*
+- [x] Choosing French switches the app to French at once; Cancel changes nothing (observed). *(Cancel: row still "System default"; Français: at once "Paramètres", row "Français, Modifier la langue" — `03-french`; Annuler in French: unchanged; "Langue du système" restored the system default)*
+- [ ] ~~VoiceOver reads each language and identifies the current one as selected (observed; check how
+      the check mark is read).~~ *(partly skipped: the accessibility tree has one `Button` per language, labelled as shown, the current one `'✓ System default'` / `'✓ Français'`, and `'Cancel'` / `'Annuler'` — `sheet.txt`, `sheet-fr.txt`; UIAlertAction has no selected trait, so the mark in the label is the only selection cue. Spoken output (how VoiceOver reads "✓") not listened to)*
+- [ ] ~~In dark mode the sheet is readable and Meadow-tinted (screenshot).~~ *(partly skipped: readable in dark mode, observed — `05-dark-sheet` (white text on dark glass, French). The Meadow tint is set but, as with task 02's alerts, iOS 26's glass sheets draw answers in the label colour; no iOS 18 runtime installed to see the tint)*
+- [x] On the Android emulator the radio-button dialog is unchanged (screenshot). *(Medium_Phone_37: serif "Language", five radio rows, System default checked, Cancel text button — `06-android-dialog`)*
 
 ### Quality gates
 
-- [ ] `./gradlew :composeApp:testAndroidHostTest` passes.
-- [ ] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` and `iosSimulatorArm64Test` pass.
-- [ ] iPhone Simulator build (Debug and Release, unsigned) passes with no new warning.
-- [ ] `./gradlew :androidApp:lintRelease` passes.
-- [ ] `./gradlew :composeApp:checkTranslations` passes if strings changed.
-- [ ] No compiler warning; the quality-gates text checks (hard-coded text, Crashlytics greps) find nothing.
+- [x] `./gradlew :composeApp:testAndroidHostTest` passes. *(908 tests, 0 failures)*
+- [x] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` and `iosSimulatorArm64Test` pass. *(908 tests, 0 failures)*
+- [x] iPhone Simulator build (Debug and Release, unsigned) passes with no new warning. *(only Xcode's `appintentsmetadataprocessor` note)*
+- [x] `./gradlew :androidApp:lintRelease` passes.
+- [x] `./gradlew :composeApp:checkTranslations` passes if strings changed. *(no string changed; passes)*
+- [x] No compiler warning; the quality-gates text checks (hard-coded text, Crashlytics greps) find nothing. *(hard-coded-text hits are KDoc/comments only; the iOS Crashlytics grep's `log\(` matches `PlatformConfirmDialog(` / `PlatformChoiceDialog(` — false positives, no logging)*
 
 ## Task [04-native-list-menus]
 

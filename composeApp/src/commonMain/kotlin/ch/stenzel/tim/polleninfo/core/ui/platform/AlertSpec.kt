@@ -18,11 +18,20 @@ internal enum class AlertActionRole {
 /** One answer of a native alert: its [label] and its [role]. */
 internal data class AlertAction(val label: String, val role: AlertActionRole)
 
+/** How a native alert is shown: a centred alert, or a sheet of choices from the bottom edge. */
+internal enum class AlertStyle { Alert, Sheet }
+
 /**
- * A native alert or action sheet, independent of the platform: [title], [message] and the [actions]
- * in order. The platform side only translates it; which answer gets which role is decided here.
+ * A native alert or action sheet, independent of the platform: [title], [message] (none in a sheet
+ * that needs no explanation) and the [actions] in order, shown as [style]. The platform side only
+ * translates it; which answer gets which role is decided here.
  */
-internal data class AlertSpec(val title: String, val message: String, val actions: List<AlertAction>)
+internal data class AlertSpec(
+    val title: String,
+    val message: String?,
+    val actions: List<AlertAction>,
+    val style: AlertStyle = AlertStyle.Alert,
+)
 
 /** The index of the confirm answer in a [confirmAlertSpec]. */
 internal const val CONFIRM_ACTION_INDEX = 0
@@ -54,3 +63,30 @@ internal fun confirmAlertSpec(
         ),
     )
 }
+
+/**
+ * Put before the current option's label in a [choiceSheetSpec]: an action sheet's answers have no
+ * checked state, so the mark is part of the text.
+ */
+internal const val CURRENT_CHOICE_MARK = "\u2713 "
+
+/**
+ * The action sheet of a choice from [options]: one [AlertActionRole.Default] answer per option, in
+ * order, labelled by [optionText] — the [current] one marked with [CURRENT_CHOICE_MARK] — and one
+ * [AlertActionRole.Cancel] answer last. The answer at index `i < options.size` is `options[i]`.
+ */
+internal fun <T> choiceSheetSpec(
+    title: String,
+    options: List<T>,
+    current: T,
+    optionText: (T) -> String,
+    cancelLabel: String,
+): AlertSpec = AlertSpec(
+    title = title,
+    message = null,
+    actions = options.map { option ->
+        val label = optionText(option)
+        AlertAction(if (option == current) CURRENT_CHOICE_MARK + label else label, AlertActionRole.Default)
+    } + AlertAction(cancelLabel, AlertActionRole.Cancel),
+    style = AlertStyle.Sheet,
+)

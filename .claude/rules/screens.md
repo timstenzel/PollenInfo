@@ -117,7 +117,12 @@ Details live in the ViewModels and their tests; these are the decisions that are
   (`delay` on the main dispatcher, so tests drive it with the test dispatcher's time); the server's
   per-account limits stay silent, so the app cannot tell a dropped email.
 - **Settings** observes the station, the session and the crash-report choice; layout: the green account card (email and "Log out" — which asks first in a `ConfirmDialog`: Android the Meadow dialog, iOS a native alert with "Log out" not red (the alert is Meadow-tinted, which iOS 26's glass alerts ignore: label colour) and Cancel — or "Not logged in" and "Log in"; "Logged in as" is split off `settings_account_logged_in_as` only where the address ends the sentence), then one overline + raised card per group (station, language, privacy, data source, impressum, and "Delete account" in red while logged in, opening the `DeleteAccount` screen: the warning, the password field, a request error as a `Banner`, the `Danger` button; `DeleteAccountViewModel` leaves with `DeleteAccountEvent.Done` once — on success, on a `SignedOutException` and on a logout elsewhere; while it deletes, the back button and the system back do nothing, and a started deletion runs to its end (`NonCancellable`) even if the screen goes, so a deleted account never leaves its session on the phone), each row an icon tile, title, subtitle (the row's action wording) and a chevron or open-link icon, the deletion note under the impressum card, the version line; the station name falls
-  back to the stored one, never an error. The Privacy section is always shown: first the "Privacy policy" row
+  back to the stored one, never an error. The language row opens the choice of every
+  `AppLanguage` (`PlatformChoiceDialog`): Android a Material dialog with radio buttons and Cancel; iOS
+  a native action sheet titled "Language", the current one prefixed "✓ " (`CURRENT_CHOICE_MARK`:
+  action sheets have no checked state, VoiceOver reads the mark as part of the label), Cancel last
+  (iOS 26 shows it centred on the iPhone; an iPad gets a popover at the screen centre). Choosing
+  applies the language at once. The Privacy section is always shown: first the "Privacy policy" row
   (open-link, `settings_privacy_policy_url` — `https://polleninfo.ch/<lang>/privacy/` per language,
   so "System default" on an unsupported language opens `en`), then the crash-report switch (whole
   row `toggleable` with `Role.Switch`), only when `CrashReporter.isAvailable`; the switch only writes
