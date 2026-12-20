@@ -105,8 +105,10 @@ call reports no JDK, export `JAVA_HOME` for that one call).
 
 `develop` is the integration branch, `main` holds releases. Every feature is a pull request into
 `develop` (squash merge, one commit `feature: <name>`); a release is a pull request `develop` →
-`main` (merge commit). The maintainer opens, reviews and merges every pull request. Repository
-setup (rulesets, merge methods): `deploy/README.md`, "Repository setup".
+`main` (merge commit). The assistant opens its feature pull requests into `develop` and may comment
+on and review any pull request into `develop`; **the maintainer merges every pull request** and owns
+`main` and releases. Repository setup (rulesets, merge methods): `deploy/README.md`, "Repository
+setup".
 
 - **Branch:** at a feature's first task, `git fetch` and create `feature/<name>` from
   `origin/develop`, where `<name>` is the feature's `.sdd/<name>/` folder. **Stop and ask** if the
@@ -115,15 +117,21 @@ setup (rulesets, merge methods): `deploy/README.md`, "Repository setup".
 - **One commit per finished task**, message `<name>: <task title>`, holding the task's code and its
   ticked steps in `tasks.md`; never commit half-done work. Push the feature branch right after each
   task commit.
-- **Never** push to `develop` or `main`, **never** force-push (the only exception: the own feature
-  branch after a rebase the maintainer asked for), **never** merge, and **never** open, edit or merge
-  a pull request (no `gh pr …`).
-- **Handover after the last task:** report the compare link
-  `https://github.com/timstenzel/PollenInfo/compare/develop...feature/<name>?expand=1`, the title
-  `feature: <name>` and a ready-to-paste Markdown description with the sections **Summary**,
+- **Pushes** go to `feature/*` branches only. **Never** push to `develop` or `main`, nor to someone
+  else's branch (Dependabot's included: a commit there stops Dependabot from rebasing it), and
+  **never** force-push (the only exception: the own feature branch after a rebase the maintainer
+  asked for).
+- **Pull requests into `develop`** (`gh pr …` allowed): open one from the own `feature/<name>` branch
+  and update the title and description of the ones the assistant opened; comment on and review any
+  pull request into `develop` — the assistant's, Dependabot's (commands such as `@dependabot rebase`
+  or `@dependabot recreate` included) and the maintainer's.
+- **Never** merge (no `gh pr merge`, no auto-merge, no merging Dependabot command such as
+  `@dependabot merge` or `squash and merge`), never close or reopen a pull request, and never act on
+  a pull request into `main` (no opening, comment or review).
+- **Handover after the last task:** open the pull request — `gh pr create --base develop --head
+  feature/<name>`, title `feature: <name>`, a Markdown description with the sections **Summary**,
   **Changes** (per task), **Quality gates** (what ran locally and the results) and **For the
-  reviewer** (manual checks, settings to apply by hand). Only in the message — no file, and no
-  attribution line in the description.
+  reviewer** (manual checks, settings to apply by hand), no attribution line — and report its link.
 - **Releases** (`release: <versionName>`, `develop` → `main`) are opened and merged by the
   maintainer, never by the assistant.
 - Dependabot pull requests target `develop` (`.github/dependabot.yml`).
