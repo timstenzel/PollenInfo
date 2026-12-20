@@ -147,6 +147,15 @@ class PaletteContrastTest {
         )
     }
 
+    // The iPhone's switch (`PlatformSwitch`, alarm card and Settings, both on raised): the state is
+    // told by the track, `primary` when on and `surfaceContainerHighest` when off, so the on track
+    // must stand out from the card and from the off track. The white thumb is iOS's own and carries
+    // no state but its end; Android's Material switch has its own edge and thumb colours.
+    private fun Scheme.switchPairs() = listOf(
+        Pair("switch on (primary)", "raised", colors.primary, colors.surfaceContainerLowest, GRAPHICS),
+        Pair("switch on (primary)", "switch off (sunken)", colors.primary, colors.surfaceContainerHighest, GRAPHICS),
+    )
+
     // Alarm editor: the chosen type card's icon on its faint tile over the green; the save error in
     // the glass action bar; the time picker's selected hour or minute box and the dial's hand-picked
     // number. Chips, fields, day circles and the window error (error on raised) are covered above;
@@ -229,6 +238,11 @@ class PaletteContrastTest {
     }
 
     @Test
+    fun `the iPhone switch tells on from off`() {
+        assertAllMeet { switchPairs() }
+    }
+
+    @Test
     fun `the alarm editor and its time picker are readable`() {
         assertAllMeet { alarmEditorPairs() }
     }
@@ -250,6 +264,7 @@ class PaletteContrastTest {
             assertTrue(scheme.allStationsPairs().size == PollenSeverity.entries.size + 4, scheme.name)
             assertTrue(scheme.diaryPairs().size == 7 * 2 + 2, scheme.name)
             assertTrue(scheme.alarmsPairs().size == 4, scheme.name)
+            assertTrue(scheme.switchPairs().size == 2, scheme.name)
             assertTrue(scheme.alarmEditorPairs().size == 4, scheme.name)
             assertTrue(scheme.settingsPairs().size == 3, scheme.name)
         }

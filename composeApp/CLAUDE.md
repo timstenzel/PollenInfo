@@ -46,7 +46,7 @@ module. Code moves to `core/<area>` (same `data/`/`domain/` layering) once a sec
 | `result`, `network`, `di`, `startup` | `Result`/`AppError`; `API_BASE_URL`, `createHttpClient`, `checkSuccess()`; Koin; startup gate |
 | `ui/severity`, `ui/species`, `ui/feeling`, `ui/format`, `ui/error`, `ui/password` | Shared composables and wording: `SeverityBar`, `SeverityGauge`, `SpeciesTile`/`SpeciesTileGrid`/`SpeciesListHeading`, `ReadingAgePill`, `speciesColor`/`speciesName`/`speciesIcon`, `Feeling.label()`/`icon()`, `DateWording`, `ResourceText`, `AppError.message()`, `PasswordField` |
 | `ui/layout` | `TabScreenFrame`, `ScreenFrame` (non-tab), `GlassBar`, `ScreenHeader`, `TabCenteredContent`, `TabPullToRefreshBox`, `LocalBottomBarPadding`, `MeadowCard` (raised card with Figma's card shadow), `KeyBadge` (log-in and reset emblem) |
-| `ui/selection` | `SegmentedToggle` (single choice as a pill, e.g. Week/Month/Year), `DropdownPill` (compact dropdown in a row of controls; its label is only spoken), `MeadowFilterChip` + `ChipLabel` (pill chips, filled `primary` when selected, no check mark), `MeadowCheckbox` (the box only; the row around it is `toggleable` with `Role.Checkbox`) |
+| `ui/selection` | `SegmentedToggle` (single choice as a pill, e.g. Week/Month/Year), `DropdownPill` (compact dropdown in a row of controls over `PlatformMenuAnchor`; its label is only spoken), `MeadowFilterChip` + `ChipLabel` (pill chips, filled `primary` when selected, no check mark), `MeadowCheckbox` (the box only; the row around it is `toggleable` with `Role.Checkbox`) |
 | `ui/field` | `SelectField` (label above value on raised with a hairline edge and a trailing icon, for values picked from a menu or picker; red edge and label on error), `MeadowTextField` (the same box for typed text in a `TextFieldState`: `primary` 2 dp edge while focused, hint or error below, `readOnly` dimmed like disabled; with an `obfuscation` mode a `BasicSecureTextField`, which `PasswordField` builds on, its eye switching `Visible`/`Hidden`) |
 | `ui/status` | `StatusCard` + `StatusTone` (error, empty and gate states; `Neutral` adds pollen-gold grains (`grains = true` on any tone, e.g. Alarms' notifications gate), `centered = false` for a gate that lists points), `Banner` (warning that is not an error; `icon = null` for a caution, `iconTint = error` for a failed action, e.g. Account's log-in error), `ShimmerBox` + `SkeletonBlock`/`SkeletonCanvas` (loading skeletons) |
 | `ui/button`, `ui/dialog` | `PillButton` + `PillButtonStyle`; `ConfirmDialog` + `DialogTone` |
@@ -204,6 +204,16 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
   ALARMS, SETTINGS). Icon-only, so the `nav_*` `contentDescription` is the only name. The bar shows
   exactly when `TopLevelDestination.current(isOnRoute)` is non-null; non-tab screens (`Onboarding`,
   `AlarmEditor`, `ChangeStation`, `Account`, `ResetPassword`, `DeleteAccount`, `Example`) hide it.
+- **System back** is Android's back and, on iOS, the swipe from the left screen edge: Compose
+  Multiplatform sends it as a back event, always on (1.13 has no switch for the start edge;
+  `ComposeUIViewController`'s `endEdgePanGestureBehavior` stays at its default, off). Every pushed
+  screen goes back through the `NavHost`, or through its own `NavigationBackHandler` (alarm editor,
+  Delete account), so the swipe asks what the back button asks. **Tabs:** Android's back from a tab
+  lands on Home, from Home it leaves the app; on iOS the swipe leaves no tab — `navigation/TabBackGuard`
+  (in the four non-Home tab destinations, so it is registered after the `NavHost`'s handler and is
+  asked first) swallows it where `systemBackLeavesTab` is `false` (iOS). A swipe started on a pushed
+  screen stays with the handler that started it. Checked on the Simulator by swipe on every pushed
+  screen and every tab (2026-12-20).
 - **Glass bar** (`navigation/GlassNavigationBar` on `core/ui/layout/GlassBar`, shared with the
   non-tab action bar): 36 dp upper corners, `meadowColors.glass` tint, `outline` hairline along the
   top; the current tab sits on a 60×44 `primary` pill. Each tab is a `Role.Tab` `selectable` named
@@ -242,9 +252,19 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
 - **Buttons** are `core/ui/button/PillButton(style)`: 52 dp pills in `Primary` (main action),
   `Tonal`, `Outline`, `Text` (least emphasis, e.g. Cancel), `Danger` (red outline, destructive) and
   `Accent` (pollen gold, at most one per screen); `busy` shows the progress spinner in the label.
-- **Confirmation dialogs** are `core/ui/dialog/ConfirmDialog`: centred icon badge (`DialogTone.Neutral`
-  sage, `Destructive` warm with a red icon), serif title (a heading), centred text, confirm and a
-  `Text` dismiss stacked full width. Used by discard changes, delete alarm and log out. **No text
+- **Confirmation dialogs** are `core/ui/dialog/ConfirmDialog` (over `core/ui/platform/PlatformConfirmDialog`).
+  Android: centred icon badge (`DialogTone.Neutral` sage, `Destructive` warm with a red icon), serif
+  title (a heading), centred text, confirm and a `Text` dismiss stacked full width. iOS: a native
+  `UIAlertController` alert, no icon, presented from the top-most view controller over
+  `LocalUIViewController` and dismissed when it leaves composition; the roles come from the pure,
+  tested `confirmAlertSpec` (`AlertSpec.kt`): confirm `Destructive` (red) when the tone is
+  `Destructive` or the confirm style `Danger`, else `Default`; dismiss `Cancel`. The alert's view gets the Meadow primary as `tintColor`, which colours
+  the default answers up to iOS 18 only — iOS 26's glass alerts draw them in the label colour. Each
+  answer calls back once. Used by discard changes, delete alarm and log out. **A choice of one
+  option** (the app language) is `PlatformChoiceDialog`: Android a radio-button dialog, iOS the same
+  presenter as an action sheet (`AlertStyle.Sheet`) from the tested `choiceSheetSpec` — one `Default`
+  answer per option, the current one prefixed `CURRENT_CHOICE_MARK`, one `Cancel` last. The popover
+  anchor is set on an iPad only: an iPhone given one shows the sheet as a popover without Cancel. **No text
   field in a dialog:** on iOS, a field in a Compose dialog gets a hidden keyboard and scrambled input —
   typing goes on a screen of its own (the account deletion's password is the `DeleteAccount` screen).
 - **Adding a tab:** a `Screen` object, a `TopLevelDestination` entry (icon + `nav_*` string in all
@@ -326,4 +346,24 @@ the compat one (see `libs.versions.toml`).
 - **`Icons.Default.*` is not transitive** for iOS; `material-icons-extended` is an explicit
   `commonMain` dependency — keep it.
 - `expect`/`actual` files use `.android.kt` / `.ios.kt` suffixes. A composable `expect fun` works.
+- **Native controls on iOS** live in `core/ui/platform/` as `@Composable expect fun Platform…`
+  with the screens' one shared call: the Android `actual` is the Material/Meadow control, the iOS
+  `actual` builds the UIKit control from Kotlin (`UIKitView`, no Swift, nothing added to
+  `objc-entry-points.txt`), tinted with `Color.toUIColor()` (`UIKitColors.kt`). Anything pure
+  (conversions, roles) stays in `commonMain` and is tested there (`TimeOfDay.kt`, `AlertSpec.kt`).
+  Today: `PlatformTimeField`, `PlatformConfirmDialog`, `PlatformChoiceDialog`,
+  `PlatformMenuAnchor` (a choice from a menu, opened from a Meadow field the caller draws: Android
+  Material's dropdown or exposed dropdown menu, iOS a pull-down `UIMenu` from an invisible
+  `UIButton` over the field) and `PlatformSwitch` — the one iOS `actual` drawn in Compose instead
+  of UIKit (an iOS-style switch in the Meadow colours), so it scrolls and sits under the glass like
+  any Compose content; `onCheckedChange = null` inside a `toggleable` row.
+- **A `UIKitView` sits behind Compose's canvas**, in a transparent cut-out: Compose drawn later
+  (the glass bars) covers it, but the glass blur cannot sample it, and around the native control the
+  cut-out shows the window's colour unless the view's own background is set to the colour under it.
+  With `isNativeAccessibilityEnabled` VoiceOver reads the UIKit view, so give it the label and value
+  in the app language (UIKit's own texts follow the device language) and hide the Compose label.
+  An invisible control over Compose content uses `placedAsOverlay = true` (above the canvas, no
+  cut-out); Compose's hit testing still decides whether a touch reaches it. Neither kind gets
+  touches a Compose layer above takes — but the glass bars take none outside their buttons, so a tap
+  on a bar's margin reaches the control beneath, as it reaches a Compose control there.
 - **Always compile an iOS target after touching `commonMain`.**
