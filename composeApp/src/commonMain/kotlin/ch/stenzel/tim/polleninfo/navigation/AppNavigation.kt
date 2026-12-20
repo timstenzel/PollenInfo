@@ -41,6 +41,11 @@ import dev.chrisbanes.haze.rememberHazeState
  * Screens draw behind the glass bar: the `NavHost` is not padded for it but is the bar's blur
  * source, and the bar's height reaches the tab screens as [LocalBottomBarPadding] (zero while the
  * bar is hidden).
+ *
+ * Back: every pushed screen goes back through the `NavHost` — Android's system back and, on iOS, the
+ * swipe from the left screen edge (Compose Multiplatform sends it as a back event, always on). The
+ * tabs other than Home carry a [TabBackGuard]: on Android back leads to Home, on iOS the swipe leaves
+ * no tab.
  */
 @Composable
 fun AppNavigation(startDestination: Screen) {
@@ -101,10 +106,12 @@ private fun AppNavHost(
         }
 
         composable<Screen.AllStations> {
+            TabBackGuard()
             AllStationsScreen()
         }
 
         composable<Screen.Diary> {
+            TabBackGuard()
             DiaryScreen(
                 onLogIn = { navController.navigate(Screen.Account(AccountMode.LOGIN)) },
                 onCreateAccount = { navController.navigate(Screen.Account(AccountMode.REGISTER)) },
@@ -130,6 +137,7 @@ private fun AppNavHost(
         }
 
         composable<Screen.Alarms> {
+            TabBackGuard()
             AlarmsScreen(
                 onCreateAlarm = { navController.navigate(Screen.AlarmEditor()) },
                 onEditAlarm = { id -> navController.navigate(Screen.AlarmEditor(id)) },
@@ -144,6 +152,7 @@ private fun AppNavHost(
         }
 
         composable<Screen.Settings> {
+            TabBackGuard()
             SettingsScreen(
                 onChangeStation = { navController.navigate(Screen.ChangeStation) },
                 onLogIn = { navController.navigate(Screen.Account(AccountMode.LOGIN)) },

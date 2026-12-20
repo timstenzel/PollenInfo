@@ -234,27 +234,27 @@ the Simulator; only what fails is fixed. Blocked by: 02. Closes #63.
 
 ### Implementation steps
 
-- [ ] On the Simulator, swipe back from the left edge on each pushed screen (Account, Reset password,
-      Alarm editor, Change station, Delete account) and record the result.
-- [ ] Check that the iOS entry point's Compose configuration has the back gesture enabled; enable it
-      if not.
-- [ ] Fix every screen where the swipe does not go back, or bypasses the screen's own back handling.
-- [ ] Update `screens.md` (back navigation on iOS) and `ios-wrapper.md` if the entry point changed.
+- [x] On the Simulator, swipe back from the left edge on each pushed screen (Account, Reset password,
+      Alarm editor, Change station, Delete account) and record the result. *(before any change: all five went back — Account → Settings, Reset password → Log in → Settings, Change station → Settings, editor without changes → list, with changes → the discard alert, Delete account → Settings. Failed: a swipe on the Alarms, Settings, Diary and All stations tabs went to Home — Android's back-to-Home rule)*
+- [x] Check that the iOS entry point's Compose configuration has the back gesture enabled; enable it
+      if not. *(Compose Multiplatform 1.13's `ComposeUIViewControllerConfiguration` has no switch for it: "The start edge pan gestures will always be handled as back navigation events" (KDoc of `endEdgePanGestureBehavior`, default `Disabled`); `MainViewController` unchanged)*
+- [x] Fix every screen where the swipe does not go back, or bypasses the screen's own back handling. *(pushed screens needed nothing; the tabs: `navigation/TabBackGuard` — a `NavigationBackHandler` that swallows the event where `systemBackLeavesTab` is `false` (iOS `actual`; Android `true`, so it stays disabled there), in the four non-Home tab destinations, registered after the `NavHost`'s handler and so asked first; a swipe in progress stays with the handler that started it (`NavigationEventProcessor.inProgressHandler`))*
+- [x] Update `screens.md` (back navigation on iOS) and `ios-wrapper.md` if the entry point changed. *(`screens.md`: alarm editor and Delete account name the left-edge swipe; `composeApp/CLAUDE.md` Navigation: "System back" with the tab guard; entry point unchanged, so `ios-wrapper.md` untouched)*
 
 ### Acceptance criteria
 
-- [ ] On the iPhone Simulator, a left-edge swipe goes back on Account, Reset password, Change station
-      and Delete account (observed, recorded per screen).
-- [ ] In the alarm editor with unsaved changes, a left-edge swipe shows the discard question and the
-      changes stay until it is confirmed (screenshot, observed).
-- [ ] In the alarm editor without changes, a left-edge swipe leaves at once (observed).
-- [ ] The tab screens are not left by a swipe (observed).
-- [ ] On the Android emulator, system back behaves as before on the same screens (observed).
+- [x] On the iPhone Simulator, a left-edge swipe goes back on Account, Reset password, Change station
+      and Delete account (observed, recorded per screen). *(iPhone 17 Pro / iOS 26.2, signed Debug against the local backend, throwaway XCUITest driver, swipe x 1 → 320 pt; with the fix: Change station → Settings, Account (Log in) → Settings, Reset password → Log in → Settings (one screen per swipe), Delete account → Settings (throwaway account); while the deletion ran (backend paused with `kill -STOP`) the swipe was swallowed — screen stayed, button disabled — and after resuming `DELETE /users/me` 204 → Settings "Not logged in")*
+- [x] In the alarm editor with unsaved changes, a left-edge swipe shows the discard question and the
+      changes stay until it is confirmed (screenshot, observed). *(minimum level set to High, swipe: `Alert 'Discard changes?'`, Keep editing + red Discard over "Edit alarm" — `ed-dirty-alert`; Keep editing → still the editor, High selected; swipe again → Discard → alarm list; reopened: Any selected, the change not saved)*
+- [x] In the alarm editor without changes, a left-edge swipe leaves at once (observed). *(no alert, Alarms list at once)*
+- [x] The tab screens are not left by a swipe (observed). *(failed before the fix (all four non-Home tabs went to Home); with it: Alarms, Settings, Diary, All stations and Home each still selected after a swipe — `tab-alarms-after-swipe`)*
+- [x] On the Android emulator, system back behaves as before on the same screens (observed). *(Medium_Phone_37, debug build against the local backend: Change station → Settings; Reset password → Log in → Settings; new-alarm editor without changes → list, with changes → Meadow "Discard changes?" dialog, Keep editing stays, Discard → list; Delete account (throwaway account) → Settings; Settings, Alarms, Diary, All stations tabs → Home; Home → leaves the app (launcher))*
 
 ### Quality gates
 
-- [ ] `./gradlew :composeApp:testAndroidHostTest` passes.
-- [ ] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` passes.
-- [ ] iPhone Simulator build (Debug and Release, unsigned) passes with no new warning.
-- [ ] `./gradlew :androidApp:lintRelease` passes if Android or shared code changed.
-- [ ] No compiler warning; the quality-gates text checks (hard-coded text, Crashlytics greps) find nothing.
+- [x] `./gradlew :composeApp:testAndroidHostTest` passes. *(909 tests, 0 failures)*
+- [x] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` passes.
+- [x] iPhone Simulator build (Debug and Release, unsigned) passes with no new warning. *(only Xcode's `appintentsmetadataprocessor` note)*
+- [x] `./gradlew :androidApp:lintRelease` passes if Android or shared code changed.
+- [x] No compiler warning; the quality-gates text checks (hard-coded text, Crashlytics greps) find nothing. *(no hard-coded-text hit in the touched files; the iOS Crashlytics grep's `log\(` matches `PlatformConfirmDialog(` / `PlatformChoiceDialog(` — false positives)*

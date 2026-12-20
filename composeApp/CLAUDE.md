@@ -204,6 +204,16 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
   ALARMS, SETTINGS). Icon-only, so the `nav_*` `contentDescription` is the only name. The bar shows
   exactly when `TopLevelDestination.current(isOnRoute)` is non-null; non-tab screens (`Onboarding`,
   `AlarmEditor`, `ChangeStation`, `Account`, `ResetPassword`, `DeleteAccount`, `Example`) hide it.
+- **System back** is Android's back and, on iOS, the swipe from the left screen edge: Compose
+  Multiplatform sends it as a back event, always on (1.13 has no switch for the start edge;
+  `ComposeUIViewController`'s `endEdgePanGestureBehavior` stays at its default, off). Every pushed
+  screen goes back through the `NavHost`, or through its own `NavigationBackHandler` (alarm editor,
+  Delete account), so the swipe asks what the back button asks. **Tabs:** Android's back from a tab
+  lands on Home, from Home it leaves the app; on iOS the swipe leaves no tab — `navigation/TabBackGuard`
+  (in the four non-Home tab destinations, so it is registered after the `NavHost`'s handler and is
+  asked first) swallows it where `systemBackLeavesTab` is `false` (iOS). A swipe started on a pushed
+  screen stays with the handler that started it. Checked on the Simulator by swipe on every pushed
+  screen and every tab (2026-12-20).
 - **Glass bar** (`navigation/GlassNavigationBar` on `core/ui/layout/GlassBar`, shared with the
   non-tab action bar): 36 dp upper corners, `meadowColors.glass` tint, `outline` hairline along the
   top; the current tab sits on a 60×44 `primary` pill. Each tab is a `Role.Tab` `selectable` named
