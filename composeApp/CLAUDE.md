@@ -246,7 +246,10 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
   Change station (Save) and the alarm editor (Save); Account and Delete account keep their button in
   the form. The
   content draws behind both and is handed padding for the back button's row and the bar's measured
-  height (or the safe bottom, keyboard included, without a bar). The overline names where the screen
+  height (or the safe bottom without a bar). The open keyboard **shortens** the content (`imePadding`
+  outside the screen's scroll) instead of padding it inside the scroll, so the scroll ends above the
+  keyboard and keeps the focused field in view (issue #67); padding inside the scroll would leave a
+  field behind the keyboard counting as visible. The overline names where the screen
   belongs (`nav_settings`, `nav_alarms`, `settings_section_account`; Onboarding the untranslated
   "PollenInfo").
 - **Buttons** are `core/ui/button/PillButton(style)`: 52 dp pills in `Primary` (main action),
