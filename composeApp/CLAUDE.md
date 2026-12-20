@@ -209,7 +209,9 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
   top; the current tab sits on a 60×44 `primary` pill. Each tab is a `Role.Tab` `selectable` named
   by its `nav_*` description. The blur is Haze (`haze` + `haze-blur`, pinned in the catalog): the
   `NavHost` is the `hazeSource`, the bar the `hazeBlur`; below Android 12 Haze draws the tint alone
-  with its alpha boosted, which keeps the icons readable.
+  with its alpha boosted, which keeps the icons readable. **No noise** (`noiseFactor(0f)` in
+  `Modifier.glass`): Haze's default grain drew speckled copies of the glass edges on a Galaxy A16
+  (issue #54).
 - **`navigateToTab`**: `popUpTo<Screen.Home> { saveState = true }`, `launchSingleTop`,
   `restoreState`. Pop to `Screen.Home`, **not** `findStartDestination()` — after a fresh install the
   start destination (Onboarding) is already popped and the `popUpTo` would be silently ignored.
