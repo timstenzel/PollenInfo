@@ -1,0 +1,105 @@
+# Tasks: A wider diary graph (issue #61)
+
+Derived from `requirements.md`. The Technical Annex was verified against the codebase on 2026-12-21
+(`origin/develop`, `c5b271d`): `DiaryChart`, `DiaryChartGeometry`, `FeelingIcons.kt`
+(`Feeling.icon()`) and `SeverityLabel.kt` (`labelResource()`) exist as described; no conflict.
+
+Each task is visible on its own in the Diary on both platforms; the before screenshots (small
+device, week/month/year) are taken before task 01 changes anything.
+
+Quality gates (apply to every task, repeated per task for checking off):
+
+- **QG-app**: `./gradlew :composeApp:testAndroidHostTest` and `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` pass.
+- **QG-lint**: `./gradlew :androidApp:lintRelease` passes (no warning).
+- **QG-l10n**: `./gradlew :composeApp:checkTranslations` passes.
+- **QG-docs**: the Diary paragraph of `.claude/rules/screens.md` describes the chart as built.
+
+---
+
+## Task 01-feeling-faces-on-right-axis
+
+The diary graph's right axis shows the four feeling faces instead of the feeling words, in the
+feeling line's colour, each at the height of the level it shares; the right gutter shrinks to the
+face's width, so the plot grows on every device and in every language.
+
+### Implementation steps
+
+- [ ] Take before screenshots of the Diary (week, month, year) on a small Android emulator and an iOS Simulator
+- [ ] Draw one face per feeling at its feeling tick, tinted with the feeling colour, sized with the font scale
+- [ ] Size the end gutter and the top inset from the face instead of the feeling words; drop the feeling-word measuring
+- [ ] Update the chart's KDoc and the Diary paragraph in `.claude/rules/screens.md` (faces on the right axis)
+
+### Acceptance criteria
+
+- [ ] The right axis shows four faces and no feeling words, in the feeling line's colour (screenshot, Android and iOS)
+- [ ] The saddest face is level with the Very high grid line and the happiest with the Low grid line (screenshot)
+- [ ] The plot is wider than in the before screenshot of the same view and device
+- [ ] At the largest font size the faces and words are not clipped (screenshot)
+- [ ] The graph's spoken description is unchanged (accessibility tree)
+
+### Quality gates
+
+- [ ] QG-app
+- [ ] QG-lint
+- [ ] QG-l10n
+- [ ] QG-docs
+
+---
+
+## Task 02-short-severity-words
+
+The diary graph's left axis labels the five levels with the short words of the requirements' table
+in English, German, French and Italian; the full severity words stay everywhere else in the app.
+
+### Implementation steps
+
+- [ ] Add the five `diary_chart_level_*` strings in all four languages
+- [ ] Map each severity to its short word and use it for the chart's level labels
+- [ ] Test the mapping (`DiaryLevelLabelTest`)
+- [ ] Update the Diary paragraph in `.claude/rules/screens.md` (short level words)
+
+### Acceptance criteria
+
+- [ ] `DiaryLevelLabelTest`: every severity maps to its own short word, none to the full word's resource
+- [ ] In English the levels read None, Low, Mod., High, V.high bottom to top (screenshot)
+- [ ] In German the levels read Kein, Ger., Mäss., Hoch, S.hoch (screenshot); French and Italian strings match the table
+- [ ] Home still shows the full severity word (screenshot)
+- [ ] Date labels still never overlap and the most recent date is labelled (screenshot, month view)
+
+### Quality gates
+
+- [ ] QG-app
+- [ ] QG-lint
+- [ ] QG-l10n
+- [ ] QG-docs
+
+---
+
+## Task 03-thinner-lines-by-range
+
+The diary graph draws its species lines, feeling line and feeling dots by range: week as today,
+month thinner, year thinnest, so a year of data stays readable as separate lines and a single
+answered day is still a visible dot.
+
+### Implementation steps
+
+- [ ] Add the pure range → strokes rule (`diaryChartStrokes`) with the annex's values
+- [ ] Test it (`DiaryChartStrokesTest`)
+- [ ] Draw the chart with the strokes of the shown range, replacing the fixed width constants
+- [ ] Update the Diary paragraph in `.claude/rules/screens.md` (line widths by range)
+- [ ] Update the diary chart in Figma's Components page (faces, short words, thinner lines)
+- [ ] Take after screenshots (week, month, year) on the same devices as the before screenshots
+
+### Acceptance criteria
+
+- [ ] `DiaryChartStrokesTest`: week keeps 2.5/3/5.5/2 dp; month is strictly thinner than week and strictly thicker than year in every field; the dot always exceeds its ring and the feeling line
+- [ ] The week view's lines look as in the before screenshot (screenshot)
+- [ ] The year view's species lines are distinguishable from each other (screenshot, Android and iOS)
+- [ ] In the year view a single answered day between unanswered days shows a dot (screenshot or test data)
+
+### Quality gates
+
+- [ ] QG-app
+- [ ] QG-lint
+- [ ] QG-l10n
+- [ ] QG-docs
