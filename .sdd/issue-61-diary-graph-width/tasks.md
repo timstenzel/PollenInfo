@@ -53,25 +53,25 @@ in English, German, French and Italian; the full severity words stay everywhere 
 
 ### Implementation steps
 
-- [ ] Add the five `diary_chart_level_*` strings in all four languages
-- [ ] Map each severity to its short word and use it for the chart's level labels
-- [ ] Test the mapping (`DiaryLevelLabelTest`)
-- [ ] Update the Diary paragraph in `.claude/rules/screens.md` (short level words)
+- [x] Add the five `diary_chart_level_*` strings in all four languages
+- [x] Map each severity to its short word and use it for the chart's level labels
+- [x] Test the mapping (`DiaryLevelLabelTest`)
+- [x] Update the Diary paragraph in `.claude/rules/screens.md` (short level words)
 
 ### Acceptance criteria
 
-- [ ] `DiaryLevelLabelTest`: every severity maps to its own short word, none to the full word's resource
-- [ ] In English the levels read None, Low, Mod., High, V.high bottom to top (screenshot)
-- [ ] In German the levels read Kein, Ger., Mäss., Hoch, S.hoch (screenshot); French and Italian strings match the table
-- [ ] Home still shows the full severity word (screenshot)
-- [ ] Date labels still never overlap and the most recent date is labelled (screenshot, month view)
+- [x] `DiaryLevelLabelTest`: every severity maps to its own short word, none to the full word's resource *(`each level has its own short word on the chart`, `the chart never shows the full severity word`: 2 tests, 0 failures)*
+- [x] In English the levels read None, Low, Mod., High, V.high bottom to top (screenshot) *(`02/android-en-{week,month,year}.png`)*
+- [x] In German the levels read Kein, Ger., Mäss., Hoch, S.hoch (screenshot); French and Italian strings match the table *(`02/android-{de,fr,it}-month.png`: Nul/Faib./Mod./Élev./T.élev. and Ness./Bas./Mod./Alto/M.alto)*
+- [x] Home still shows the full severity word (screenshot) *(`02/android-en-home.png`: gauge "None" — the only level Bern has in December, so its full and short word coincide; Home still goes through the untouched `label()`, and the test above pins that the chart's words are other resources)*
+- [x] Date labels still never overlap and the most recent date is labelled (screenshot, month view) *(`02/android-{en,fr,it}-month.png`: five dates 23 Nov…21 Dec, now all fit; German three, none touching; 21 Dec labelled in each)*
 
 ### Quality gates
 
-- [ ] QG-app
-- [ ] QG-lint
-- [ ] QG-l10n
-- [ ] QG-docs
+- [x] QG-app
+- [x] QG-lint
+- [x] QG-l10n
+- [x] QG-docs
 
 ---
 

@@ -216,6 +216,11 @@
         <item quantity="one">Graphique de votre journal et de %1$d type de pollen, 12 derniers mois</item>
         <item quantity="other">Graphique de votre journal et de %1$d types de pollen, 12 derniers mois</item>
     </plurals>
+    <string name="diary_chart_level_none">Nul</string>
+    <string name="diary_chart_level_low">Faib.</string>
+    <string name="diary_chart_level_moderate">Mod.</string>
+    <string name="diary_chart_level_high">Élev.</string>
+    <string name="diary_chart_level_very_high">T.élev.</string>
 
     <!-- Alarms: the list, its rows' summaries and the editor. %1$s in alarm_time_description is the
          field's name, %2$s its time (HH:mm), read as one: "Report time 08:00". -->

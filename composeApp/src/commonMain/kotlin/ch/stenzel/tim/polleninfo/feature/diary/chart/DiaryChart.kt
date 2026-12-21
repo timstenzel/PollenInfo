@@ -29,15 +29,15 @@ import ch.stenzel.tim.polleninfo.core.history.domain.model.HistoryRange
 import ch.stenzel.tim.polleninfo.core.measurement.domain.model.PollenSeverity
 import ch.stenzel.tim.polleninfo.core.ui.feeling.icon
 import ch.stenzel.tim.polleninfo.core.ui.format.rememberDateWording
-import ch.stenzel.tim.polleninfo.core.ui.severity.label
 import ch.stenzel.tim.polleninfo.core.ui.species.speciesColor
 import kotlin.math.ceil
 import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The diary graph: one line per species in its palette colour, and the user's [entries] as the
- * feeling line, all on one scale (None at the bottom, Very high at the top). Severity words label
- * the left side, the feeling faces the right in the feeling line's colour — the saddest level with
+ * feeling line, all on one scale (None at the bottom, Very high at the top). Short severity words
+ * ("Mod.", "V.high") label the left side, the feeling faces the right in the feeling line's colour — the saddest level with
  * "Very high" — so the plot keeps most of the card's width; dates run below
  * in the app's language: the weekday ("Tue", "Di") for a week, "4 Sep" ("4. Sep.") for a month, the
  * month alone ("Oct") for a year, whose ticks are month starts. The card around it names the period.
@@ -68,7 +68,7 @@ fun DiaryChart(
     val colors = speciesIds.associateWith { speciesColor(it) }
     val description = diaryChartDescription(speciesIds.size, range).resolve()
     // Resolved here: the draw lambda below is not composable.
-    val severityWords = DiaryLevels.map { it.label() }
+    val severityWords = DiaryLevels.map { stringResource(it.chartLabelResource()) }
     // Decorative like everywhere else: the chart's description is what a screen reader hears.
     val faces = Feeling.entries.associateWith { rememberVectorPainter(it.icon()) }
     val faceTint = ColorFilter.tint(feelingColor)
