@@ -50,25 +50,25 @@ while the Diary is loading, failed or signed out; a running load brings the answ
 
 ### Implementation steps
 
-- [ ] Diary repository: add `recorded: Flow<DiaryEntry>` — emits the entry the backend returned from `record` (`201` stored, `200` the day's first answer), on success only, no replay; the implementation is the shared Koin single, so Home and the Diary see the same flow
-- [ ] Test fake: implement `recorded` with the same semantics (first answer final, nothing on a failure)
-- [ ] Diary ViewModel: collect `recorded`; when the state is content not loading, the date is inside the shown history and not yet among the entries, add it (entries kept in date order); otherwise do nothing; never request anything
-- [ ] Repository tests (`MockEngine`): emits on `201`, emits the first answer on `200`, emits nothing on a 5xx, a `401` or without a session
-- [ ] ViewModel tests: an answer recorded after content is shown joins the entries with no further history or answers request and no loading flag, also with another station than the home station chosen; one dated outside the window is ignored; one whose date is already among the entries changes nothing; one arriving during `Loading`, `Error`, `SignedOut` or a content reload (`isLoading`) changes nothing; a load held open by the entries gate still ends with today's answer; after an `Error`, Retry loads a chart with today's answer
-- [ ] Docs: ViewModel KDoc (answers from `recorded` join the shown chart), `.claude/rules/screens.md` Diary paragraph, `composeApp/CLAUDE.md` `core/diary` row (`recorded`)
+- [x] Diary repository: add `recorded: Flow<DiaryEntry>` — emits the entry the backend returned from `record` (`201` stored, `200` the day's first answer), on success only, no replay; the implementation is the shared Koin single, so Home and the Diary see the same flow
+- [x] Test fake: implement `recorded` with the same semantics (first answer final, nothing on a failure)
+- [x] Diary ViewModel: collect `recorded`; when the state is content not loading, the date is inside the shown history and not yet among the entries, add it (entries kept in date order); otherwise do nothing; never request anything
+- [x] Repository tests (`MockEngine`): emits on `201`, emits the first answer on `200`, emits nothing on a 5xx, a `401` or without a session
+- [x] ViewModel tests: an answer recorded after content is shown joins the entries with no further history or answers request and no loading flag, also with another station than the home station chosen; one dated outside the window is ignored; one whose date is already among the entries changes nothing; one arriving during `Error` or `SignedOut` changes nothing; one arriving during `Loading` or a content reload (`isLoading`) leaves the state as it is and lands with that load's result (also when its answers request had already returned — changed from the annex, which would have lost it); a load held open by the entries gate still ends with today's answer; after an `Error`, Retry loads a chart with today's answer
+- [x] Docs: ViewModel KDoc (answers from `recorded` join the shown chart), `.claude/rules/screens.md` Diary paragraph, `composeApp/CLAUDE.md` `core/diary` row (`recorded`)
 
 ### Acceptance criteria
 
-- [ ] `recorded` emits the stored answer for a `201` and the day's first answer for a `200`, and nothing for a failed send or without a session (repository tests)
-- [ ] With the Diary showing a chart, an answer recorded through the shared repository appears in its entries without another history or answers request and without `isLoading` (ViewModel test)
-- [ ] The same holds with another station than the home station chosen (ViewModel test)
-- [ ] An answer dated outside the shown window, one already among the entries, or one arriving while the Diary is `Loading`, reloading, `Error` or `SignedOut`, leaves the state unchanged; Retry after an `Error` shows today's answer (ViewModel tests)
-- [ ] On an emulator: open the Diary, switch to Home, answer "How do you feel today?", switch back — today's dot is shown with no loading indicator (screenshot); the same on the iOS Simulator (screenshot)
+- [x] `recorded` emits the stored answer for a `201` and the day's first answer for a `200`, and nothing for a failed send or without a session (repository tests) *(DiaryRepositoryImplTest: `recorded emits the stored answer of a 201`, `recorded emits the first answer of a 200 rather than the one sent`, `recorded emits nothing for a server error`, `… for a 401`, `… without a session`, `recorded replays nothing to a later collector`; 24 tests, 0 failures on the JVM and the iOS Simulator)*
+- [x] With the Diary showing a chart, an answer recorded through the shared repository appears in its entries without another history or answers request and without `isLoading` (ViewModel test) *(DiaryViewModelTest: `an answer recorded while the chart is shown joins it without a request or loading`)*
+- [x] The same holds with another station than the home station chosen (ViewModel test) *(`an answer recorded while another station is shown joins its chart`)*
+- [x] An answer dated outside the shown window, one already among the entries, or one arriving while the Diary is `Loading`, reloading, `Error` or `SignedOut`, leaves the state unchanged; Retry after an `Error` shows today's answer (ViewModel tests) *(`an answer for a day after the shown window is ignored`, `an answer already among the entries changes nothing`, `an answer recorded during the first load leaves Loading and lands with the load`, `a load held by the answers request still ends with today's answer`, `an answer recorded during a reload keeps the old chart unchanged and lands with the new one`, `an answer recorded during Error leaves it and Retry shows the answer`, `an answer recorded while signed out leaves SignedOut`, `a failed recording changes nothing`; 61 tests, 0 failures on the JVM and the iOS Simulator. During a load the state is unchanged and the answer lands with the load's result)*
+- [ ] ~~On an emulator: open the Diary, switch to Home, answer "How do you feel today?", switch back — today's dot is shown with no loading indicator (screenshot); the same on the iOS Simulator (screenshot)~~ *(skipped in part: Android met — Medium_Phone_37 against `:server:run`, Bern, 21 Dec 2026: Diary month without a dot, Home answered "Bad", back on the Diary the dot is at the right edge level with High/Bad already mid-crossfade (0.3 s) and no skeleton (`captures/diary-chart-ends-today/02-home-answer-joins-open-diary/01-diary-before.png`, `03-…immediate.png`, `04-diary-after.png`); iOS: the shared code passes `:composeApp:iosSimulatorArm64Test`, but the Simulator's UI could not be driven from here — an iPhone screenshot needs a manual check)*
 - [ ] The pull request into `develop` is opened with the `open-pull-request` skill, its Visual evidence holding the screenshots of both tasks
 
 ### Quality gates
 
-- [ ] `./gradlew :composeApp:testAndroidHostTest` passes
-- [ ] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` passes
-- [ ] `./gradlew :androidApp:lintRelease` passes
-- [ ] No compiler warnings (builds run with warnings as errors)
+- [x] `./gradlew :composeApp:testAndroidHostTest` passes *(67 classes, 928 tests, 0 failures)*
+- [x] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` passes *(and `iosSimulatorArm64Test`: 0 failures)*
+- [x] `./gradlew :androidApp:lintRelease` passes
+- [x] No compiler warnings (builds run with warnings as errors)

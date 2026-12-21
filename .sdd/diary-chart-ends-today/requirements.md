@@ -153,8 +153,10 @@ which days a chart covers.
   - In `init`, collects `diaryRepository.recorded`: when `_uiState.value` is `DiaryUiState.Content`
     and the entry's date is inside `history.from..history.until` and not yet in `entries`, the state
     becomes `content.copy(entries = (entries + entry).sortedBy { it.date })`. Any other state
-    (`Loading`, `Error`, `SignedOut`, or `Content` with `isLoading`) is left unchanged — a running
-    load asks `entries(...)` up to today and brings the answer itself. No request is made.
+    (`Loading`, `Error`, `SignedOut`, or `Content` with `isLoading`) is left unchanged. No request
+    is made. *(Changed in task 02:)* while a load runs the answer is kept and merged into that
+    load's result, because its `entries(...)` request may have returned before the answer was given;
+    `Error` and `SignedOut` ignore it, the next load asks for it.
   - KDoc: remove "Today's answer is never drawn … no answer joins the graph between loads"; describe
     the window ending today and answers from `recorded` joining the shown chart.
 - `feature/diary/presentation/DiaryUiState.kt` — KDoc of `entries`: today's answer is included.

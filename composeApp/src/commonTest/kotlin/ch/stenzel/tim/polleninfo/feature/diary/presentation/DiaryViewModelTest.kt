@@ -410,10 +410,11 @@ class DiaryViewModelTest {
     }
 
     @Test
-    fun `an answer given after the load joins the graph only with the next load`() = runTest {
+    fun `an answer stored elsewhere after the load joins the graph only with the next load`() = runTest {
         val viewModel = viewModel()
         advanceUntilIdle()
 
+        // Stored without this phone's repository recording it, as an answer from another phone.
         diaryRepository.store(LocalDate(2026, 9, 20), Feeling.BAD)
         advanceUntilIdle()
         assertEquals(emptyList(), assertIs<DiaryUiState.Content>(viewModel.uiState.value).entries)
@@ -466,6 +467,174 @@ class DiaryViewModelTest {
         advanceUntilIdle()
 
         assertFalse(assertIs<DiaryUiState.Content>(viewModel.uiState.value).hasNoEntries)
+    }
+
+    // --- Answers recorded on Home ---
+
+    private val today = LocalDate(2026, 10, 4)
+
+    @Test
+    fun `an answer recorded while the chart is shown joins it without a request or loading`() = runTest {
+        diaryRepository.store(LocalDate(2026, 10, 3), Feeling.GOOD)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        diaryRepository.record(Feeling.BAD)
+        runCurrent()
+
+        val content = assertIs<DiaryUiState.Content>(viewModel.uiState.value)
+        assertFalse(content.isLoading)
+        assertEquals(
+            listOf(DiaryEntry(LocalDate(2026, 10, 3), Feeling.GOOD), DiaryEntry(today, Feeling.BAD)),
+            content.entries,
+        )
+        assertEquals(listOf("PZH" to HistoryRange.MONTH), historyRepository.requested)
+        assertEquals(listOf(monthWindow), diaryRepository.entriesRequests)
+    }
+
+    @Test
+    fun `an answer recorded while another station is shown joins its chart`() = runTest {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        historyRepository.result = Result.Success(stationHistory(stationAbbr = "PBS"))
+        viewModel.onStationSelected("PBS")
+        advanceUntilIdle()
+
+        diaryRepository.record(Feeling.VERY_BAD)
+        runCurrent()
+
+        val content = assertIs<DiaryUiState.Content>(viewModel.uiState.value)
+        assertEquals("PBS", content.stationAbbr)
+        assertFalse(content.isLoading)
+        assertEquals(listOf(DiaryEntry(today, Feeling.VERY_BAD)), content.entries)
+        assertEquals(2, historyRepository.requested.size)
+        assertEquals(2, diaryRepository.entriesRequests.size)
+    }
+
+    @Test
+    fun `an answer for a day after the shown window is ignored`() = runTest {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        val shown = viewModel.uiState.value
+
+        // The screen stayed open over midnight: the backend's today is the day after the window.
+        diaryRepository.today = LocalDate(2026, 10, 5)
+        diaryRepository.record(Feeling.BAD)
+        runCurrent()
+
+        assertEquals(shown, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `an answer already among the entries changes nothing`() = runTest {
+        diaryRepository.store(today, Feeling.GOOD)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        val shown = viewModel.uiState.value
+
+        // A second try today: the backend keeps and returns the first answer.
+        diaryRepository.record(Feeling.VERY_BAD)
+        runCurrent()
+
+        assertEquals(shown, viewModel.uiState.value)
+        assertEquals(listOf(DiaryEntry(today, Feeling.GOOD)), assertIs<DiaryUiState.Content>(shown).entries)
+    }
+
+    @Test
+    fun `an answer recorded during the first load leaves Loading and lands with the load`() = runTest {
+        historyRepository.gate = CompletableDeferred()
+        val viewModel = viewModel()
+        runCurrent()
+        // The answers request has already returned, without today's answer.
+        assertEquals(1, diaryRepository.entriesRequests.size)
+
+        diaryRepository.record(Feeling.BAD)
+        runCurrent()
+        assertIs<DiaryUiState.Loading>(viewModel.uiState.value)
+
+        historyRepository.gate?.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf(DiaryEntry(today, Feeling.BAD)), assertIs<DiaryUiState.Content>(viewModel.uiState.value).entries)
+        assertEquals(1, diaryRepository.entriesRequests.size)
+    }
+
+    @Test
+    fun `a load held by the answers request still ends with today's answer`() = runTest {
+        diaryRepository.entriesGate = CompletableDeferred()
+        val viewModel = viewModel()
+        runCurrent()
+
+        diaryRepository.record(Feeling.BAD)
+        runCurrent()
+        assertIs<DiaryUiState.Loading>(viewModel.uiState.value)
+
+        diaryRepository.entriesGate?.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf(DiaryEntry(today, Feeling.BAD)), assertIs<DiaryUiState.Content>(viewModel.uiState.value).entries)
+    }
+
+    @Test
+    fun `an answer recorded during a reload keeps the old chart unchanged and lands with the new one`() = runTest {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        historyRepository.gate = CompletableDeferred()
+        historyRepository.result = Result.Success(stationHistory(from = LocalDate(2026, 9, 28), days = 7))
+        viewModel.onRangeSelected(HistoryRange.WEEK)
+        runCurrent()
+        val reloading = assertIs<DiaryUiState.Content>(viewModel.uiState.value)
+        assertTrue(reloading.isLoading)
+
+        diaryRepository.record(Feeling.BAD)
+        runCurrent()
+        assertEquals(reloading, viewModel.uiState.value)
+
+        historyRepository.gate?.complete(Unit)
+        advanceUntilIdle()
+        val loaded = assertIs<DiaryUiState.Content>(viewModel.uiState.value)
+        assertEquals(HistoryRange.WEEK, loaded.historyRange)
+        assertEquals(listOf(DiaryEntry(today, Feeling.BAD)), loaded.entries)
+    }
+
+    @Test
+    fun `an answer recorded during Error leaves it and Retry shows the answer`() = runTest {
+        historyRepository.result = Result.Failure(IOException("backend unreachable"))
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        diaryRepository.record(Feeling.BAD)
+        runCurrent()
+        assertEquals(DiaryUiState.Error(AppError.Network), viewModel.uiState.value)
+
+        historyRepository.result = Result.Success(stationHistory())
+        viewModel.retry()
+        advanceUntilIdle()
+        assertEquals(listOf(DiaryEntry(today, Feeling.BAD)), assertIs<DiaryUiState.Content>(viewModel.uiState.value).entries)
+    }
+
+    @Test
+    fun `an answer recorded while signed out leaves SignedOut`() = runTest {
+        sessionRepository.current = null
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        diaryRepository.record(Feeling.BAD)
+        runCurrent()
+
+        assertEquals(DiaryUiState.SignedOut, viewModel.uiState.value)
+        assertEquals(emptyList(), historyRepository.requested)
+    }
+
+    @Test
+    fun `a failed recording changes nothing`() = runTest {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        val shown = viewModel.uiState.value
+
+        diaryRepository.recordFailure = IOException("backend unreachable")
+        diaryRepository.record(Feeling.BAD)
+        runCurrent()
+
+        assertEquals(shown, viewModel.uiState.value)
     }
 
     // --- The account's answers ---

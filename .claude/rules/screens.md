@@ -43,7 +43,11 @@ Details live in the ViewModels and their tests; these are the decisions that are
   persisted; the station dropdown never writes the stored station. Feelings share the y-axis via
   `Feeling.level` (higher is worse). The chart never bridges a missing day. The window ends
   **today** (`historyWindow` on both sides): today's answer is drawn, its pollen is a gap (no daily
-  mean before the day is over) and today is not marked otherwise.
+  mean before the day is over) and today is not marked otherwise. An answer recorded on Home reaches
+  the Diary through `DiaryRepository.recorded` (the shared single; no replay, success only): it joins
+  a shown chart at once, without a request or `isLoading`; during a load it is kept for that load's
+  result (its answers request may already have returned); `Error` and `SignedOut` ignore it (the
+  next load asks for it).
   `DiaryChartGeometry` and `diaryChartDescription` are pure. Layout: intro line, `DropdownPill`
   (Android a Material dropdown menu; iOS the native pull-down menu with the diary's station ticked,
   see Onboarding and Change station) + `SegmentedToggle` (wrapping when they don't fit), the chart card titled with

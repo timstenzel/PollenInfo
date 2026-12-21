@@ -55,7 +55,16 @@ import kotlinx.datetime.minus
  * range — asks for the history and for the answers of the same days at once, the window computed as
  * the backend computes the history's ([historyWindow]). Either failing is [DiaryUiState.Error], so
  * a missing feeling line is never mistaken for "no answers"; a `401` returns to the gate. "Today" is
- * [swissToday] of [clock]. No answer joins the graph between loads.
+ * [swissToday] of [clock].
+ *
+ * Between loads, an answer recorded elsewhere (Home's question) arrives through
+ * [DiaryRepository.recorded] and joins the shown chart at once, with no request and no `isLoading`,
+ * when its date is inside the shown history and not among the entries yet. While a load runs
+ * (`Loading`, or `Content` with `isLoading`) the state is left as it is and the answer is kept for
+ * that load's result, since its answers request may have returned before the answer was given; a
+ * later load asks the answers up to today and brings it itself, so `Error` and `SignedOut` ignore
+ * it. An answer for a day after the window (the screen stayed open over midnight) is ignored until
+ * the next load.
  *
  * The diary needs an account. While nobody is logged in the state is [DiaryUiState.SignedOut] and
  * nothing is fetched; a session appearing — the user logged in or registered from the gate — starts
@@ -89,10 +98,16 @@ class DiaryViewModel(
     /** Every load starts by cancelling this, so an older answer can never replace a newer one. */
     private var loadJob: Job? = null
 
+    /** Answers recorded while [loadJob] runs, added to its result; cleared when a load starts. */
+    private val recordedDuringLoad = mutableListOf<DiaryEntry>()
+
     /** Whether an account is logged in; nothing loads until it is. */
     private var signedIn = false
 
     init {
+        viewModelScope.launch {
+            diaryRepository.recorded.collect(::onRecorded)
+        }
         viewModelScope.launch {
             sessionRepository.session.map { it != null }.distinctUntilChanged().collect { signedIn ->
                 this@DiaryViewModel.signedIn = signedIn
@@ -134,14 +149,33 @@ class DiaryViewModel(
         _uiState.value = content.copy(checked = toggled)
     }
 
-    /** [entries] on the days [content]'s history covers, today included. */
+    /**
+     * An answer recorded elsewhere: added to the chart on screen if it belongs there and is not drawn
+     * yet, kept for the running load's result, or ignored.
+     */
+    private fun onRecorded(entry: DiaryEntry) {
+        val content = _uiState.value as? DiaryUiState.Content
+        if (content != null && !content.isLoading) {
+            _uiState.value = withEntries(content, content.entries + entry)
+        } else if (loadJob?.isActive == true) {
+            recordedDuringLoad += entry
+        }
+    }
+
+    /**
+     * [entries] and the answers recorded during the load on the days [content]'s history covers,
+     * today included, one per day (the loaded one first), by date.
+     */
     private fun withEntries(content: DiaryUiState.Content, entries: List<DiaryEntry>): DiaryUiState.Content {
         val window = content.history.from..content.history.until
-        return content.copy(entries = entries.filter { it.date in window })
+        val merged = (entries + recordedDuringLoad).distinctBy { it.date }
+        recordedDuringLoad.clear()
+        return content.copy(entries = merged.filter { it.date in window }.sortedBy { it.date })
     }
 
     private fun load() {
         loadJob?.cancel()
+        recordedDuringLoad.clear()
         val range = range
         val previous = _uiState.value as? DiaryUiState.Content
         _uiState.value = previous?.copy(stationAbbr = stationAbbr ?: previous.stationAbbr, range = range, isLoading = true)

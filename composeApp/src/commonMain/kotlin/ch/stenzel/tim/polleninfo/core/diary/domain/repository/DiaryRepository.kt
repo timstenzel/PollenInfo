@@ -3,6 +3,7 @@ package ch.stenzel.tim.polleninfo.core.diary.domain.repository
 import ch.stenzel.tim.polleninfo.core.diary.domain.model.DiaryEntry
 import ch.stenzel.tim.polleninfo.core.diary.domain.model.Feeling
 import ch.stenzel.tim.polleninfo.core.result.Result
+import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
 
 /**
@@ -30,4 +31,10 @@ interface DiaryRepository {
      * absent. The backend reads at most 366 days at once.
      */
     suspend fun entries(from: LocalDate, until: LocalDate): Result<List<DiaryEntry>>
+
+    /**
+     * Every answer [record] got back from the backend — the stored one, which on a second try the
+     * same day is the first answer — as it arrives. Nothing is replayed; a failed send emits nothing.
+     */
+    val recorded: Flow<DiaryEntry>
 }
