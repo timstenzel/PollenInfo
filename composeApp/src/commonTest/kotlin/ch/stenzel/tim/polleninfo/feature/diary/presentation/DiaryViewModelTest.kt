@@ -55,15 +55,15 @@ class DiaryViewModelTest {
 
     /**
      * 4 October 2026, 00:30 in Zürich but still 3 October in UTC — so "today" must be the Swiss date.
-     * The default `stationHistory()` covers 4 September to 3 October: the month ending yesterday.
+     * The default `stationHistory()` covers 5 September to 4 October: the month ending today.
      */
     private var now = Instant.parse("2026-10-03T22:30:00Z")
     private val clock = object : Clock {
         override fun now() = now
     }
 
-    /** The default month's window: 4 September to 3 October, yesterday. */
-    private val monthWindow: ClosedRange<LocalDate> = LocalDate(2026, 9, 4)..LocalDate(2026, 10, 3)
+    /** The default month's window: 5 September to 4 October, today. */
+    private val monthWindow: ClosedRange<LocalDate> = LocalDate(2026, 9, 5)..LocalDate(2026, 10, 4)
 
     private fun FakeDiaryRepository.store(date: LocalDate, feeling: Feeling) {
         stored[date] = feeling
@@ -306,7 +306,7 @@ class DiaryViewModelTest {
     @Test
     fun `selecting a week keeps the previous history while it loads and then replaces it`() = runTest {
         val month = stationHistory(days = 30)
-        val week = stationHistory(from = LocalDate(2026, 9, 27), days = 7)
+        val week = stationHistory(from = LocalDate(2026, 9, 28), days = 7)
         historyRepository.result = Result.Success(month)
         val viewModel = viewModel()
         advanceUntilIdle()
@@ -379,48 +379,48 @@ class DiaryViewModelTest {
 
     @Test
     fun `content carries only the entries on the days of the history`() = runTest {
-        diaryRepository.store(LocalDate(2026, 9, 3), Feeling.BAD) // the day before the window
-        diaryRepository.store(LocalDate(2026, 9, 4), Feeling.VERY_BAD) // its first day
-        diaryRepository.store(LocalDate(2026, 10, 3), Feeling.GOOD) // its last day: yesterday
-        diaryRepository.store(LocalDate(2026, 10, 4), Feeling.VERY_GOOD) // today
+        diaryRepository.store(LocalDate(2026, 9, 4), Feeling.BAD) // the day before the window
+        diaryRepository.store(LocalDate(2026, 9, 5), Feeling.VERY_BAD) // its first day
+        diaryRepository.store(LocalDate(2026, 10, 3), Feeling.GOOD) // yesterday
+        diaryRepository.store(LocalDate(2026, 10, 4), Feeling.VERY_GOOD) // its last day: today
         val viewModel = viewModel()
 
         advanceUntilIdle()
 
         assertEquals(
-            listOf(DiaryEntry(LocalDate(2026, 9, 4), Feeling.VERY_BAD), DiaryEntry(LocalDate(2026, 10, 3), Feeling.GOOD)),
+            listOf(
+                DiaryEntry(LocalDate(2026, 9, 5), Feeling.VERY_BAD),
+                DiaryEntry(LocalDate(2026, 10, 3), Feeling.GOOD),
+                DiaryEntry(LocalDate(2026, 10, 4), Feeling.VERY_GOOD),
+            ),
             assertIs<DiaryUiState.Content>(viewModel.uiState.value).entries,
         )
     }
 
     @Test
-    fun `the entry for today is left out even when the history reaches today`() = runTest {
-        // A history whose last day is the Swiss today — the backend never sends one, but the rule
-        // that today is never plotted must not depend on that.
-        historyRepository.result = Result.Success(stationHistory(from = LocalDate(2026, 9, 5)))
-        diaryRepository.store(LocalDate(2026, 10, 3), Feeling.GOOD)
+    fun `today's answer is on the chart's last day`() = runTest {
         diaryRepository.store(LocalDate(2026, 10, 4), Feeling.BAD)
         val viewModel = viewModel()
 
         advanceUntilIdle()
 
-        assertEquals(
-            listOf(DiaryEntry(LocalDate(2026, 10, 3), Feeling.GOOD)),
-            assertIs<DiaryUiState.Content>(viewModel.uiState.value).entries,
-        )
+        val content = assertIs<DiaryUiState.Content>(viewModel.uiState.value)
+        assertEquals(LocalDate(2026, 10, 4), content.history.until)
+        assertEquals(listOf(DiaryEntry(LocalDate(2026, 10, 4), Feeling.BAD)), content.entries)
     }
 
     @Test
-    fun `an answer given after the load joins the graph only with the next load`() = runTest {
+    fun `an answer stored elsewhere after the load joins the graph only with the next load`() = runTest {
         val viewModel = viewModel()
         advanceUntilIdle()
 
+        // Stored without this phone's repository recording it, as an answer from another phone.
         diaryRepository.store(LocalDate(2026, 9, 20), Feeling.BAD)
         advanceUntilIdle()
         assertEquals(emptyList(), assertIs<DiaryUiState.Content>(viewModel.uiState.value).entries)
 
         viewModel.onRangeSelected(HistoryRange.YEAR)
-        historyRepository.result = Result.Success(stationHistory(from = LocalDate(2025, 10, 4), days = 365))
+        historyRepository.result = Result.Success(stationHistory(from = LocalDate(2025, 10, 5), days = 365))
         advanceUntilIdle()
 
         assertEquals(
@@ -436,7 +436,7 @@ class DiaryViewModelTest {
         advanceUntilIdle()
 
         historyRepository.gate = CompletableDeferred()
-        historyRepository.result = Result.Success(stationHistory(from = LocalDate(2026, 9, 27), days = 7))
+        historyRepository.result = Result.Success(stationHistory(from = LocalDate(2026, 9, 28), days = 7))
         viewModel.onRangeSelected(HistoryRange.WEEK)
         runCurrent()
 
@@ -451,8 +451,7 @@ class DiaryViewModelTest {
 
     @Test
     fun `reports no entries when the window holds none`() = runTest {
-        diaryRepository.store(LocalDate(2026, 9, 3), Feeling.BAD)
-        diaryRepository.store(LocalDate(2026, 10, 4), Feeling.BAD)
+        diaryRepository.store(LocalDate(2026, 9, 4), Feeling.BAD) // the day before the window
         val viewModel = viewModel()
 
         advanceUntilIdle()
@@ -468,6 +467,174 @@ class DiaryViewModelTest {
         advanceUntilIdle()
 
         assertFalse(assertIs<DiaryUiState.Content>(viewModel.uiState.value).hasNoEntries)
+    }
+
+    // --- Answers recorded on Home ---
+
+    private val today = LocalDate(2026, 10, 4)
+
+    @Test
+    fun `an answer recorded while the chart is shown joins it without a request or loading`() = runTest {
+        diaryRepository.store(LocalDate(2026, 10, 3), Feeling.GOOD)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        diaryRepository.record(Feeling.BAD)
+        runCurrent()
+
+        val content = assertIs<DiaryUiState.Content>(viewModel.uiState.value)
+        assertFalse(content.isLoading)
+        assertEquals(
+            listOf(DiaryEntry(LocalDate(2026, 10, 3), Feeling.GOOD), DiaryEntry(today, Feeling.BAD)),
+            content.entries,
+        )
+        assertEquals(listOf("PZH" to HistoryRange.MONTH), historyRepository.requested)
+        assertEquals(listOf(monthWindow), diaryRepository.entriesRequests)
+    }
+
+    @Test
+    fun `an answer recorded while another station is shown joins its chart`() = runTest {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        historyRepository.result = Result.Success(stationHistory(stationAbbr = "PBS"))
+        viewModel.onStationSelected("PBS")
+        advanceUntilIdle()
+
+        diaryRepository.record(Feeling.VERY_BAD)
+        runCurrent()
+
+        val content = assertIs<DiaryUiState.Content>(viewModel.uiState.value)
+        assertEquals("PBS", content.stationAbbr)
+        assertFalse(content.isLoading)
+        assertEquals(listOf(DiaryEntry(today, Feeling.VERY_BAD)), content.entries)
+        assertEquals(2, historyRepository.requested.size)
+        assertEquals(2, diaryRepository.entriesRequests.size)
+    }
+
+    @Test
+    fun `an answer for a day after the shown window is ignored`() = runTest {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        val shown = viewModel.uiState.value
+
+        // The screen stayed open over midnight: the backend's today is the day after the window.
+        diaryRepository.today = LocalDate(2026, 10, 5)
+        diaryRepository.record(Feeling.BAD)
+        runCurrent()
+
+        assertEquals(shown, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `an answer already among the entries changes nothing`() = runTest {
+        diaryRepository.store(today, Feeling.GOOD)
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        val shown = viewModel.uiState.value
+
+        // A second try today: the backend keeps and returns the first answer.
+        diaryRepository.record(Feeling.VERY_BAD)
+        runCurrent()
+
+        assertEquals(shown, viewModel.uiState.value)
+        assertEquals(listOf(DiaryEntry(today, Feeling.GOOD)), assertIs<DiaryUiState.Content>(shown).entries)
+    }
+
+    @Test
+    fun `an answer recorded during the first load leaves Loading and lands with the load`() = runTest {
+        historyRepository.gate = CompletableDeferred()
+        val viewModel = viewModel()
+        runCurrent()
+        // The answers request has already returned, without today's answer.
+        assertEquals(1, diaryRepository.entriesRequests.size)
+
+        diaryRepository.record(Feeling.BAD)
+        runCurrent()
+        assertIs<DiaryUiState.Loading>(viewModel.uiState.value)
+
+        historyRepository.gate?.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf(DiaryEntry(today, Feeling.BAD)), assertIs<DiaryUiState.Content>(viewModel.uiState.value).entries)
+        assertEquals(1, diaryRepository.entriesRequests.size)
+    }
+
+    @Test
+    fun `a load held by the answers request still ends with today's answer`() = runTest {
+        diaryRepository.entriesGate = CompletableDeferred()
+        val viewModel = viewModel()
+        runCurrent()
+
+        diaryRepository.record(Feeling.BAD)
+        runCurrent()
+        assertIs<DiaryUiState.Loading>(viewModel.uiState.value)
+
+        diaryRepository.entriesGate?.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf(DiaryEntry(today, Feeling.BAD)), assertIs<DiaryUiState.Content>(viewModel.uiState.value).entries)
+    }
+
+    @Test
+    fun `an answer recorded during a reload keeps the old chart unchanged and lands with the new one`() = runTest {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        historyRepository.gate = CompletableDeferred()
+        historyRepository.result = Result.Success(stationHistory(from = LocalDate(2026, 9, 28), days = 7))
+        viewModel.onRangeSelected(HistoryRange.WEEK)
+        runCurrent()
+        val reloading = assertIs<DiaryUiState.Content>(viewModel.uiState.value)
+        assertTrue(reloading.isLoading)
+
+        diaryRepository.record(Feeling.BAD)
+        runCurrent()
+        assertEquals(reloading, viewModel.uiState.value)
+
+        historyRepository.gate?.complete(Unit)
+        advanceUntilIdle()
+        val loaded = assertIs<DiaryUiState.Content>(viewModel.uiState.value)
+        assertEquals(HistoryRange.WEEK, loaded.historyRange)
+        assertEquals(listOf(DiaryEntry(today, Feeling.BAD)), loaded.entries)
+    }
+
+    @Test
+    fun `an answer recorded during Error leaves it and Retry shows the answer`() = runTest {
+        historyRepository.result = Result.Failure(IOException("backend unreachable"))
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        diaryRepository.record(Feeling.BAD)
+        runCurrent()
+        assertEquals(DiaryUiState.Error(AppError.Network), viewModel.uiState.value)
+
+        historyRepository.result = Result.Success(stationHistory())
+        viewModel.retry()
+        advanceUntilIdle()
+        assertEquals(listOf(DiaryEntry(today, Feeling.BAD)), assertIs<DiaryUiState.Content>(viewModel.uiState.value).entries)
+    }
+
+    @Test
+    fun `an answer recorded while signed out leaves SignedOut`() = runTest {
+        sessionRepository.current = null
+        val viewModel = viewModel()
+        advanceUntilIdle()
+
+        diaryRepository.record(Feeling.BAD)
+        runCurrent()
+
+        assertEquals(DiaryUiState.SignedOut, viewModel.uiState.value)
+        assertEquals(emptyList(), historyRepository.requested)
+    }
+
+    @Test
+    fun `a failed recording changes nothing`() = runTest {
+        val viewModel = viewModel()
+        advanceUntilIdle()
+        val shown = viewModel.uiState.value
+
+        diaryRepository.recordFailure = IOException("backend unreachable")
+        diaryRepository.record(Feeling.BAD)
+        runCurrent()
+
+        assertEquals(shown, viewModel.uiState.value)
     }
 
     // --- The account's answers ---
@@ -519,36 +686,36 @@ class DiaryViewModelTest {
             historyRepository.requested,
         )
         assertEquals(
-            listOf<ClosedRange<LocalDate>>(monthWindow, monthWindow, monthWindow, LocalDate(2026, 9, 27)..LocalDate(2026, 10, 3)),
+            listOf<ClosedRange<LocalDate>>(monthWindow, monthWindow, monthWindow, LocalDate(2026, 9, 28)..LocalDate(2026, 10, 4)),
             diaryRepository.entriesRequests,
         )
     }
 
     @Test
-    fun `a year asks for the 365 days ending yesterday`() = runTest {
+    fun `a year asks for the 365 days ending today`() = runTest {
         val viewModel = viewModel()
         advanceUntilIdle()
 
         viewModel.onRangeSelected(HistoryRange.YEAR)
         advanceUntilIdle()
 
-        assertEquals<ClosedRange<LocalDate>>(LocalDate(2025, 10, 4)..LocalDate(2026, 10, 3), diaryRepository.entriesRequests.last())
+        assertEquals<ClosedRange<LocalDate>>(LocalDate(2025, 10, 5)..LocalDate(2026, 10, 4), diaryRepository.entriesRequests.last())
     }
 
     @Test
-    fun `the answers asked for end on the Swiss yesterday either side of Swiss midnight`() = runTest {
-        // 23:59 on 3 October in Zürich (CEST, UTC+2): yesterday is 2 October.
+    fun `the answers asked for end on the Swiss today either side of Swiss midnight`() = runTest {
+        // 23:59 on 3 October in Zürich (CEST, UTC+2): today is 3 October.
         now = Instant.parse("2026-10-03T21:59:00Z")
         viewModel()
         advanceUntilIdle()
-        assertEquals(LocalDate(2026, 10, 2), diaryRepository.entriesRequests.single().endInclusive)
+        assertEquals(LocalDate(2026, 10, 3), diaryRepository.entriesRequests.single().endInclusive)
 
-        // 00:01 on 4 October in Zürich, still 3 October in UTC: yesterday is 3 October.
+        // 00:01 on 4 October in Zürich, still 3 October in UTC: today is 4 October.
         now = Instant.parse("2026-10-03T22:01:00Z")
         viewModel()
         advanceUntilIdle()
-        assertEquals(LocalDate(2026, 10, 3), diaryRepository.entriesRequests.last().endInclusive)
-        assertEquals(LocalDate(2026, 9, 4), diaryRepository.entriesRequests.last().start)
+        assertEquals(LocalDate(2026, 10, 4), diaryRepository.entriesRequests.last().endInclusive)
+        assertEquals(LocalDate(2026, 9, 5), diaryRepository.entriesRequests.last().start)
     }
 
     @Test

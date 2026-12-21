@@ -63,7 +63,7 @@ own hourly bands would be guesswork). History uses daily means, so it doesn't sk
 | GET | `/pollen/stations` | All 15 stations with coordinates and altitude |
 | GET | `/pollen/stations/{abbr}` | One station (case-insensitive), `404` if unknown |
 | GET | `/pollen/stations/{abbr}/measurements` | Latest reading, classified (below) |
-| GET | `/pollen/stations/{abbr}/history?range=week\|month\|year` | Daily levels, classified, days ending yesterday; `400` bad/missing range (checked before the station); `404` unknown station; `502` upstream failed, nothing retained |
+| GET | `/pollen/stations/{abbr}/history?range=week\|month\|year` | Daily levels, classified, days ending today (today without values); `400` bad/missing range (checked before the station); `404` unknown station; `502` upstream failed, nothing retained |
 | GET | `/pollen/species` | The 7 taxa with display and latin names |
 | GET | `/pollen/thresholds` | Per-species bands + unit |
 | POST | `/devices` | `{fcmToken}` → `201 {deviceToken}`; `400` missing/blank |
@@ -96,9 +96,10 @@ concentration, severity}]}`. **All seven taxa always present**, in `PollenSpecie
 and nothing retained; `502` fetch failed, nothing retained.
 
 **`/history`** — `{stationAbbr, range, from, until, days: [{date, species: [{id, concentration,
-severity}]}]}`. 7/30/365 days ending **yesterday** in `SWISS_ZONE` (`historyWindow`). **Every date
-present**, oldest first, all seven taxa, `null` = no value (the publisher leaves days out of the
-file). `d_historical` is read only when the window starts before 1 January (only rows from last
+severity}]}]}`. 7/30/365 days ending **today** in `SWISS_ZONE` (`historyWindow`; the app's
+Diary uses the same window). **Every date present**, oldest first, all seven taxa, `null` = no value
+(the publisher leaves days out of the file, and today never has a value: its daily mean exists only
+once the day is over). `d_historical` is read only when the window starts before 1 January (only rows from last
 year's 1 January are kept); on overlap `d_recent` wins. If a needed file failed with nothing
 retained, the whole result is `502`, even if the other answered.
 

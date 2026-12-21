@@ -6,6 +6,6 @@ import ch.stenzel.tim.polleninfo.core.result.Result
 
 interface StationHistoryRepository {
 
-    /** [stationAbbr]'s daily levels over [range], ending yesterday. */
+    /** [stationAbbr]'s daily levels over [range], ending today, whose levels are always missing. */
     suspend fun history(stationAbbr: String, range: HistoryRange): Result<StationHistory>
 }

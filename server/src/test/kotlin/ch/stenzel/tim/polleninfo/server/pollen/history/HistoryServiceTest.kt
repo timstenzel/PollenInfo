@@ -24,7 +24,7 @@ class HistoryServiceTest {
 
     private val pollenService = FakePollenService()
 
-    // 09:00 UTC on 4 October 2026 is 11:00 in Zürich, so "yesterday" is 3 October either way.
+    // 09:00 UTC on 4 October 2026 is 11:00 in Zürich, so "today" is 4 October either way.
     private val clock = MutableClock(Instant.parse("2026-10-04T09:00:00Z"))
 
     private fun service(thresholds: PollenThresholds = PollenThresholds()) =
@@ -39,11 +39,11 @@ class HistoryServiceTest {
         days.single { it.date == date }.species.single { it.species == species }
 
     @Test
-    fun `a month covers thirty consecutive days ending yesterday oldest first`() = runTest {
+    fun `a month covers thirty consecutive days ending today oldest first`() = runTest {
         val history = service().freshMonth()
 
-        assertEquals(LocalDate.of(2026, 9, 4), history.from)
-        assertEquals(LocalDate.of(2026, 10, 3), history.until)
+        assertEquals(LocalDate.of(2026, 9, 5), history.from)
+        assertEquals(LocalDate.of(2026, 10, 4), history.until)
         assertEquals(30, history.days.size)
         history.days.zipWithNext().forEach { (a, b) -> assertEquals(a.date.plusDays(1), b.date) }
         assertEquals(history.from, history.days.first().date)
@@ -51,20 +51,36 @@ class HistoryServiceTest {
     }
 
     @Test
-    fun `yesterday is the Swiss date just after Swiss midnight while UTC is still on the day before`() =
+    fun `today is the Swiss date just after Swiss midnight while UTC is still on the day before`() =
         runTest {
             // 22:30 UTC on 3 October is 00:30 on 4 October in Zürich (UTC+2 in summer time).
             clock.now = Instant.parse("2026-10-03T22:30:00Z")
 
-            assertEquals(LocalDate.of(2026, 10, 3), service().freshMonth().until)
+            assertEquals(LocalDate.of(2026, 10, 4), service().freshMonth().until)
         }
 
     @Test
-    fun `yesterday is still the Swiss day before just before Swiss midnight`() = runTest {
+    fun `today is still the Swiss day before just before Swiss midnight`() = runTest {
         // 21:59 UTC on 3 October is 23:59 on 3 October in Zürich.
         clock.now = Instant.parse("2026-10-03T21:59:00Z")
 
-        assertEquals(LocalDate.of(2026, 10, 2), service().freshMonth().until)
+        assertEquals(LocalDate.of(2026, 10, 3), service().freshMonth().until)
+    }
+
+    @Test
+    fun `today is the last day with every taxon empty while yesterday has its values`() = runTest {
+        // The year-to-date file ends yesterday: today's daily mean exists only once the day is over.
+        pollenService.dailyRecentBytes = dailyCsv(
+            rows = listOf("03.10.2026" to PollenSpecies.entries.associateWith { 12 }),
+        )
+
+        val history = service().freshMonth()
+
+        val today = history.days.last()
+        assertEquals(LocalDate.of(2026, 10, 4), today.date)
+        assertEquals(PollenSpecies.entries, today.species.map { it.species })
+        assertTrue(today.species.all { it.concentration == null && it.severity == null })
+        assertTrue(history.days[history.days.lastIndex - 1].species.all { it.concentration == 12 })
     }
 
     @Test
@@ -108,8 +124,8 @@ class HistoryServiceTest {
     fun `rows outside the window are not returned`() = runTest {
         pollenService.dailyRecentBytes = dailyCsv(
             rows = listOf(
-                "03.09.2026" to mapOf(PollenSpecies.GRASSES to 99),
-                "04.10.2026" to mapOf(PollenSpecies.GRASSES to 99),
+                "04.09.2026" to mapOf(PollenSpecies.GRASSES to 99),
+                "05.10.2026" to mapOf(PollenSpecies.GRASSES to 99),
             ),
         )
 
@@ -185,22 +201,23 @@ class HistoryServiceTest {
     }
 
     @Test
-    fun `kept rows that do not reach yesterday leave the newer days empty`() = runTest {
+    fun `kept rows that do not reach today leave the newer days empty`() = runTest {
         pollenService.dailyRecentBytes = dailyCsv(
             rows = listOf("03.10.2026" to mapOf(PollenSpecies.GRASSES to 12)),
         )
         val service = service()
         service.freshMonth()
 
-        // A day later the window ends on 4 October, which the kept copy cannot know about.
+        // A day later the window ends on 5 October, and 4 October is a day the kept copy cannot know
+        // about.
         clock.advanceBy(Duration.ofDays(1))
         pollenService.dailyRecentFailure = IOException("upstream down")
         val history = assertIs<CacheResult.Stale<StationHistory>>(
             service.historyFor(PollenStation.ZUERICH, HistoryRange.MONTH),
         ).value
 
-        assertEquals(LocalDate.of(2026, 10, 4), history.until)
-        assertTrue(history.days.last().species.all { it.concentration == null })
+        assertEquals(LocalDate.of(2026, 10, 5), history.until)
+        assertTrue(history.days.takeLast(2).flatMap { it.species }.all { it.concentration == null })
         assertEquals(12, history.on(LocalDate.of(2026, 10, 3), PollenSpecies.GRASSES).concentration)
     }
 
@@ -230,7 +247,7 @@ class HistoryServiceTest {
     fun `a year in October reads the earlier years and returns their values before 1 January`() = runTest {
         pollenService.dailyHistoricalBytes = dailyCsv(
             rows = listOf(
-                "04.10.2025" to mapOf(PollenSpecies.GRASSES to 3),
+                "05.10.2025" to mapOf(PollenSpecies.GRASSES to 3),
                 "31.12.2025" to mapOf(PollenSpecies.HAZEL to 7),
             ),
         )
@@ -241,9 +258,9 @@ class HistoryServiceTest {
         val history = service().freshYear()
 
         assertEquals(listOf(PollenStation.ZUERICH), pollenService.dailyHistoricalRequested)
-        assertEquals(LocalDate.of(2025, 10, 4), history.from)
+        assertEquals(LocalDate.of(2025, 10, 5), history.from)
         assertEquals(365, history.days.size)
-        assertEquals(3, history.on(LocalDate.of(2025, 10, 4), PollenSpecies.GRASSES).concentration)
+        assertEquals(3, history.on(LocalDate.of(2025, 10, 5), PollenSpecies.GRASSES).concentration)
         assertEquals(7, history.on(LocalDate.of(2025, 12, 31), PollenSpecies.HAZEL).concentration)
         assertEquals(9, history.on(LocalDate.of(2026, 1, 1), PollenSpecies.HAZEL).concentration)
     }
@@ -260,8 +277,8 @@ class HistoryServiceTest {
 
     @Test
     fun `a month starting on 1 January does not read the earlier years`() = runTest {
-        // 31 January: the month runs from 1 January to 30 January.
-        clock.now = Instant.parse("2026-01-31T09:00:00Z")
+        // 30 January: the month runs from 1 January to 30 January.
+        clock.now = Instant.parse("2026-01-30T09:00:00Z")
 
         val history = service().freshMonth()
 
@@ -271,8 +288,8 @@ class HistoryServiceTest {
 
     @Test
     fun `a month starting on 31 December reads the earlier years`() = runTest {
-        // 30 January: the month runs from 31 December to 29 January.
-        clock.now = Instant.parse("2026-01-30T09:00:00Z")
+        // 29 January: the month runs from 31 December to 29 January.
+        clock.now = Instant.parse("2026-01-29T09:00:00Z")
         pollenService.dailyHistoricalBytes = dailyCsv(
             rows = listOf("31.12.2025" to mapOf(PollenSpecies.HAZEL to 7)),
         )

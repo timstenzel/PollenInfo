@@ -278,6 +278,42 @@ class DiaryChartGeometryTest {
     }
 
     @Test
+    fun `today without pollen values keeps its answer's dot at the right edge while no line reaches it`() {
+        // A week ending today: today's daily mean does not exist yet, but today is answered.
+        val week = days(*Array(6) { PollenSeverity.LOW }, null)
+
+        val geometry = diaryChartGeometry(
+            week,
+            listOf("BIRCH"),
+            HistoryRange.WEEK,
+            width = 300f,
+            height = 100f,
+            entries = listOf(entry(6, Feeling.BAD)),
+        )
+
+        assertEquals(250f, geometry.lines.single().runs.flatten().maxOf { it.x })
+        assertEquals(listOf(ChartPoint(300f, 25f)), geometry.feeling.dots)
+        assertEquals(300f, geometry.dateTicks.last().x)
+    }
+
+    @Test
+    fun `today's answer is drawn with no pollen type checked`() {
+        val week = days(*Array(6) { PollenSeverity.LOW }, null)
+
+        val geometry = diaryChartGeometry(
+            week,
+            emptyList(),
+            HistoryRange.WEEK,
+            width = 300f,
+            height = 100f,
+            entries = listOf(entry(6, Feeling.BAD)),
+        )
+
+        assertEquals(emptyList(), geometry.lines)
+        assertEquals(listOf(ChartPoint(300f, 25f)), geometry.feeling.dots)
+    }
+
+    @Test
     fun `an isolated answer between two unanswered days is kept as a dot`() {
         val geometry = diaryChartGeometry(
             days(*Array(3) { PollenSeverity.LOW }),

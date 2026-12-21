@@ -35,7 +35,7 @@ module. Code moves to `core/<area>` (same `data/`/`domain/` layering) once a sec
 | `station`, `species` | `GET /pollen/stations` (sorted by name), `GET /pollen/species` (server order) |
 | `measurement` | Reading models, `ReadingAge`, repository, `GetStationMeasurementUseCase` (worst severity, `drivenBy`, display order) |
 | `history` | `HistoryRange`, `StationHistory`/`HistoryDay`, `GET …/history` |
-| `diary` | `Feeling` (with `level`), `DiaryRepository` (`record`, `today`, `entries`), `swissToday(clock)`, `FeelingPromptPreferences` |
+| `diary` | `Feeling` (with `level`), `DiaryRepository` (`record`, `today`, `entries`, `recorded`), `swissToday(clock)`, `FeelingPromptPreferences` |
 | `session` | `Session`, `SessionRepository` (register/login/requestPasswordReset/resetPassword/logout/deleteAccount/clear; `resetPassword` stores the session as `login` does), `AccountApiService`, `SessionStorage`, `toSessionAppError()`, `isPlausibleEmail` + `MAX_EMAIL_LENGTH` (account and reset forms) |
 | `push` | `PushTokenProvider`, `PushTokenUpdater`, `parseAlarmPayload`, `notificationText`, `wordAlarmNotification` (payload + explicit `AppLanguage` + `NotificationWordsLoader` → text; the iPhone extension's path), `NotificationWordsSnapshot` (all `notification_`/`species_`/`severity_`/`date_` texts of one language, JSON, from `Res.allStringResources`); Android channels + messaging service in `androidMain`; `SharedNotificationLanguage` (App Group), `ExtensionNotificationWords`, `IosPushBridge` (Swift's Firebase Messaging), `IosPushTokenProvider` and `forwardPushAddressChanges` in `iosMain` |
 | `preferences` | `SelectedStationRepository`, `NotificationPermissionPreferences`, `CrashReportingPreferences`, `DeviceRegistrationRepository` |
