@@ -41,7 +41,9 @@ Details live in the ViewModels and their tests; these are the decisions that are
   `historyWindow(range, swissToday(clock))`; either failing is `Error` (a chart without the feeling
   line would read as "no answers"). Station, range and checked types are ViewModel fields, never
   persisted; the station dropdown never writes the stored station. Feelings share the y-axis via
-  `Feeling.level` (higher is worse). The chart never bridges a missing day; today is never plotted.
+  `Feeling.level` (higher is worse). The chart never bridges a missing day. The window ends
+  **today** (`historyWindow` on both sides): today's answer is drawn, its pollen is a gap (no daily
+  mean before the day is over) and today is not marked otherwise.
   `DiaryChartGeometry` and `diaryChartDescription` are pure. Layout: intro line, `DropdownPill`
   (Android a Material dropdown menu; iOS the native pull-down menu with the diary's station ticked,
   see Onboarding and Change station) + `SegmentedToggle` (wrapping when they don't fit), the chart card titled with

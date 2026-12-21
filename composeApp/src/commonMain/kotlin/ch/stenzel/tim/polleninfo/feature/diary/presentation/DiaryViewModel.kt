@@ -34,7 +34,8 @@ import kotlinx.datetime.minus
 
 /**
  * The Diary tab: the user's answers and the daily pollen levels at a station over a period ending
- * yesterday.
+ * today. Today has no pollen levels yet (its daily mean exists once the day is over), so its pollen
+ * is a gap, but today's answer is drawn.
  *
  * Opens on the stored home station (the first listed station if it is no longer listed) over
  * [HistoryRange.MONTH], with every pollen type checked. The home station is **read**, once, and
@@ -53,9 +54,8 @@ import kotlinx.datetime.minus
  * The answers come from the account: every history load — first open, Retry, another station or
  * range — asks for the history and for the answers of the same days at once, the window computed as
  * the backend computes the history's ([historyWindow]). Either failing is [DiaryUiState.Error], so
- * a missing feeling line is never mistaken for "no answers"; a `401` returns to the gate. Today's
- * answer is never drawn — "today" is [swissToday] of [clock] — and no answer joins the graph
- * between loads: it only matters from the next day on.
+ * a missing feeling line is never mistaken for "no answers"; a `401` returns to the gate. "Today" is
+ * [swissToday] of [clock]. No answer joins the graph between loads.
  *
  * The diary needs an account. While nobody is logged in the state is [DiaryUiState.SignedOut] and
  * nothing is fetched; a session appearing — the user logged in or registered from the gate — starts
@@ -134,11 +134,10 @@ class DiaryViewModel(
         _uiState.value = content.copy(checked = toggled)
     }
 
-    /** [entries] on the days [content]'s history covers, today excluded. */
+    /** [entries] on the days [content]'s history covers, today included. */
     private fun withEntries(content: DiaryUiState.Content, entries: List<DiaryEntry>): DiaryUiState.Content {
-        val today = swissToday(clock)
         val window = content.history.from..content.history.until
-        return content.copy(entries = entries.filter { it.date in window && it.date < today })
+        return content.copy(entries = entries.filter { it.date in window })
     }
 
     private fun load() {
@@ -227,11 +226,9 @@ class DiaryViewModel(
 }
 
 /**
- * The days a [range] history covers when [today] is the Swiss date: [HistoryRange.days] whole days
- * ending yesterday — the backend's own window, so the answers asked for are those of the days the
- * history brings.
+ * The days a [range] history covers when [today] is the Swiss date: [HistoryRange.days] days ending
+ * today — the backend's own window, so the answers asked for are those of the days the history
+ * brings.
  */
-internal fun historyWindow(range: HistoryRange, today: LocalDate): ClosedRange<LocalDate> {
-    val until = today.minus(DatePeriod(days = 1))
-    return until.minus(DatePeriod(days = range.days - 1))..until
-}
+internal fun historyWindow(range: HistoryRange, today: LocalDate): ClosedRange<LocalDate> =
+    today.minus(DatePeriod(days = range.days - 1))..today

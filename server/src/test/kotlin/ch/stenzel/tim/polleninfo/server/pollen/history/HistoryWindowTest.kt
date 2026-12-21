@@ -11,9 +11,9 @@ class HistoryWindowTest {
     private val today = LocalDate.of(2026, 10, 4)
 
     @Test
-    fun `every range ends yesterday`() {
+    fun `every range ends today`() {
         HistoryRange.entries.forEach { range ->
-            assertEquals(LocalDate.of(2026, 10, 3), historyWindow(range, today).endInclusive, range.name)
+            assertEquals(LocalDate.of(2026, 10, 4), historyWindow(range, today).endInclusive, range.name)
         }
     }
 
@@ -28,55 +28,62 @@ class HistoryWindowTest {
     }
 
     @Test
-    fun `a month runs from thirty days back to yesterday`() {
+    fun `a month runs from twenty-nine days back to today`() {
         val window = historyWindow(HistoryRange.MONTH, today)
 
-        assertEquals(LocalDate.of(2026, 9, 4), window.start)
-        assertEquals(LocalDate.of(2026, 10, 3), window.endInclusive)
+        assertEquals(LocalDate.of(2026, 9, 5), window.start)
+        assertEquals(LocalDate.of(2026, 10, 4), window.endInclusive)
     }
 
     @Test
-    fun `a week runs from seven days back to yesterday`() {
+    fun `a week runs from six days back to today`() {
         val window = historyWindow(HistoryRange.WEEK, today)
 
-        assertEquals(LocalDate.of(2026, 9, 27), window.start)
-        assertEquals(LocalDate.of(2026, 10, 3), window.endInclusive)
+        assertEquals(LocalDate.of(2026, 9, 28), window.start)
+        assertEquals(LocalDate.of(2026, 10, 4), window.endInclusive)
     }
 
     @Test
-    fun `a year runs from 365 days back to yesterday`() {
+    fun `a year runs from 364 days back to today`() {
         val window = historyWindow(HistoryRange.YEAR, today)
 
-        assertEquals(LocalDate.of(2025, 10, 4), window.start)
-        assertEquals(LocalDate.of(2026, 10, 3), window.endInclusive)
+        assertEquals(LocalDate.of(2025, 10, 5), window.start)
+        assertEquals(LocalDate.of(2026, 10, 4), window.endInclusive)
     }
 
     @Test
-    fun `on 1 January every range lies wholly in the year before`() {
-        val newYear = LocalDate.of(2026, 1, 1)
+    fun `on 31 December every range lies wholly in that year`() {
+        val newYearsEve = LocalDate.of(2025, 12, 31)
 
-        assertEquals(LocalDate.of(2025, 12, 25)..LocalDate.of(2025, 12, 31), historyWindow(HistoryRange.WEEK, newYear))
-        assertEquals(LocalDate.of(2025, 1, 1)..LocalDate.of(2025, 12, 31), historyWindow(HistoryRange.YEAR, newYear))
+        assertEquals(LocalDate.of(2025, 12, 25)..LocalDate.of(2025, 12, 31), historyWindow(HistoryRange.WEEK, newYearsEve))
+        assertEquals(LocalDate.of(2025, 1, 1)..LocalDate.of(2025, 12, 31), historyWindow(HistoryRange.YEAR, newYearsEve))
     }
 
     @Test
-    fun `on 2 January a week ends on 1 January and starts in the year before`() {
-        val window = historyWindow(HistoryRange.WEEK, LocalDate.of(2026, 1, 2))
+    fun `on 1 January a week ends on 1 January and starts in the year before`() {
+        val window = historyWindow(HistoryRange.WEEK, LocalDate.of(2026, 1, 1))
 
         assertEquals(LocalDate.of(2025, 12, 26)..LocalDate.of(2026, 1, 1), window)
     }
 
     @Test
+    fun `on 7 January a week starts on 1 January`() {
+        val window = historyWindow(HistoryRange.WEEK, LocalDate.of(2026, 1, 7))
+
+        assertEquals(LocalDate.of(2026, 1, 1)..LocalDate.of(2026, 1, 7), window)
+    }
+
+    @Test
     fun `a year ending on a leap day still covers 365 days`() {
-        val window = historyWindow(HistoryRange.YEAR, LocalDate.of(2024, 3, 1))
+        val window = historyWindow(HistoryRange.YEAR, LocalDate.of(2024, 2, 29))
 
         assertEquals(LocalDate.of(2023, 3, 2)..LocalDate.of(2024, 2, 29), window)
     }
 
     @Test
     fun `a year reaching back over a leap day starts on 1 March`() {
-        // 28 February 2025 back 365 days crosses 29 February 2024, so the window starts on 1 March.
-        val window = historyWindow(HistoryRange.YEAR, LocalDate.of(2025, 3, 1))
+        // 28 February 2025 back 364 days crosses 29 February 2024, so the window starts on 1 March.
+        val window = historyWindow(HistoryRange.YEAR, LocalDate.of(2025, 2, 28))
 
         assertEquals(LocalDate.of(2024, 3, 1)..LocalDate.of(2025, 2, 28), window)
     }

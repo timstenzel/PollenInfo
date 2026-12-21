@@ -99,7 +99,7 @@ fun diaryChartGeometry(
  * Which days get a date label, by range:
  *
  * - **Week** — every day; seven labels fit.
- * - **Month** — every seventh day, counted back from the last so yesterday is always labelled.
+ * - **Month** — every seventh day, counted back from the last so today is always labelled.
  * - **Year** — the first of each month; a weekly label would be fifty-odd and unreadable, and month
  *   starts are what a year is read by.
  */

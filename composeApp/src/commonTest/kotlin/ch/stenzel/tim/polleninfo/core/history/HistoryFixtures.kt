@@ -35,7 +35,7 @@ class FakeStationHistoryRepository(
  */
 fun stationHistory(
     stationAbbr: String = "PZH",
-    from: LocalDate = LocalDate(2026, 9, 4),
+    from: LocalDate = LocalDate(2026, 9, 5),
     days: Int = 30,
     levels: Map<String, PollenSeverity?> = mapOf(
         "BIRCH" to PollenSeverity.LOW,

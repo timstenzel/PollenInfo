@@ -55,15 +55,15 @@ class DiaryViewModelTest {
 
     /**
      * 4 October 2026, 00:30 in Zürich but still 3 October in UTC — so "today" must be the Swiss date.
-     * The default `stationHistory()` covers 4 September to 3 October: the month ending yesterday.
+     * The default `stationHistory()` covers 5 September to 4 October: the month ending today.
      */
     private var now = Instant.parse("2026-10-03T22:30:00Z")
     private val clock = object : Clock {
         override fun now() = now
     }
 
-    /** The default month's window: 4 September to 3 October, yesterday. */
-    private val monthWindow: ClosedRange<LocalDate> = LocalDate(2026, 9, 4)..LocalDate(2026, 10, 3)
+    /** The default month's window: 5 September to 4 October, today. */
+    private val monthWindow: ClosedRange<LocalDate> = LocalDate(2026, 9, 5)..LocalDate(2026, 10, 4)
 
     private fun FakeDiaryRepository.store(date: LocalDate, feeling: Feeling) {
         stored[date] = feeling
@@ -306,7 +306,7 @@ class DiaryViewModelTest {
     @Test
     fun `selecting a week keeps the previous history while it loads and then replaces it`() = runTest {
         val month = stationHistory(days = 30)
-        val week = stationHistory(from = LocalDate(2026, 9, 27), days = 7)
+        val week = stationHistory(from = LocalDate(2026, 9, 28), days = 7)
         historyRepository.result = Result.Success(month)
         val viewModel = viewModel()
         advanceUntilIdle()
@@ -379,35 +379,34 @@ class DiaryViewModelTest {
 
     @Test
     fun `content carries only the entries on the days of the history`() = runTest {
-        diaryRepository.store(LocalDate(2026, 9, 3), Feeling.BAD) // the day before the window
-        diaryRepository.store(LocalDate(2026, 9, 4), Feeling.VERY_BAD) // its first day
-        diaryRepository.store(LocalDate(2026, 10, 3), Feeling.GOOD) // its last day: yesterday
-        diaryRepository.store(LocalDate(2026, 10, 4), Feeling.VERY_GOOD) // today
+        diaryRepository.store(LocalDate(2026, 9, 4), Feeling.BAD) // the day before the window
+        diaryRepository.store(LocalDate(2026, 9, 5), Feeling.VERY_BAD) // its first day
+        diaryRepository.store(LocalDate(2026, 10, 3), Feeling.GOOD) // yesterday
+        diaryRepository.store(LocalDate(2026, 10, 4), Feeling.VERY_GOOD) // its last day: today
         val viewModel = viewModel()
 
         advanceUntilIdle()
 
         assertEquals(
-            listOf(DiaryEntry(LocalDate(2026, 9, 4), Feeling.VERY_BAD), DiaryEntry(LocalDate(2026, 10, 3), Feeling.GOOD)),
+            listOf(
+                DiaryEntry(LocalDate(2026, 9, 5), Feeling.VERY_BAD),
+                DiaryEntry(LocalDate(2026, 10, 3), Feeling.GOOD),
+                DiaryEntry(LocalDate(2026, 10, 4), Feeling.VERY_GOOD),
+            ),
             assertIs<DiaryUiState.Content>(viewModel.uiState.value).entries,
         )
     }
 
     @Test
-    fun `the entry for today is left out even when the history reaches today`() = runTest {
-        // A history whose last day is the Swiss today — the backend never sends one, but the rule
-        // that today is never plotted must not depend on that.
-        historyRepository.result = Result.Success(stationHistory(from = LocalDate(2026, 9, 5)))
-        diaryRepository.store(LocalDate(2026, 10, 3), Feeling.GOOD)
+    fun `today's answer is on the chart's last day`() = runTest {
         diaryRepository.store(LocalDate(2026, 10, 4), Feeling.BAD)
         val viewModel = viewModel()
 
         advanceUntilIdle()
 
-        assertEquals(
-            listOf(DiaryEntry(LocalDate(2026, 10, 3), Feeling.GOOD)),
-            assertIs<DiaryUiState.Content>(viewModel.uiState.value).entries,
-        )
+        val content = assertIs<DiaryUiState.Content>(viewModel.uiState.value)
+        assertEquals(LocalDate(2026, 10, 4), content.history.until)
+        assertEquals(listOf(DiaryEntry(LocalDate(2026, 10, 4), Feeling.BAD)), content.entries)
     }
 
     @Test
@@ -420,7 +419,7 @@ class DiaryViewModelTest {
         assertEquals(emptyList(), assertIs<DiaryUiState.Content>(viewModel.uiState.value).entries)
 
         viewModel.onRangeSelected(HistoryRange.YEAR)
-        historyRepository.result = Result.Success(stationHistory(from = LocalDate(2025, 10, 4), days = 365))
+        historyRepository.result = Result.Success(stationHistory(from = LocalDate(2025, 10, 5), days = 365))
         advanceUntilIdle()
 
         assertEquals(
@@ -436,7 +435,7 @@ class DiaryViewModelTest {
         advanceUntilIdle()
 
         historyRepository.gate = CompletableDeferred()
-        historyRepository.result = Result.Success(stationHistory(from = LocalDate(2026, 9, 27), days = 7))
+        historyRepository.result = Result.Success(stationHistory(from = LocalDate(2026, 9, 28), days = 7))
         viewModel.onRangeSelected(HistoryRange.WEEK)
         runCurrent()
 
@@ -451,8 +450,7 @@ class DiaryViewModelTest {
 
     @Test
     fun `reports no entries when the window holds none`() = runTest {
-        diaryRepository.store(LocalDate(2026, 9, 3), Feeling.BAD)
-        diaryRepository.store(LocalDate(2026, 10, 4), Feeling.BAD)
+        diaryRepository.store(LocalDate(2026, 9, 4), Feeling.BAD) // the day before the window
         val viewModel = viewModel()
 
         advanceUntilIdle()
@@ -519,36 +517,36 @@ class DiaryViewModelTest {
             historyRepository.requested,
         )
         assertEquals(
-            listOf<ClosedRange<LocalDate>>(monthWindow, monthWindow, monthWindow, LocalDate(2026, 9, 27)..LocalDate(2026, 10, 3)),
+            listOf<ClosedRange<LocalDate>>(monthWindow, monthWindow, monthWindow, LocalDate(2026, 9, 28)..LocalDate(2026, 10, 4)),
             diaryRepository.entriesRequests,
         )
     }
 
     @Test
-    fun `a year asks for the 365 days ending yesterday`() = runTest {
+    fun `a year asks for the 365 days ending today`() = runTest {
         val viewModel = viewModel()
         advanceUntilIdle()
 
         viewModel.onRangeSelected(HistoryRange.YEAR)
         advanceUntilIdle()
 
-        assertEquals<ClosedRange<LocalDate>>(LocalDate(2025, 10, 4)..LocalDate(2026, 10, 3), diaryRepository.entriesRequests.last())
+        assertEquals<ClosedRange<LocalDate>>(LocalDate(2025, 10, 5)..LocalDate(2026, 10, 4), diaryRepository.entriesRequests.last())
     }
 
     @Test
-    fun `the answers asked for end on the Swiss yesterday either side of Swiss midnight`() = runTest {
-        // 23:59 on 3 October in Zürich (CEST, UTC+2): yesterday is 2 October.
+    fun `the answers asked for end on the Swiss today either side of Swiss midnight`() = runTest {
+        // 23:59 on 3 October in Zürich (CEST, UTC+2): today is 3 October.
         now = Instant.parse("2026-10-03T21:59:00Z")
         viewModel()
         advanceUntilIdle()
-        assertEquals(LocalDate(2026, 10, 2), diaryRepository.entriesRequests.single().endInclusive)
+        assertEquals(LocalDate(2026, 10, 3), diaryRepository.entriesRequests.single().endInclusive)
 
-        // 00:01 on 4 October in Zürich, still 3 October in UTC: yesterday is 3 October.
+        // 00:01 on 4 October in Zürich, still 3 October in UTC: today is 4 October.
         now = Instant.parse("2026-10-03T22:01:00Z")
         viewModel()
         advanceUntilIdle()
-        assertEquals(LocalDate(2026, 10, 3), diaryRepository.entriesRequests.last().endInclusive)
-        assertEquals(LocalDate(2026, 9, 4), diaryRepository.entriesRequests.last().start)
+        assertEquals(LocalDate(2026, 10, 4), diaryRepository.entriesRequests.last().endInclusive)
+        assertEquals(LocalDate(2026, 9, 5), diaryRepository.entriesRequests.last().start)
     }
 
     @Test

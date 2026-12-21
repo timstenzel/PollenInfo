@@ -2,7 +2,7 @@ package ch.stenzel.tim.polleninfo.server.pollen.history
 
 import java.time.LocalDate
 
-/** How far back a station's history reaches, in whole days ending yesterday. */
+/** How far back a station's history reaches, in whole days ending today. */
 enum class HistoryRange(val days: Int) {
     WEEK(7),
     MONTH(30),
@@ -22,12 +22,11 @@ enum class HistoryRange(val days: Int) {
 }
 
 /**
- * The dates a history over [range] covers on [today]: [HistoryRange.days] days ending **yesterday**.
+ * The dates a history over [range] covers on [today]: [HistoryRange.days] days ending **today**.
  *
- * Today is never included: the publisher's daily average for a day exists only once that day is
- * over, so a window ending today would always end on a missing day.
+ * Today always comes back without values: the publisher's daily average for a day exists only once
+ * that day is over. It is included all the same, so the app's diary can show today's answer beside
+ * the days before.
  */
-fun historyWindow(range: HistoryRange, today: LocalDate): ClosedRange<LocalDate> {
-    val until = today.minusDays(1)
-    return until.minusDays(range.days - 1L)..until
-}
+fun historyWindow(range: HistoryRange, today: LocalDate): ClosedRange<LocalDate> =
+    today.minusDays(range.days - 1L)..today
