@@ -1,0 +1,74 @@
+# Tasks: Diary chart ends today
+
+Requirements: `requirements.md` (same folder). Branch: `feature/diary-chart-ends-today` from
+`origin/develop`; first commit is this folder.
+
+## Task [01-chart-ends-today]
+
+The Diary's chart covers 7, 30 or 365 days ending **today** instead of yesterday, end to end: the
+backend's `/history` returns the period ending today (today present, every pollen value empty), the
+app asks the account's answers for the same days, keeps today's answer, and the chart draws today's
+feeling dot while every pollen line ends at yesterday. After this task a user who answered on Home
+sees today's dot the next time the Diary loads (first open, Retry, another station or period).
+
+### Implementation steps
+
+- [ ] Server: make the history window end today (same length per range); update its KDoc and that of the range type ("ending today", today always without values)
+- [ ] Server: update the `/history` route's KDoc; confirm the history service needs no logic change (today comes back with every taxon empty) and that the check for reading last year's file now triggers when the window starts on or before 31 December
+- [ ] Server tests: rewrite the window tests to "ending today" (lengths, month end, 1 January, leap day); update the history service tests (last day is today with every taxon empty even when the recent file has yesterday's row, Swiss-midnight cases, last year's file read for a window starting 31 December and not for one starting 1 January); update the three `/history` route tests that say "ending yesterday"
+- [ ] App: make the Diary's history window end today, mirroring the server; stop dropping today's answer when building the chart's entries; update the KDoc of the app's window function, the ViewModel and the UI state's `entries`
+- [ ] App tests: move the default test history and the ViewModel test's window to end on the test's today; replace "the entry for today is left out…" with a test that today's answer is kept; update the window/request tests (week, month, year end today; Swiss midnight on both sides)
+- [ ] Chart geometry: add a test that a last day with every pollen value missing and an answer yields no species point at the last x but a feeling dot there, also when no pollen type is checked; check the week and month date ticks include the last day; update the date-tick comment ("so today is always labelled")
+- [ ] Docs: `server/CLAUDE.md` (REST table row and `/history` paragraph), `.claude/rules/screens.md` (Diary: window ends today, today's answer drawn, its pollen a gap)
+
+### Acceptance criteria
+
+- [ ] `/history?range=week|month|year` returns 7/30/365 consecutive dates whose last date (`until`) is today's Swiss date, today carrying all seven taxa with no value and no severity (server tests)
+- [ ] Last year's file is read for a window starting 31 December and not for one starting 1 January (server test pinning both sides)
+- [ ] The Diary asks the account's answers from the window's first day up to today for each range, on both sides of Swiss midnight (app test)
+- [ ] An answer stored for today is in the chart's entries after a load; answers outside the window are not (app test)
+- [ ] In the chart geometry, today's feeling dot is at the right edge and no pollen line reaches it, with all types checked and with none checked (app test)
+- [ ] The week's and the month's date ticks include the last day, today (app test)
+- [ ] The existing Diary tests for the signed-out gate and the screen reader description pass unchanged
+- [ ] On an emulator against the local backend, the Diary's chart ends today: the title's range ends on today's date, today's dot is shown for an answered day, the pollen lines stop one day earlier (screenshot); the same on the iOS Simulator (screenshot)
+
+### Quality gates
+
+- [ ] `./gradlew :server:test` passes
+- [ ] `./gradlew :composeApp:testAndroidHostTest` passes
+- [ ] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` passes
+- [ ] `./gradlew :androidApp:lintRelease` passes
+- [ ] No compiler warnings (builds run with warnings as errors)
+- [ ] `grep -n -i yesterday` finds nothing in the server's `HistoryRange.kt` and `PollenRoutes.kt`, the app's `DiaryViewModel.kt`, `DiaryUiState.kt` and `DiaryChartGeometry.kt`, nor in the Diary paragraph of `.claude/rules/screens.md` or the `/history` lines of `server/CLAUDE.md` (hits elsewhere — the upstream file's "up to yesterday", `HistoryService`'s cache comment — describe the publisher and stay)
+
+## Task [02-home-answer-joins-open-diary]
+
+An answer given on Home reaches a Diary that is already showing a chart, at once and without a
+reload: the diary repository announces every answer it got back from the backend, and the Diary
+adds it to the shown chart when its date is inside the period and not shown yet. Nothing changes
+while the Diary is loading, failed or signed out; a running load brings the answer itself.
+
+### Implementation steps
+
+- [ ] Diary repository: add `recorded: Flow<DiaryEntry>` — emits the entry the backend returned from `record` (`201` stored, `200` the day's first answer), on success only, no replay; the implementation is the shared Koin single, so Home and the Diary see the same flow
+- [ ] Test fake: implement `recorded` with the same semantics (first answer final, nothing on a failure)
+- [ ] Diary ViewModel: collect `recorded`; when the state is content not loading, the date is inside the shown history and not yet among the entries, add it (entries kept in date order); otherwise do nothing; never request anything
+- [ ] Repository tests (`MockEngine`): emits on `201`, emits the first answer on `200`, emits nothing on a 5xx, a `401` or without a session
+- [ ] ViewModel tests: an answer recorded after content is shown joins the entries with no further history or answers request and no loading flag, also with another station than the home station chosen; one dated outside the window is ignored; one whose date is already among the entries changes nothing; one arriving during `Loading`, `Error`, `SignedOut` or a content reload (`isLoading`) changes nothing; a load held open by the entries gate still ends with today's answer; after an `Error`, Retry loads a chart with today's answer
+- [ ] Docs: ViewModel KDoc (answers from `recorded` join the shown chart), `.claude/rules/screens.md` Diary paragraph, `composeApp/CLAUDE.md` `core/diary` row (`recorded`)
+
+### Acceptance criteria
+
+- [ ] `recorded` emits the stored answer for a `201` and the day's first answer for a `200`, and nothing for a failed send or without a session (repository tests)
+- [ ] With the Diary showing a chart, an answer recorded through the shared repository appears in its entries without another history or answers request and without `isLoading` (ViewModel test)
+- [ ] The same holds with another station than the home station chosen (ViewModel test)
+- [ ] An answer dated outside the shown window, one already among the entries, or one arriving while the Diary is `Loading`, reloading, `Error` or `SignedOut`, leaves the state unchanged; Retry after an `Error` shows today's answer (ViewModel tests)
+- [ ] On an emulator: open the Diary, switch to Home, answer "How do you feel today?", switch back — today's dot is shown with no loading indicator (screenshot); the same on the iOS Simulator (screenshot)
+- [ ] The pull request into `develop` is opened with the `open-pull-request` skill, its Visual evidence holding the screenshots of both tasks
+
+### Quality gates
+
+- [ ] `./gradlew :composeApp:testAndroidHostTest` passes
+- [ ] `./gradlew :composeApp:compileTestKotlinIosSimulatorArm64` passes
+- [ ] `./gradlew :androidApp:lintRelease` passes
+- [ ] No compiler warnings (builds run with warnings as errors)
