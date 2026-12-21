@@ -47,3 +47,7 @@ paths:
   for LOW–VERY_HIGH) in the severity colour, the rest in the track colour, a soft glow of that colour
   behind and the severity word (`displayLarge`) in the middle. Arcs and glow are decorative. Unlike
   the bar, NONE fills nothing — the word sits inside the gauge, so it cannot read as "no reading".
+  The word never touches the arc (issue #59): it is at most `gaugeWordMaxWidth` wide (the inside of
+  the arc at the top of its line, ≈ 182 dp; `SeverityGaugeTest`) and a longer word ("Very high",
+  "Très élevé") shrinks on one line until it fits — decided with the maintainer over smaller words
+  for all or a wider gauge. Its size is fixed in dp: it does not grow with the system font size.
