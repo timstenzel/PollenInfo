@@ -83,23 +83,23 @@ answered day is still a visible dot.
 
 ### Implementation steps
 
-- [ ] Add the pure range → strokes rule (`diaryChartStrokes`) with the annex's values
-- [ ] Test it (`DiaryChartStrokesTest`)
-- [ ] Draw the chart with the strokes of the shown range, replacing the fixed width constants
-- [ ] Update the Diary paragraph in `.claude/rules/screens.md` (line widths by range)
-- [ ] Update the diary chart in Figma's Components page (faces, short words, thinner lines)
-- [ ] Take after screenshots (week, month, year) on the same devices as the before screenshots
+- [x] Add the pure range → strokes rule (`diaryChartStrokes`) with the annex's values
+- [x] Test it (`DiaryChartStrokesTest`)
+- [x] Draw the chart with the strokes of the shown range, replacing the fixed width constants
+- [x] Update the Diary paragraph in `.claude/rules/screens.md` (line widths by range)
+- [x] Update the diary chart in Figma ~~'s Components page~~ (faces, short words, thinner lines) *(the chart is drawn in the Screens page's "Diary · Light/Dark" frames, not as a component: short words, the four faces at 16 px in the feeling colour, plot re-spread; they show the week, whose widths are unchanged)*
+- [x] Take after screenshots (week, month, year) on the same devices as the before screenshots
 
 ### Acceptance criteria
 
-- [ ] `DiaryChartStrokesTest`: week keeps 2.5/3/5.5/2 dp; month is strictly thinner than week and strictly thicker than year in every field; the dot always exceeds its ring and the feeling line
-- [ ] The week view's lines look as in the before screenshot (screenshot)
-- [ ] The year view's species lines are distinguishable from each other (screenshot, Android and iOS)
-- [ ] In the year view a single answered day between unanswered days shows a dot (screenshot or test data)
+- [x] `DiaryChartStrokesTest`: week keeps 2.5/3/5.5/2 dp; month is strictly thinner than week and strictly thicker than year in every field; the dot always exceeds its ring and the feeling line *(4 tests, 0 failures)*
+- [x] The week view's lines look as in the before screenshot (screenshot) *(`before/android-en-week.png` vs `after/android-en-week.png`: same line and dot thickness; all seven weekdays now labelled)*
+- [x] The year view's species lines are distinguishable from each other (screenshot, Android ~~and iOS~~) *(`before/android-de-year.png` vs `after/android-de-year.png`: solid colour bands Feb–May are now separate thin lines; iOS left out as decided in task 01)*
+- [x] In the year view a single answered day between unanswered days shows a dot (screenshot or test data) *(test data: `DiaryChartGeometryTest` `an isolated answer between two unanswered days is kept as a dot`, and `DiaryChartStrokesTest` keeps the year's dot (3.5 dp radius) wider than its line; the seeded 15 June answer is not separable by eye in the dense test year)*
 
 ### Quality gates
 
-- [ ] QG-app
-- [ ] QG-lint
-- [ ] QG-l10n
-- [ ] QG-docs
+- [x] QG-app
+- [x] QG-lint
+- [x] QG-l10n
+- [x] QG-docs

@@ -37,15 +37,17 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The diary graph: one line per species in its palette colour, and the user's [entries] as the
  * feeling line, all on one scale (None at the bottom, Very high at the top). Short severity words
- * ("Mod.", "V.high") label the left side, the feeling faces the right in the feeling line's colour — the saddest level with
- * "Very high" — so the plot keeps most of the card's width; dates run below
- * in the app's language: the weekday ("Tue", "Di") for a week, "4 Sep" ("4. Sep.") for a month, the
- * month alone ("Oct") for a year, whose ticks are month starts. The card around it names the period.
+ * ("Mod.", "V.high") label the left side and the feeling faces the right, in the feeling line's
+ * colour and the saddest level with "Very high", so the plot keeps most of the card's width. Dates
+ * run below in the app's language: the weekday ("Tue", "Di") for a week, "4 Sep" ("4. Sep.") for a
+ * month, the month alone ("Oct") for a year, whose ticks are month starts. The card around it names
+ * the period.
  *
- * Grid lines are dotted hairlines above a solid None baseline. The feeling line is drawn last,
- * thicker, dashed and in `primary`, with a dot ringed in [cardColor] on every answered day, so it
- * stays distinguishable among the solid species lines and a single answer between gaps is still
- * seen.
+ * Grid lines are dotted hairlines above a solid None baseline. Line widths follow the [range]
+ * ([diaryChartStrokes]): bold for a week, thinner for a month, thinnest for a year. The feeling line
+ * is drawn last, thicker than the species lines, dashed and in `primary`, with a dot ringed in
+ * [cardColor] on every answered day, so it stays distinguishable among the solid species lines and a
+ * single answer between gaps is still seen.
  *
  * Drawn on a plain canvas from [diaryChartGeometry], which holds every layout rule. The whole chart
  * is one accessibility node announced with [diaryChartDescription]; the checkboxes below it are
@@ -73,6 +75,7 @@ fun DiaryChart(
     val faces = Feeling.entries.associateWith { rememberVectorPainter(it.icon()) }
     val faceTint = ColorFilter.tint(feelingColor)
     val dates = rememberDateWording()
+    val strokes = diaryChartStrokes(range)
 
     Canvas(
         modifier = modifier
@@ -84,8 +87,8 @@ fun DiaryChart(
         // Grows with the text size, so the faces stay in step with the level words.
         val faceSize = FEELING_FACE_SIZE.toPx() * fontScale
         // A dot on the first or last day is centred on the plot's edge; its radius keeps it off the labels.
-        val gutterStart = levelLabels.maxOf { it.size.width } + LABEL_GAP.toPx() + FEELING_DOT_RADIUS.toPx()
-        val gutterEnd = faceSize + LABEL_GAP.toPx() + FEELING_DOT_RADIUS.toPx()
+        val gutterStart = levelLabels.maxOf { it.size.width } + LABEL_GAP.toPx() + strokes.feelingDotRadius.toPx()
+        val gutterEnd = faceSize + LABEL_GAP.toPx() + strokes.feelingDotRadius.toPx()
         val dateLabelHeight = textMeasurer.measure("0", labelStyle).size.height
         // Half a label (or face) of room above Very high, so nothing is clipped.
         val top = maxOf(levelLabels.last().size.height, faceSize.toInt()) / 2f
@@ -136,7 +139,7 @@ fun DiaryChart(
             nextLabelStart = x
         }
 
-        val lineWidth = SPECIES_LINE_WIDTH.toPx()
+        val lineWidth = strokes.speciesLine.toPx()
         fun polyline(run: List<ChartPoint>) = Path().apply {
             moveTo(gutterStart + run[0].x, top + run[0].y)
             run.drop(1).forEach { lineTo(gutterStart + it.x, top + it.y) }
@@ -155,7 +158,7 @@ fun DiaryChart(
 
         // Last, so it lies on top of every species line.
         val feelingStroke = Stroke(
-            FEELING_LINE_WIDTH.toPx(),
+            strokes.feelingLine.toPx(),
             join = StrokeJoin.Round,
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(FEELING_DASH.toPx(), FEELING_GAP.toPx())),
         )
@@ -164,8 +167,8 @@ fun DiaryChart(
         }
         // The ring in the card's colour cuts the dot free of the lines beneath it.
         geometry.feeling.dots.forEach { dot ->
-            drawCircle(cardColor, radius = FEELING_DOT_RADIUS.toPx(), center = at(dot.x, dot.y))
-            drawCircle(feelingColor, radius = (FEELING_DOT_RADIUS - FEELING_DOT_RING).toPx(), center = at(dot.x, dot.y))
+            drawCircle(cardColor, radius = strokes.feelingDotRadius.toPx(), center = at(dot.x, dot.y))
+            drawCircle(feelingColor, radius = (strokes.feelingDotRadius - strokes.feelingDotRing).toPx(), center = at(dot.x, dot.y))
         }
     }
 }
@@ -188,12 +191,8 @@ private val DiaryLevels = PollenSeverity.entries
 private val CHART_HEIGHT = 206.dp
 private val LABEL_GAP = 6.dp
 private val FEELING_FACE_SIZE = 16.dp
-private val SPECIES_LINE_WIDTH = 2.5.dp
-private val FEELING_LINE_WIDTH = 3.dp
 private val FEELING_DASH = 5.5.dp
 private val FEELING_GAP = 4.5.dp
-private val FEELING_DOT_RADIUS = 5.5.dp
-private val FEELING_DOT_RING = 2.dp
 private val GRID_DASH = 2.dp
 private val GRID_GAP = 4.dp
 private const val GRID_ALPHA = 0.8f

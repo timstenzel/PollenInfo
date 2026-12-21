@@ -56,8 +56,10 @@ Details live in the ViewModels and their tests; these are the decisions that are
   axis shows the feeling faces (`Feeling.icon()`, 16 dp × font scale, tinted `primary`) instead of
   feeling words, and its left axis short level words (`chartLabelResource()`, `diary_chart_level_*`:
   "Mod.", "V.high"; full words everywhere else), so the plot keeps most of the card's width on small
-  phones (issue #61, decided with the maintainer); week ticks are weekdays. Loading is `DiarySkeleton`, the gate a start-aligned neutral `StatusCard` with the four
-  points, an error a `StatusCard` with Retry.
+  phones, and its lines thinner by range (`diaryChartStrokes`: week as before, month thinner, year
+  thinnest) so a year stays readable (issue #61, decided with the maintainer; Figma's Diary screens
+  match); week ticks are weekdays. Loading is `DiarySkeleton`, the gate a start-aligned neutral
+  `StatusCard` with the four points, an error a `StatusCard` with Retry.
 - **Alarms**: permission gate first; the list loads only on the first `ENABLED` (no backend
   contact or registration before). `onResume()` reloads quietly. The switch is optimistic (full `PUT`,
   flip back + `ToggleFailed` event on failure). Limit `MAX_ALARMS` = 10 (backend's limit).
