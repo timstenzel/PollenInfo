@@ -24,25 +24,25 @@ face's width, so the plot grows on every device and in every language.
 
 ### Implementation steps
 
-- [ ] Take before screenshots of the Diary (week, month, year) on a small Android emulator and an iOS Simulator
-- [ ] Draw one face per feeling at its feeling tick, tinted with the feeling colour, sized with the font scale
-- [ ] Size the end gutter and the top inset from the face instead of the feeling words; drop the feeling-word measuring
-- [ ] Update the chart's KDoc and the Diary paragraph in `.claude/rules/screens.md` (faces on the right axis)
+- [x] Take before screenshots of the Diary (week, month, year) on a small Android emulator ~~and an iOS Simulator~~ *(Android only, decided with the maintainer 2026-12-21: no tap automation for the Simulator; the chart is shared Compose canvas code)*
+- [x] Draw one face per feeling at its feeling tick, tinted with the feeling colour, sized with the font scale
+- [x] Size the end gutter and the top inset from the face instead of the feeling words; drop the feeling-word measuring
+- [x] Update the chart's KDoc and the Diary paragraph in `.claude/rules/screens.md` (faces on the right axis)
 
 ### Acceptance criteria
 
-- [ ] The right axis shows four faces and no feeling words, in the feeling line's colour (screenshot, Android and iOS)
-- [ ] The saddest face is level with the Very high grid line and the happiest with the Low grid line (screenshot)
-- [ ] The plot is wider than in the before screenshot of the same view and device
-- [ ] At the largest font size the faces and words are not clipped (screenshot)
-- [ ] The graph's spoken description is unchanged (accessibility tree)
+- [x] The right axis shows four faces and no feeling words, in the feeling line's colour (screenshot, Android ~~and iOS~~) *(Medium_Phone_37 at 360 dp (`wm density 480`), `01/android-{en,de}-{week,month,year}.png`; face ring and feeling dot both `#2E5B3B`; iOS left out as decided above)*
+- [x] The saddest face is level with the Very high grid line and the happiest with the Low grid line (screenshot) *(`01/android-en-month.png`: faces centred at y 914/1047/1180/1313, grid lines at the same y)*
+- [x] The plot is wider than in the before screenshot of the same view and device *(month, English: x 308→748 px before, 308→890 px after; year, German: 308→705 before, 305→890 after)*
+- [x] At the largest font size the faces and words are not clipped (screenshot) *(`01/android-en-month-font130.png`, font scale 1.3: faces grown with the words, nothing cut off)*
+- [x] The graph's spoken description is unchanged (accessibility tree) *(`01/android-en-year.xml`: one node, content-desc "Graph of your diary and 7 pollen types, last 12 months"; `diaryChartDescription` untouched)*
 
 ### Quality gates
 
-- [ ] QG-app
-- [ ] QG-lint
-- [ ] QG-l10n
-- [ ] QG-docs
+- [x] QG-app
+- [x] QG-lint
+- [x] QG-l10n
+- [x] QG-docs
 
 ---
 
