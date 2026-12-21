@@ -1,5 +1,6 @@
 package ch.stenzel.tim.polleninfo.core.language
 
+import ch.stenzel.tim.polleninfo.core.console.writeToConsole
 import ch.stenzel.tim.polleninfo.core.push.SharedNotificationLanguage
 import ch.stenzel.tim.polleninfo.core.push.takeNotificationWordsSnapshot
 import kotlinx.coroutines.CoroutineScope
@@ -12,7 +13,6 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.getStringArray
 import platform.Foundation.NSBundle
-import platform.Foundation.NSLog
 import platform.Foundation.NSUserDefaults
 
 /**
@@ -76,7 +76,7 @@ class IosLanguageRepository : LanguageRepository {
             try {
                 shared.shareWords(takeNotificationWordsSnapshot(tag, { getString(it) }, { getStringArray(it) }))
             } catch (e: Exception) {
-                NSLog("PollenInfo: notification words not shared: %@", e.toString())
+                writeToConsole("PollenInfo: notification words not shared: $e")
             }
         }
     }
