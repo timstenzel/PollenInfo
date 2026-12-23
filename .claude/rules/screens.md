@@ -27,7 +27,8 @@ Details live in the ViewModels and their tests; these are the decisions that are
   reading pill and a `SpeciesTileGrid`. Loading is `AllStationsSkeleton`, a full-screen error a
   `StatusCard` with Retry. The overline ("15 stations · MeteoSwiss") shows in every state: the loaded
   count, or `KNOWN_STATION_COUNT` (15) before that. Selection is `Content.selectedAbbr`; the scroll to it is an event
-  (`ScrollToStation`, list index offset by the heading item). Never touches the stored station.
+  (`ScrollToStation`, list index offset by the heading item); a row scrolled to the top keeps `ROW_GAP` (the list's top
+  padding) to the map card. Never touches the stored station.
 - **Map** (`feature/allstations/map/`, border and projection in `core/map/`; pure Kotlin, tested): border `SWISS_BORDER` (Natural Earth
   1:10m, Douglas–Peucker 0.01°), lakes `SWISS_LAKES` (0.003°; Bodensee and Lago Maggiore omitted on
   request; landmarks only), equirectangular projection scaled by cos 46.8° — border, lakes, dots

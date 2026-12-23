@@ -147,15 +147,26 @@ private suspend fun LazyListState.revealExpandedItem(index: Int) {
         animateScrollToItem(index)
         return
     }
-    val top = item.offset - layoutInfo.viewportStartOffset
-    // The list extends behind the glass tab bar; only what is above its end padding counts as visible.
-    val bottom = item.offset + item.size - (layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding)
-    val distance = when {
-        top < 0 -> top
-        bottom > 0 -> minOf(bottom, top)
-        else -> return
+    val distance = revealDistance(
+        itemOffset = item.offset,
+        itemSize = item.size,
+        // The list extends behind the glass tab bar; only what is above its end padding counts as visible.
+        visibleEnd = layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding,
+    )
+    if (distance != 0) animateScrollBy(distance.toFloat())
+}
+
+/**
+ * How far to scroll so that an item is fully visible, or 0 when it already is. Offsets are the lazy
+ * list's own: 0 is below its top padding, so an item aligned to the top keeps that gap to the map.
+ */
+internal fun revealDistance(itemOffset: Int, itemSize: Int, visibleEnd: Int): Int {
+    val hiddenBelow = itemOffset + itemSize - visibleEnd
+    return when {
+        itemOffset < 0 -> itemOffset
+        hiddenBelow > 0 -> minOf(hiddenBelow, itemOffset)
+        else -> 0
     }
-    animateScrollBy(distance.toFloat())
 }
 
 @Composable
@@ -338,7 +349,14 @@ private fun StationList(
     LazyColumn(
         state = listState,
         modifier = modifier,
-        contentPadding = PaddingValues(start = SIDE_MARGIN, end = SIDE_MARGIN, bottom = 24.dp + bottomPadding),
+        // The top gap keeps a station scrolled to the top off the map card. As wide as the gap between
+        // rows, so the row above it is just out of sight.
+        contentPadding = PaddingValues(
+            start = SIDE_MARGIN,
+            top = ROW_GAP,
+            end = SIDE_MARGIN,
+            bottom = 24.dp + bottomPadding,
+        ),
         verticalArrangement = Arrangement.spacedBy(ROW_GAP),
     ) {
         // Counted in LIST_HEADING_ITEMS, so a station's index in the list is known for the scroll.
@@ -360,7 +378,7 @@ private fun StationList(
 @Composable
 private fun ListHeading(refreshedAt: Instant?, now: Instant) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 12.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.Bottom,
     ) {
         Text(
