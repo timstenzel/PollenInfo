@@ -118,7 +118,8 @@ Details live in the ViewModels and their tests; these are the decisions that are
   password only with a user name on screen — a deliberate addition to the Figma frame), the code
   (`MeadowTextField`, digits only up to 6, number keyboard, `ContentType.SmsOtpCode`, a neutral
   "the 6 digits from the email" hint while incomplete), new password and its repetition
-  (`PasswordField`s, `ContentType.NewPassword`, the registration's hint/too-long/mismatch texts), a
+  (`PasswordField`s, `ContentType.NewPassword`, the registration's hint/too-long/mismatch texts) — on iOS the three
+  have the native previous/next bar above the keyboard (`fieldSteps`; the read-only address is not part of it) —, a
   request error as a red-icon `Banner` in a polite live region (`ErrorContext.RESET_PASSWORD`;
   `AppError.InvalidResetCode` for a wrong/expired code) and "Reset password" (`Primary`, enabled by
   `ResetPasswordFormState.canReset`). Success: the repository stores the session, then

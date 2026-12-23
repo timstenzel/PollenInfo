@@ -92,6 +92,8 @@
     <string name="common_retry">Réessayer</string>
     <string name="common_back">Retour</string>
     <string name="common_cancel">Annuler</string>
+    <string name="common_previous_field">Champ précédent</string>
+    <string name="common_next_field">Champ suivant</string>
 
     <string name="station_picker_load_failed">La liste des stations n’a pas pu être chargée.</string>
     <string name="station_picker_use_my_location">Utiliser ma position</string>

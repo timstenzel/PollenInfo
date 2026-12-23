@@ -26,11 +26,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import ch.stenzel.tim.polleninfo.core.ui.platform.rememberFieldToolbarOptions
 
 /**
  * The Meadow text field (Figma "TextField"): [label] small above the typed text on the raised colour
@@ -49,6 +51,9 @@ import androidx.compose.ui.unit.dp
  *
  * [inputTransformation] limits what can be typed (e.g. digits only); the plain field only.
  *
+ * [step], the field's place in a form of several, adds the iPhone's previous/next buttons above the
+ * keyboard; the keyboard's own "next" key is still [keyboardOptions]' `imeAction`.
+ *
  * The label and the supporting text belong to the field's own focus stop, so a screen reader reads
  * them with it; an error is also reported as the field's error state, said once.
  */
@@ -65,6 +70,7 @@ fun MeadowTextField(
     obfuscation: TextObfuscationMode? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     inputTransformation: InputTransformation? = null,
+    step: FieldStep? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
@@ -77,8 +83,14 @@ fun MeadowTextField(
     val dimmed = !enabled || readOnly
     val textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface)
     val cursorBrush = SolidColor(if (isError) colors.error else colors.primary)
+    val fieldKeyboardOptions = if (step == null) {
+        keyboardOptions
+    } else {
+        keyboardOptions.copy(platformImeOptions = rememberFieldToolbarOptions(step))
+    }
     val fieldModifier = modifier
         .fillMaxWidth()
+        .then(if (step != null) Modifier.focusRequester(step.own) else Modifier)
         .semantics { if (isError && supportingText != null) error(supportingText) }
     val decorator = TextFieldDecorator { innerTextField ->
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -126,7 +138,7 @@ fun MeadowTextField(
             lineLimits = TextFieldLineLimits.SingleLine,
             textStyle = textStyle,
             cursorBrush = cursorBrush,
-            keyboardOptions = keyboardOptions,
+            keyboardOptions = fieldKeyboardOptions,
             inputTransformation = inputTransformation,
             interactionSource = interactionSource,
             decorator = decorator,
@@ -140,7 +152,7 @@ fun MeadowTextField(
             textObfuscationMode = obfuscation,
             textStyle = textStyle,
             cursorBrush = cursorBrush,
-            keyboardOptions = keyboardOptions,
+            keyboardOptions = fieldKeyboardOptions,
             interactionSource = interactionSource,
             decorator = decorator,
             modifier = fieldModifier,
