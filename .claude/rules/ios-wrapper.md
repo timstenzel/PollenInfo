@@ -43,7 +43,7 @@ The Xcode wrapper is `iosApp/` (configurations in `iosApp/Config/`, hand-written
   file.
 - **Entitlements** (`iosApp/Config/Entitlements/`, build settings expanded by Xcode):
   `PollenInfo.entitlements` (app: `aps-environment` = `$(APS_ENVIRONMENT)`, App Group
-  `$(APP_GROUP)`) and `NotificationService.entitlements` (extension: the App Group). An unsigned
+  `$(APP_GROUP)`, Associated Domains `$(ASSOCIATED_DOMAIN)`) and `NotificationService.entitlements` (extension: the App Group). An unsigned
   build (`CODE_SIGNING_ALLOWED=NO`) drops them; checks that need them use a signed build — on the
   Simulator Xcode's local signing applies them as simulated entitlements.
 - **Notification Service Extension** (target `NotificationService`, folder `iosApp/NotificationService/`,
@@ -83,7 +83,7 @@ The Xcode wrapper is `iosApp/` (configurations in `iosApp/Config/`, hand-written
 - **App delegate** (`AppDelegate` in `PollenInfoApp.swift`, via `@UIApplicationDelegateAdaptor`):
   `FirebaseApp.configure()` (also starts Crashlytics), the Messaging delegate (`PushBridge.swift`,
   which implements the shared `IosPushBridge` and is passed to `MainViewController`, like
-  `CrashBridge.swift` for `IosCrashBridge`), `registerForRemoteNotifications()`
+  `CrashBridge.swift` for `IosCrashBridge` and `CredentialBridge.swift` for `IosCredentialBridge`), `registerForRemoteNotifications()`
   at every launch with the APNs token (or the failure) handed to `PushBridge`, and
   `UNUserNotificationCenterDelegate.willPresent` → banner, list, sound. Whenever the scene becomes active
   (`scenePhase`, `PollenInfoApp`), `setBadgeCount(0)`; the notifications stay in Notification
@@ -114,8 +114,16 @@ The Xcode wrapper is `iosApp/` (configurations in `iosApp/Config/`, hand-written
   `GoogleUtilities-Network`) and declare what Messaging and Crashlytics collect — the App Store
   privacy label must include it (`deploy/README.md`, "iPhone: crash reporting").
 - Notifications need no `Info.plist` key of their own (only Firebase's two above). The backend address comes from the build configuration
-  (`API_BASE_URL` in `iosApp/Config/*.xcconfig` → `Info.plist` → `MainViewController(apiBaseUrl, pushBridge, crashBridge)`).
-- **Password autofill:** Associated Domains entitlement `webcredentials:api.polleninfo.ch`
-  (`?mode=developer` while testing) and `https://api.polleninfo.ch/.well-known/apple-app-site-association`
-  serving `{"webcredentials":{"apps":["<TEAM_ID>.<bundle id>"]}}` as `application/json` — a Caddy
-  route in `deploy/caddy/Caddyfile`. `CredentialStore` is a no-op on iOS (`NoCredentialStore`).
+  (`API_BASE_URL` in `iosApp/Config/*.xcconfig` → `Info.plist` → `MainViewController(apiBaseUrl, pushBridge, crashBridge, credentialBridge)`).
+- **Saving and filling in passwords:** the login belongs to the website **polleninfo.ch** (not the
+  API's name). Three places must agree, checked by `DeployFilesTest`: the entitlement
+  `com.apple.developer.associated-domains` = `$(ASSOCIATED_DOMAIN)` (xcconfig:
+  `webcredentials:polleninfo.ch`, in Debug with `?mode=developer`, app target only), the host in
+  `CredentialBridge.swift`, and `https://polleninfo.ch/.well-known/apple-app-site-association`,
+  which the Caddyfile's website block answers with both app ids. The team ID in it is the server
+  setting `APPLE_TEAM_ID`, never committed; unset, the file is a 404. `CredentialBridge` (the shared
+  `IosCredentialBridge`, wrapped by `IosCredentialStore`) asks iOS to save after a registration,
+  log-in or reset: `ASCredentialDataManager` from iOS 26.2 (Swift-only API), before that
+  `SecAddSharedWebCredential`. Without a valid association iOS shows nothing, the error is logged by
+  domain and code only, and the app goes on. `offer()` stays `null`: iOS offers a saved login above
+  the keyboard.

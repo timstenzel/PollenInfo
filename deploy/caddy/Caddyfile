@@ -82,6 +82,18 @@ http://{$SITE_ADDRESS:api.polleninfo.ch} {
 		redir * /en/ 302
 	}
 
+	# Lets the iPhone apps (Release and Debug) save and fill in logins for this domain: iOS reads this
+	# file, through Apple's cache, when the app is installed. The team ID is a setting of the server
+	# (APPLE_TEAM_ID); without it the file does not exist (404).
+	@apple_app_association {
+		path /.well-known/apple-app-site-association
+		expression `"{$APPLE_TEAM_ID}" != ""`
+	}
+	handle @apple_app_association {
+		header Content-Type application/json
+		respond `{"webcredentials":{"apps":["{$APPLE_TEAM_ID}.ch.stenzel.tim.polleninfo","{$APPLE_TEAM_ID}.ch.stenzel.tim.polleninfo.debug"]}}`
+	}
+
 	file_server
 
 	# An unknown path: the English error page, with the 404 status kept.

@@ -65,7 +65,7 @@ Decided with the maintainer on 2026-12-23:
 - `IosCredentialBridge` (`iosMain/core/credentials`): `fun save(email: String, password: String, onAnswered: () -> Unit)`, implemented in Swift (`iosApp/iosApp/CredentialBridge.swift`), member listed in `objc-entry-points.txt`, passed to `MainViewController` like the other bridges. Swift is needed because `ASCredentialDataManager` has no Objective-C interface.
 - `IosCredentialStore(bridge)` replaces `NoCredentialStore`: `save` suspends until answered (`suspendCancellableCoroutine`), `offer` stays `null`. The view models already call `save` and are unchanged.
 - Swift: iOS 26.2+ `ASCredentialDataManager().save(password:for:title:anchor:)` with scope `https` / `polleninfo.ch`; earlier `SecAddSharedWebCredential` (deprecated at 26.2, deployment target 18.5). Errors are logged by domain and code only.
-- Entitlement `com.apple.developer.associated-domains` = `webcredentials:$(WEB_CREDENTIALS_DOMAIN)`; Debug adds `?mode=developer`. App target only.
+- Entitlement `com.apple.developer.associated-domains` = `$(ASSOCIATED_DOMAIN)` from the xcconfig: `webcredentials:polleninfo.ch`, in Debug with `?mode=developer`. App target only.
 - Caddy's website block answers `/.well-known/apple-app-site-association` with `application/json` listing `<team>.ch.stenzel.tim.polleninfo` and `….debug`; without `APPLE_TEAM_ID` it falls through to the 404. `compose.yaml` passes `APPLE_TEAM_ID` with an empty default, so a deploy without it still works.
 
 ### Automated Testing Decisions

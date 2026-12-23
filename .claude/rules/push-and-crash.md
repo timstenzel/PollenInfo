@@ -112,7 +112,7 @@ paths:
   `iosApp/NotificationService/CrashlyticsLinkStub.swift` satisfies with an empty, never-called
   definition. Extension crashes are not reported.
 - **Switch:** `IosCrashBridge` (`iosMain/core/crashreporting`, its member in
-  `objc-entry-points.txt`, taken by `MainViewController(apiBaseUrl, pushBridge, crashBridge)`) is
+  `objc-entry-points.txt`, taken by `MainViewController(apiBaseUrl, pushBridge, crashBridge, credentialBridge)`) is
   implemented by `iosApp/iosApp/CrashBridge.swift`; `IosCrashReporter` (`isAvailable = true`, so
   Settings shows the Privacy section) passes `CrashReportingSync`'s values to it. The sync runs on
   the app-lifetime scope started in `MainViewController`. Crashlytics persists the value (its own

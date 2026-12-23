@@ -9,6 +9,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ch.stenzel.tim.polleninfo.core.crashreporting.CrashReportingSync
 import ch.stenzel.tim.polleninfo.core.crashreporting.IosCrashBridge
 import ch.stenzel.tim.polleninfo.core.crashreporting.installKotlinCrashReporting
+import ch.stenzel.tim.polleninfo.core.credentials.IosCredentialBridge
 import ch.stenzel.tim.polleninfo.core.di.appModules
 import ch.stenzel.tim.polleninfo.core.language.AppLanguage
 import ch.stenzel.tim.polleninfo.core.language.IosLanguageRepository
@@ -30,13 +31,14 @@ import org.koin.dsl.module
  * Messaging: the push address for the alarms, and its changes, which go to the backend from here on
  * for the app's lifetime. [crashBridge] is the Swift app's Crashlytics switch: unhandled Kotlin
  * exceptions are reported as crashes from here on, and the user's choice in Settings is applied now
- * and after every change, as `PollenInfoApplication` does on Android. Checked on the Simulator and the
- * iPhone (`iosApp/CHECKLIST.md`).
+ * and after every change, as `PollenInfoApplication` does on Android. [credentialBridge] is the Swift app's
+ * request to iOS to save a login. Checked on the Simulator and the iPhone (`iosApp/CHECKLIST.md`).
  */
 fun MainViewController(
     apiBaseUrl: String,
     pushBridge: IosPushBridge,
     crashBridge: IosCrashBridge,
+    credentialBridge: IosCredentialBridge,
 ) = ComposeUIViewController(
     configure = {
         installKotlinCrashReporting()
@@ -45,6 +47,7 @@ fun MainViewController(
                 appModules(apiBaseUrl) + module {
                     single<IosPushBridge> { pushBridge }
                     single<IosCrashBridge> { crashBridge }
+                    single<IosCredentialBridge> { credentialBridge }
                 },
             )
         }.koin

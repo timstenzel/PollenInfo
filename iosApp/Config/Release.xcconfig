@@ -7,6 +7,8 @@ PRODUCT_BUNDLE_IDENTIFIER = $(APP_BUNDLE_IDENTIFIER)
 APP_GROUP = group.$(BUNDLE_ID_BASE)
 // APNs production environment.
 APS_ENVIRONMENT = production
+// The website the login is saved for (CredentialBridge.swift).
+ASSOCIATED_DOMAIN = webcredentials:polleninfo.ch
 PRODUCT_DISPLAY_NAME = PollenInfo
 
 // The build phase "Upload dSYMs" sends this build's symbols to Crashlytics (needs network).

@@ -104,6 +104,7 @@ Details live in the ViewModels and their tests; these are the decisions that are
   answers**. A `401` on an authenticated call → `sessions.clear()` (only if the refused session is
   still stored). `AndroidCredentialStore` follows the current `ComponentActivity` via
   `ActivityLifecycleCallbacks` (weakly) and logs exceptions by type only, never with credentials.
+  On iOS `save` shows the system's dialog and `offer()` is always `null` (`ios-wrapper.md`).
 - **Reset password** (`feature/passwordreset`, `Screen.ResetPassword(email)`, non-tab, back button
   leaves): overline `settings_section_account`, title "Reset password". **Email step:** key badge,
   intro, the email field pre-filled from the log-in form (`ResetPasswordViewModel.email`, read-only
