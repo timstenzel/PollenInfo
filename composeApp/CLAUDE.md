@@ -171,11 +171,12 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
   platform.
 - Platform implementations (permission controllers, `FirebasePushTokenProvider`, messaging service,
   channels, `AndroidCredentialStore`) are checked by hand; on iOS, location, language, notification
-  permission, push address, crash reporting, version and storage are checked by hand with
+  permission, push address, crash reporting, saving a login, version and storage are checked by hand with
   `iosApp/CHECKLIST.md`.
 - A Swift-implemented collaborator is a Kotlin interface in `iosMain` taken by
   `MainViewController` and bound in Koin by a module built there (`IosPushBridge`, which
-  `platformModule`'s `IosPushTokenProvider` gets; `IosCrashBridge`, which `IosCrashReporter` gets);
+  `platformModule`'s `IosPushTokenProvider` gets; `IosCrashBridge`, which `IosCrashReporter` gets;
+  `IosCredentialBridge`, which `IosCredentialStore` gets);
   callbacks, no `suspend`, across the boundary. Its
   members are listed by name in `objc-entry-points.txt` (see root `CLAUDE.md`, Commands).
 

@@ -9,7 +9,7 @@ import ch.stenzel.tim.polleninfo.core.console.writeToConsole
 import ch.stenzel.tim.polleninfo.core.crashreporting.CrashReporter
 import ch.stenzel.tim.polleninfo.core.crashreporting.IosCrashReporter
 import ch.stenzel.tim.polleninfo.core.credentials.CredentialStore
-import ch.stenzel.tim.polleninfo.core.credentials.NoCredentialStore
+import ch.stenzel.tim.polleninfo.core.credentials.IosCredentialStore
 import ch.stenzel.tim.polleninfo.core.language.DeviceLanguage
 import ch.stenzel.tim.polleninfo.core.language.IosDeviceLanguage
 import ch.stenzel.tim.polleninfo.core.language.IosLanguageRepository
@@ -50,7 +50,7 @@ actual val platformModule: Module = module {
     single { IosLanguageRepository() }
     single<LanguageRepository> { get<IosLanguageRepository>() }
     single<DeviceLanguage> { IosDeviceLanguage() }
-    single<CredentialStore> { NoCredentialStore() }
+    single<CredentialStore> { IosCredentialStore(get()) }
     single<CrashReporter> { IosCrashReporter(get()) }
 }
 

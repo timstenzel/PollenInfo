@@ -29,6 +29,9 @@ services:
       SITE_ADDRESS: ${SITE_ADDRESS:-api.polleninfo.ch}
       # The website's address, served with and without "www"; compose.local.yaml sets a local name.
       WEB_SITE_ADDRESS: ${WEB_SITE_ADDRESS:-polleninfo.ch}
+      # The Apple team the iPhone app is signed by, for the website's apple-app-site-association file
+      # (password saving). Unset, that file answers 404 and the rest of the stack is unaffected.
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
     ports:
       # The only published ports of the stack. Nothing else may ever publish one.
       - "80:80"

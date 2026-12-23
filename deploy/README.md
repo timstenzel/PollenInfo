@@ -70,7 +70,8 @@ What the image is:
   keeps the two in step. Usually no tick is running and the server is gone in about 2 s.
 - `deploy/.env` (from `.env.example`, never committed) sets `SERVER_TAG`, `SECRETS_DIR` and
   `SMTP_USER` (the Brevo SMTP login, see "Brevo setup"). `compose.yaml` requires `SMTP_USER`, so a
-  `.env` without it stops `deploy.sh` before anything is pulled or replaced.
+  `.env` without it stops `deploy.sh` before anything is pulled or replaced. `APPLE_TEAM_ID` is
+  optional (see "iPhone: saving passwords").
 
 ### Secrets
 
@@ -363,6 +364,8 @@ After a reboot (unattended upgrades, or `sudo reboot`) Docker starts on boot and
 - **`/`** redirects (`302`, `Vary: Accept-Language`) to `/de/`, `/fr/`, `/it/` or `/en/` by the
   first language the browser lists, `/en/` when that is none of the four. An unknown path answers
   `404` with `404.html`.
+- **`/.well-known/apple-app-site-association`** answers the iPhone app ids allowed to save logins for
+  the website, or `404` while `APPLE_TEAM_ID` is not set (see "iPhone: saving passwords").
 - **`www.polleninfo.ch`** redirects permanently to `https://polleninfo.ch` (same path), and plain
   HTTP of both names to HTTPS, written out like the API's.
 - **DNS:** the apex and `www` records in "DNS at Hostpoint" above — set and propagated before the
@@ -838,11 +841,11 @@ Groups and push environment, so they install side by side and never get each oth
 2. **App IDs** → Identifiers → "+" → App IDs → App, *Explicit* Bundle ID, for each of the four ids
    above (descriptions e.g. "PollenInfo", "PollenInfo debug", "PollenInfo notifications",
    "PollenInfo debug notifications"). Capabilities:
-   - the two **app** ids: *Push Notifications* and *App Groups*,
+   - the two **app** ids: *Push Notifications*, *App Groups* and *Associated Domains* (saving the
+     login, see "iPhone: saving passwords"),
    - the two **extension** ids: *App Groups* only (an extension does not register for push).
    Then edit each id → App Groups → *Configure* → tick the group of its column (Debug ids the
-   `.debug` group, Release ids the other one). If the password-autofill entitlement (Associated
-   Domains) is used later, the app ids also need *Associated Domains*.
+   `.debug` group, Release ids the other one).
 3. **APNs key** → Keys → "+" → name "PollenInfo APNs", tick *Apple Push Notifications service
    (APNs)*, environment *Sandbox & Production*, team-scoped. Download the `.p8` **once** (Apple
    keeps no copy) and store it with the other secrets of the maintainer, never in the repository.
@@ -868,6 +871,31 @@ Apple-silicon Mac, the Simulator gets its own device token and receives such pus
 2026-12-05 with Xcode 27.0: the iOS 26.2 Simulator did, the iOS 27.0 one got no token); a
 `xcrun simctl push` does **not** run the notification extension, so it only shows the fallback
 text.
+
+## iPhone: saving passwords
+
+After a registration, log-in or password reset the app asks iOS to save the login for
+`polleninfo.ch`. iOS does so only if the website names the app in
+`https://polleninfo.ch/.well-known/apple-app-site-association`. Done once, by hand, by the
+maintainer, **before** an app with this feature is installed (iOS reads the file at install time):
+
+1. **Capability.** Portal → Identifiers → each of the two **app** ids → tick *Associated Domains* →
+   Save. Xcode's automatic signing renews the development profiles at the next build; an App Store
+   profile made earlier by hand has to be generated again.
+2. **Team ID on the server.** Add `APPLE_TEAM_ID=<Team ID>` (Membership details) to
+   `/opt/polleninfo/deploy/.env`. It is no secret — the public file shows it — but it is not
+   committed. Without it the file answers `404` and iOS never asks to save.
+3. **Deploy** as in "Deploying and rolling back" and restart Caddy (its Caddyfile changed).
+4. **Check:**
+
+   ```sh
+   curl -si https://polleninfo.ch/.well-known/apple-app-site-association     # 200, application/json, both app ids
+   curl -s https://app-site-association.cdn-apple.com/a/v1/polleninfo.ch     # the same, from Apple's cache (may take up to a day)
+   ```
+
+   Release reads Apple's cache; Debug reads the website directly (`?mode=developer`) once
+   Settings → Developer → *Associated Domains Development* is on. Then reinstall the app and run the
+   row "Save the login" of `iosApp/CHECKLIST.md`.
 
 ## iPhone: Firebase setup
 
