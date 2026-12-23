@@ -31,8 +31,9 @@ paths:
   **must stay `surface`** (on raised, dark Ash is 3.11:1), and ≥ 3:1 on raised and background (the
   Diary's tick chips), the dashed feeling line (`primary`) ≥ 3.5:1 on it too; body text (`onSurface`,
   `onSurfaceVariant`) and on-primary/on-accent/on-warning ≥ 4.5:1; button labels (`primary`,
-  `error`, on-primary-container) ≥ 4.5:1 and the dialog badge icon and the back arrow on glass ≥ 3:1
-  — both schemes. **Add every new foreground/background pairing to it.**
+  `error`, on-primary-container) ≥ 4.5:1 and the dialog badge icon and the back arrow on glass ≥ 3:1;
+  the iPhone switch's on track (`primary`) ≥ 3:1 on raised and on its off track (sunken) — both
+  schemes. **Add every new foreground/background pairing to it.**
 - `:theme` never sees `PollenSeverity`; the mapping is `core/ui/severity/SeverityColors.kt`, and it
   picks light/dark by **luminance of `colorScheme.surface`**, not `isSystemInDarkTheme()` (same rule
   for species and lake colours).
@@ -46,3 +47,7 @@ paths:
   for LOW–VERY_HIGH) in the severity colour, the rest in the track colour, a soft glow of that colour
   behind and the severity word (`displayLarge`) in the middle. Arcs and glow are decorative. Unlike
   the bar, NONE fills nothing — the word sits inside the gauge, so it cannot read as "no reading".
+  The word never touches the arc (issue #59): it is at most `gaugeWordMaxWidth` wide (the inside of
+  the arc at the top of its line, ≈ 182 dp; `SeverityGaugeTest`) and a longer word ("Very high",
+  "Très élevé") shrinks on one line until it fits — decided with the maintainer over smaller words
+  for all or a wider gauge. Its size is fixed in dp: it does not grow with the system font size.

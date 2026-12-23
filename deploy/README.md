@@ -70,7 +70,8 @@ What the image is:
   keeps the two in step. Usually no tick is running and the server is gone in about 2 s.
 - `deploy/.env` (from `.env.example`, never committed) sets `SERVER_TAG`, `SECRETS_DIR` and
   `SMTP_USER` (the Brevo SMTP login, see "Brevo setup"). `compose.yaml` requires `SMTP_USER`, so a
-  `.env` without it stops `deploy.sh` before anything is pulled or replaced.
+  `.env` without it stops `deploy.sh` before anything is pulled or replaced. `APPLE_TEAM_ID` is
+  optional (see "iPhone: saving passwords").
 
 ### Secrets
 
@@ -363,6 +364,8 @@ After a reboot (unattended upgrades, or `sudo reboot`) Docker starts on boot and
 - **`/`** redirects (`302`, `Vary: Accept-Language`) to `/de/`, `/fr/`, `/it/` or `/en/` by the
   first language the browser lists, `/en/` when that is none of the four. An unknown path answers
   `404` with `404.html`.
+- **`/.well-known/apple-app-site-association`** answers the iPhone app ids allowed to save logins for
+  the website, or `404` while `APPLE_TEAM_ID` is not set (see "iPhone: saving passwords").
 - **`www.polleninfo.ch`** redirects permanently to `https://polleninfo.ch` (same path), and plain
   HTTP of both names to HTTPS, written out like the API's.
 - **DNS:** the apex and `www` records in "DNS at Hostpoint" above — set and propagated before the
@@ -657,11 +660,11 @@ is not blocked by the required checks.
 Five workflows, `.github/workflows/server.yml` (backend), `.github/workflows/android.yml` (Android
 app), `.github/workflows/ios.yml` (iPhone app), `.github/workflows/web.yml` (website) and
 `.github/workflows/store.yml` (store texts). All run on **every** pull request into `develop`
-or `main` and on every push to `main`, without a path filter, so their gates always report and can
-be required checks. In each, a first job, `changes`, runs the self-test
+or `main` and on every push to `develop` or `main`, without a path filter, so their gates always
+report and can be required checks. In each, a first job, `changes`, runs the self-test
 `.github/scripts/changed-components-test.sh` (below) and then `.github/scripts/changed-components.sh`
 on the change: for a pull request everything since its base,
-for a push to `main` everything since the previous tip (a release pull request is therefore checked
+for a push everything since the branch's previous tip (a release pull request is therefore checked
 for everything changed since the last release). An unknown or all-zero base counts as "everything
 changed". The script is the one place that maps paths to components:
 
@@ -786,10 +789,25 @@ Rules every workflow in `.github/` follows:
 
 - **One workflow per shipped artifact**, always triggered; which gates run is decided by
   `.github/scripts/changed-components.sh`, never by a `paths` filter. Pull requests into
-  `develop` and `main` run the gates; a push to `main` (a merged release) runs them again before
+  `develop` and `main` run the gates; a push to `develop` (a merged pull request) runs them again
+  to save their Gradle caches (below); a push to `main` (a merged release) runs them again before
   anything is published. No release-tag triggers, no `workflow_dispatch`.
 - **Shared setup** through the composite action `.github/actions/setup-jvm` (JDK 21, Gradle with
   caching and wrapper validation). `gradle/wrapper/gradle-wrapper.jar` is committed for it.
+- **One Gradle cache per gate, saved only from `develop`.** `setup-jvm` restores the gate's own
+  entry (`cache-name`: `server`, `android`, `ios`, `web`, `store`; key
+  `gradle-<os>-<arch>-<gate>-<hash of the build files>`, falling back to the gate's newest entry when
+  the build files changed), and the gate's step after its last Gradle command,
+  `.github/actions/save-gradle-cache`, saves it — only on a push to the default branch (`develop`)
+  and only when the key is new. GitHub lets every pull request and `main` read entries saved on the
+  default branch, but an entry saved by a pull request run only by that pull request, and those
+  would crowd `develop`'s out of the 10 GB cache space. `setup-gradle`'s own caching is off
+  (`cache-provider: external`): its basic provider shares one key between all gates (the first to
+  save wins) and saves only on the default branch, which no workflow ran on before, so until
+  December 2026 no Gradle cache was ever saved and every gate downloaded everything from Maven
+  Central and the Gradle Plugin Portal, failing whenever either hiccuped. A gate whose component
+  has not changed on `develop` for 7 days loses its entry to GitHub's eviction; its next pull
+  request starts cold, and the merge saves a new one.
 - **Least privilege.** The workflow default is `permissions: contents: read`; only a job that
   publishes gets more (`packages: write` for the server's publish job, `contents: write` for the
   Android release job).
@@ -823,11 +841,11 @@ Groups and push environment, so they install side by side and never get each oth
 2. **App IDs** → Identifiers → "+" → App IDs → App, *Explicit* Bundle ID, for each of the four ids
    above (descriptions e.g. "PollenInfo", "PollenInfo debug", "PollenInfo notifications",
    "PollenInfo debug notifications"). Capabilities:
-   - the two **app** ids: *Push Notifications* and *App Groups*,
+   - the two **app** ids: *Push Notifications*, *App Groups* and *Associated Domains* (saving the
+     login, see "iPhone: saving passwords"),
    - the two **extension** ids: *App Groups* only (an extension does not register for push).
    Then edit each id → App Groups → *Configure* → tick the group of its column (Debug ids the
-   `.debug` group, Release ids the other one). If the password-autofill entitlement (Associated
-   Domains) is used later, the app ids also need *Associated Domains*.
+   `.debug` group, Release ids the other one).
 3. **APNs key** → Keys → "+" → name "PollenInfo APNs", tick *Apple Push Notifications service
    (APNs)*, environment *Sandbox & Production*, team-scoped. Download the `.p8` **once** (Apple
    keeps no copy) and store it with the other secrets of the maintainer, never in the repository.
@@ -853,6 +871,31 @@ Apple-silicon Mac, the Simulator gets its own device token and receives such pus
 2026-12-05 with Xcode 27.0: the iOS 26.2 Simulator did, the iOS 27.0 one got no token); a
 `xcrun simctl push` does **not** run the notification extension, so it only shows the fallback
 text.
+
+## iPhone: saving passwords
+
+After a registration, log-in or password reset the app asks iOS to save the login for
+`polleninfo.ch`. iOS does so only if the website names the app in
+`https://polleninfo.ch/.well-known/apple-app-site-association`. Done once, by hand, by the
+maintainer, **before** an app with this feature is installed (iOS reads the file at install time):
+
+1. **Capability.** Portal → Identifiers → each of the two **app** ids → tick *Associated Domains* →
+   Save. Xcode's automatic signing renews the development profiles at the next build; an App Store
+   profile made earlier by hand has to be generated again.
+2. **Team ID on the server.** Add `APPLE_TEAM_ID=<Team ID>` (Membership details) to
+   `/opt/polleninfo/deploy/.env`. It is no secret — the public file shows it — but it is not
+   committed. Without it the file answers `404` and iOS never asks to save.
+3. **Deploy** as in "Deploying and rolling back" and restart Caddy (its Caddyfile changed).
+4. **Check:**
+
+   ```sh
+   curl -si https://polleninfo.ch/.well-known/apple-app-site-association     # 200, application/json, both app ids
+   curl -s https://app-site-association.cdn-apple.com/a/v1/polleninfo.ch     # the same, from Apple's cache (may take up to a day)
+   ```
+
+   Release reads Apple's cache; Debug reads the website directly (`?mode=developer`) once
+   Settings → Developer → *Associated Domains Development* is on. Then reinstall the app and run the
+   row "Save the login" of `iosApp/CHECKLIST.md`.
 
 ## iPhone: Firebase setup
 
@@ -1097,7 +1140,9 @@ done. Every text, image and answer comes from [`store/`](../store/README.md). Th
    content rights and the rest from
    [`store/forms/other-declarations.md`](../store/forms/other-declarations.md). Add the
    localizations **German**, **French** and **Italian** (language menu) with their name and subtitle
-   from `store/listing/<locale>/apple/`.
+   from `store/listing/<locale>/apple/`. If saving a localization says "The app name you entered is
+   already being used" even for a name no app could have, reload the page and save again (seen
+   with the first release: after a reload the localizations saved).
 3. **Age Rating.** *App Information* → *Age Rating* → *Edit*: every answer from
    [`store/forms/content-rating.md`](../store/forms/content-rating.md) (expected 4+); "Made for
    Kids" off ([`store/forms/target-audience.md`](../store/forms/target-audience.md)).
@@ -1109,7 +1154,12 @@ done. Every text, image and answer comes from [`store/`](../store/README.md). Th
 6. **The version page** (*iOS App* → `1.0.0`, the `MARKETING_VERSION`), per localization:
    promotional text, description and keywords from `store/listing/<locale>/apple/`, support and
    marketing URLs from `other-declarations.md`, and the five screenshots from
-   `store/graphics/apple/<locale>/` in the **iPhone 6.9" Display** slot, in their order. Once, for
+   `store/graphics/apple/<locale>/` (`01-home.png` … `05-alarm-editor.png`) in *Product Page
+   Information* → **iPhone with Dynamic Island (medium display)**, in their order, and in its
+   *Header and Search Results* tab `header.png` (**Header**) and `search-results.png`
+   (**Search Results**) from the same folder. The *App Previews and Screenshots* tab only appears
+   in a wide browser window (full screen); in a narrow one the page shows just the header and
+   search-results tab and the large-display sizes under *View All Sizes in Media Manager*. Once, for
    every localization: copyright from `other-declarations.md`. *What's New* exists only from the
    second version on (then: `release-notes.txt`). *Version Release*: **Manually release this
    version**.

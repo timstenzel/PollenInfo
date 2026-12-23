@@ -73,6 +73,10 @@ internal fun Modifier.glass(hazeState: HazeState, shape: Shape): Modifier {
     val style = remember(tint) {
         HazeBlurStyle {
             blurRadius(BLUR_RADIUS)
+            // No grain (Haze's default is 0.15): on a Galaxy A16 (Android 16) the noise pass drew
+            // speckled, offset copies of the glass's edges — the bar's hairline, the back button's
+            // ring (issue #54). Figma's glass has no grain either.
+            noiseFactor(0f)
             colorEffects(listOf(HazeColorEffect.tint(tint)))
         }
     }

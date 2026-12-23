@@ -35,7 +35,7 @@ module. Code moves to `core/<area>` (same `data/`/`domain/` layering) once a sec
 | `station`, `species` | `GET /pollen/stations` (sorted by name), `GET /pollen/species` (server order) |
 | `measurement` | Reading models, `ReadingAge`, repository, `GetStationMeasurementUseCase` (worst severity, `drivenBy`, display order) |
 | `history` | `HistoryRange`, `StationHistory`/`HistoryDay`, `GET …/history` |
-| `diary` | `Feeling` (with `level`), `DiaryRepository` (`record`, `today`, `entries`), `swissToday(clock)`, `FeelingPromptPreferences` |
+| `diary` | `Feeling` (with `level`), `DiaryRepository` (`record`, `today`, `entries`, `recorded`), `swissToday(clock)`, `FeelingPromptPreferences` |
 | `session` | `Session`, `SessionRepository` (register/login/requestPasswordReset/resetPassword/logout/deleteAccount/clear; `resetPassword` stores the session as `login` does), `AccountApiService`, `SessionStorage`, `toSessionAppError()`, `isPlausibleEmail` + `MAX_EMAIL_LENGTH` (account and reset forms) |
 | `push` | `PushTokenProvider`, `PushTokenUpdater`, `parseAlarmPayload`, `notificationText`, `wordAlarmNotification` (payload + explicit `AppLanguage` + `NotificationWordsLoader` → text; the iPhone extension's path), `NotificationWordsSnapshot` (all `notification_`/`species_`/`severity_`/`date_` texts of one language, JSON, from `Res.allStringResources`); Android channels + messaging service in `androidMain`; `SharedNotificationLanguage` (App Group), `ExtensionNotificationWords`, `IosPushBridge` (Swift's Firebase Messaging), `IosPushTokenProvider` and `forwardPushAddressChanges` in `iosMain` |
 | `preferences` | `SelectedStationRepository`, `NotificationPermissionPreferences`, `CrashReportingPreferences`, `DeviceRegistrationRepository` |
@@ -46,8 +46,8 @@ module. Code moves to `core/<area>` (same `data/`/`domain/` layering) once a sec
 | `result`, `network`, `di`, `startup` | `Result`/`AppError`; `API_BASE_URL`, `createHttpClient`, `checkSuccess()`; Koin; startup gate |
 | `ui/severity`, `ui/species`, `ui/feeling`, `ui/format`, `ui/error`, `ui/password` | Shared composables and wording: `SeverityBar`, `SeverityGauge`, `SpeciesTile`/`SpeciesTileGrid`/`SpeciesListHeading`, `ReadingAgePill`, `speciesColor`/`speciesName`/`speciesIcon`, `Feeling.label()`/`icon()`, `DateWording`, `ResourceText`, `AppError.message()`, `PasswordField` |
 | `ui/layout` | `TabScreenFrame`, `ScreenFrame` (non-tab), `GlassBar`, `ScreenHeader`, `TabCenteredContent`, `TabPullToRefreshBox`, `LocalBottomBarPadding`, `MeadowCard` (raised card with Figma's card shadow), `KeyBadge` (log-in and reset emblem) |
-| `ui/selection` | `SegmentedToggle` (single choice as a pill, e.g. Week/Month/Year), `DropdownPill` (compact dropdown in a row of controls; its label is only spoken), `MeadowFilterChip` + `ChipLabel` (pill chips, filled `primary` when selected, no check mark), `MeadowCheckbox` (the box only; the row around it is `toggleable` with `Role.Checkbox`) |
-| `ui/field` | `SelectField` (label above value on raised with a hairline edge and a trailing icon, for values picked from a menu or picker; red edge and label on error), `MeadowTextField` (the same box for typed text in a `TextFieldState`: `primary` 2 dp edge while focused, hint or error below, `readOnly` dimmed like disabled; with an `obfuscation` mode a `BasicSecureTextField`, which `PasswordField` builds on, its eye switching `Visible`/`Hidden`) |
+| `ui/selection` | `SegmentedToggle` (single choice as a pill, e.g. Week/Month/Year), `DropdownPill` (compact dropdown in a row of controls over `PlatformMenuAnchor`; its label is only spoken), `MeadowFilterChip` + `ChipLabel` (pill chips, filled `primary` when selected, no check mark), `MeadowCheckbox` (the box only; the row around it is `toggleable` with `Role.Checkbox`) |
+| `ui/field` | `SelectField` (label above value on raised with a hairline edge and a trailing icon, for values picked from a menu or picker; red edge and label on error), `MeadowTextField` (the same box for typed text in a `TextFieldState`: `primary` 2 dp edge while focused, hint or error below, `readOnly` dimmed like disabled; with an `obfuscation` mode a `BasicSecureTextField`, which `PasswordField` builds on, its eye switching `Visible`/`Hidden`), `FieldStep`/`fieldSteps(count)` (a field's place in a form: `step = …` gives a field the iPhone's previous/next bar above the keyboard) |
 | `ui/status` | `StatusCard` + `StatusTone` (error, empty and gate states; `Neutral` adds pollen-gold grains (`grains = true` on any tone, e.g. Alarms' notifications gate), `centered = false` for a gate that lists points), `Banner` (warning that is not an error; `icon = null` for a caution, `iconTint = error` for a failed action, e.g. Account's log-in error), `ShimmerBox` + `SkeletonBlock`/`SkeletonCanvas` (loading skeletons) |
 | `ui/button`, `ui/dialog` | `PillButton` + `PillButtonStyle`; `ConfirmDialog` + `DialogTone` |
 | `ui/link` | `UriHandler.openSafely` (opens a web or mail link; nothing to open it with → the tap does nothing) |
@@ -144,7 +144,7 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
   these two files. On iOS (`PlatformModule.ios.kt`) all stores live in `Library/Application Support/`
   (not Documents), these two in its `secrets/` subdirectory, which is marked
   `NSURLIsExcludedFromBackupKey` on every launch — the **directory**, since DataStore's
-  write-and-rename would drop a flag on the file; a failure is logged (`NSLog`), not thrown.
+  write-and-rename would drop a flag on the file; a failure is logged (`writeToConsole`), not thrown.
 - `CrashReportingPreferences.enabled` (key `crash_reports_enabled`, `true` when unset) is an ordinary
   preference in the default DataStore — not a secret, kept in backups.
 - `FeelingPromptPreferences` (Home prompt dismissal) stays on the device under the legacy key
@@ -171,11 +171,12 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
   platform.
 - Platform implementations (permission controllers, `FirebasePushTokenProvider`, messaging service,
   channels, `AndroidCredentialStore`) are checked by hand; on iOS, location, language, notification
-  permission, push address, crash reporting, version and storage are checked by hand with
+  permission, push address, crash reporting, saving a login, version and storage are checked by hand with
   `iosApp/CHECKLIST.md`.
 - A Swift-implemented collaborator is a Kotlin interface in `iosMain` taken by
   `MainViewController` and bound in Koin by a module built there (`IosPushBridge`, which
-  `platformModule`'s `IosPushTokenProvider` gets; `IosCrashBridge`, which `IosCrashReporter` gets);
+  `platformModule`'s `IosPushTokenProvider` gets; `IosCrashBridge`, which `IosCrashReporter` gets;
+  `IosCredentialBridge`, which `IosCredentialStore` gets);
   callbacks, no `suspend`, across the boundary. Its
   members are listed by name in `objc-entry-points.txt` (see root `CLAUDE.md`, Commands).
 
@@ -204,12 +205,24 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
   ALARMS, SETTINGS). Icon-only, so the `nav_*` `contentDescription` is the only name. The bar shows
   exactly when `TopLevelDestination.current(isOnRoute)` is non-null; non-tab screens (`Onboarding`,
   `AlarmEditor`, `ChangeStation`, `Account`, `ResetPassword`, `DeleteAccount`, `Example`) hide it.
+- **System back** is Android's back and, on iOS, the swipe from the left screen edge: Compose
+  Multiplatform sends it as a back event, always on (1.13 has no switch for the start edge;
+  `ComposeUIViewController`'s `endEdgePanGestureBehavior` stays at its default, off). Every pushed
+  screen goes back through the `NavHost`, or through its own `NavigationBackHandler` (alarm editor,
+  Delete account), so the swipe asks what the back button asks. **Tabs:** Android's back from a tab
+  lands on Home, from Home it leaves the app; on iOS the swipe leaves no tab — `navigation/TabBackGuard`
+  (in the four non-Home tab destinations, so it is registered after the `NavHost`'s handler and is
+  asked first) swallows it where `systemBackLeavesTab` is `false` (iOS). A swipe started on a pushed
+  screen stays with the handler that started it. Checked on the Simulator by swipe on every pushed
+  screen and every tab (2026-12-20).
 - **Glass bar** (`navigation/GlassNavigationBar` on `core/ui/layout/GlassBar`, shared with the
   non-tab action bar): 36 dp upper corners, `meadowColors.glass` tint, `outline` hairline along the
   top; the current tab sits on a 60×44 `primary` pill. Each tab is a `Role.Tab` `selectable` named
   by its `nav_*` description. The blur is Haze (`haze` + `haze-blur`, pinned in the catalog): the
   `NavHost` is the `hazeSource`, the bar the `hazeBlur`; below Android 12 Haze draws the tint alone
-  with its alpha boosted, which keeps the icons readable.
+  with its alpha boosted, which keeps the icons readable. **No noise** (`noiseFactor(0f)` in
+  `Modifier.glass`): Haze's default grain drew speckled copies of the glass edges on a Galaxy A16
+  (issue #54).
 - **`navigateToTab`**: `popUpTo<Screen.Home> { saveState = true }`, `launchSingleTop`,
   `restoreState`. Pop to `Screen.Home`, **not** `findStartDestination()` — after a fresh install the
   start destination (Onboarding) is already popped and the `popUpTo` would be silently ignored.
@@ -234,15 +247,28 @@ every consumer is tested against a fake. Keep them trivial; logic belongs in a c
   Change station (Save) and the alarm editor (Save); Account and Delete account keep their button in
   the form. The
   content draws behind both and is handed padding for the back button's row and the bar's measured
-  height (or the safe bottom, keyboard included, without a bar). The overline names where the screen
+  height (or the safe bottom without a bar). The open keyboard **shortens** the content (`imePadding`
+  outside the screen's scroll) instead of padding it inside the scroll, so the scroll ends above the
+  keyboard and keeps the focused field in view (issue #67); padding inside the scroll would leave a
+  field behind the keyboard counting as visible. The overline names where the screen
   belongs (`nav_settings`, `nav_alarms`, `settings_section_account`; Onboarding the untranslated
   "PollenInfo").
 - **Buttons** are `core/ui/button/PillButton(style)`: 52 dp pills in `Primary` (main action),
   `Tonal`, `Outline`, `Text` (least emphasis, e.g. Cancel), `Danger` (red outline, destructive) and
   `Accent` (pollen gold, at most one per screen); `busy` shows the progress spinner in the label.
-- **Confirmation dialogs** are `core/ui/dialog/ConfirmDialog`: centred icon badge (`DialogTone.Neutral`
-  sage, `Destructive` warm with a red icon), serif title (a heading), centred text, confirm and a
-  `Text` dismiss stacked full width. Used by discard changes, delete alarm and log out. **No text
+- **Confirmation dialogs** are `core/ui/dialog/ConfirmDialog` (over `core/ui/platform/PlatformConfirmDialog`).
+  Android: centred icon badge (`DialogTone.Neutral` sage, `Destructive` warm with a red icon), serif
+  title (a heading), centred text, confirm and a `Text` dismiss stacked full width. iOS: a native
+  `UIAlertController` alert, no icon, presented from the top-most view controller over
+  `LocalUIViewController` and dismissed when it leaves composition; the roles come from the pure,
+  tested `confirmAlertSpec` (`AlertSpec.kt`): confirm `Destructive` (red) when the tone is
+  `Destructive` or the confirm style `Danger`, else `Default`; dismiss `Cancel`. The alert's view gets the Meadow primary as `tintColor`, which colours
+  the default answers up to iOS 18 only — iOS 26's glass alerts draw them in the label colour. Each
+  answer calls back once. Used by discard changes, delete alarm and log out. **A choice of one
+  option** (the app language) is `PlatformChoiceDialog`: Android a radio-button dialog, iOS the same
+  presenter as an action sheet (`AlertStyle.Sheet`) from the tested `choiceSheetSpec` — one `Default`
+  answer per option, the current one prefixed `CURRENT_CHOICE_MARK`, one `Cancel` last. The popover
+  anchor is set on an iPad only: an iPhone given one shows the sheet as a popover without Cancel. **No text
   field in a dialog:** on iOS, a field in a Compose dialog gets a hidden keyboard and scrambled input —
   typing goes on a screen of its own (the account deletion's password is the `DeleteAccount` screen).
 - **Adding a tab:** a `Screen` object, a `TopLevelDestination` entry (icon + `nav_*` string in all
@@ -324,4 +350,30 @@ the compat one (see `libs.versions.toml`).
 - **`Icons.Default.*` is not transitive** for iOS; `material-icons-extended` is an explicit
   `commonMain` dependency — keep it.
 - `expect`/`actual` files use `.android.kt` / `.ios.kt` suffixes. A composable `expect fun` works.
+- **iOS logging goes through `core/console/writeToConsole(message)`**, never `NSLog` directly: a
+  Kotlin `String` handed to `NSLog`'s variadic arguments is no Objective-C object, so `%@` reads
+  garbage and the app crashes (issue #71). Build the text in Kotlin; the helper escapes `%`.
+  Check: `grep -rn 'NSLog' composeApp/src/iosMain` finds only `WriteToConsole.kt`.
+- **Native controls on iOS** live in `core/ui/platform/` as `@Composable expect fun Platform…`
+  with the screens' one shared call: the Android `actual` is the Material/Meadow control, the iOS
+  `actual` builds the UIKit control from Kotlin (`UIKitView`, no Swift, nothing added to
+  `objc-entry-points.txt`), tinted with `Color.toUIColor()` (`UIKitColors.kt`). Anything pure
+  (conversions, roles) stays in `commonMain` and is tested there (`TimeOfDay.kt`, `AlertSpec.kt`).
+  Today: `PlatformTimeField`, `PlatformConfirmDialog`, `PlatformChoiceDialog`,
+  `PlatformMenuAnchor` (a choice from a menu, opened from a Meadow field the caller draws: Android
+  Material's dropdown or exposed dropdown menu, iOS a pull-down `UIMenu` from an invisible
+  `UIButton` over the field) and `PlatformSwitch` — the one iOS `actual` drawn in Compose instead
+  of UIKit (an iOS-style switch in the Meadow colours), so it scrolls and sits under the glass like
+  any Compose content; `onCheckedChange = null` inside a `toggleable` row. `rememberFieldToolbarOptions`
+  is no control but a field's `PlatformImeOptions`: on iOS a `UIToolbar` with previous/next chevrons as
+  the keyboard's `inputAccessoryView` (the number pad has no return key), on Android `null`.
+- **A `UIKitView` sits behind Compose's canvas**, in a transparent cut-out: Compose drawn later
+  (the glass bars) covers it, but the glass blur cannot sample it, and around the native control the
+  cut-out shows the window's colour unless the view's own background is set to the colour under it.
+  With `isNativeAccessibilityEnabled` VoiceOver reads the UIKit view, so give it the label and value
+  in the app language (UIKit's own texts follow the device language) and hide the Compose label.
+  An invisible control over Compose content uses `placedAsOverlay = true` (above the canvas, no
+  cut-out); Compose's hit testing still decides whether a touch reaches it. Neither kind gets
+  touches a Compose layer above takes — but the glass bars take none outside their buttons, so a tap
+  on a bar's margin reaches the control beneath, as it reaches a Compose control there.
 - **Always compile an iOS target after touching `commonMain`.**

@@ -89,6 +89,8 @@
     <string name="common_retry">Riprova</string>
     <string name="common_back">Indietro</string>
     <string name="common_cancel">Annulla</string>
+    <string name="common_previous_field">Campo precedente</string>
+    <string name="common_next_field">Campo successivo</string>
 
     <string name="station_picker_load_failed">Non è stato possibile caricare l’elenco delle stazioni.</string>
     <string name="station_picker_use_my_location">Usa la mia posizione</string>
@@ -213,6 +215,11 @@
         <item quantity="one">Grafico del Suo diario e di %1$d tipo di polline, ultimi 12 mesi</item>
         <item quantity="other">Grafico del Suo diario e di %1$d tipi di polline, ultimi 12 mesi</item>
     </plurals>
+    <string name="diary_chart_level_none">Ness.</string>
+    <string name="diary_chart_level_low">Bas.</string>
+    <string name="diary_chart_level_moderate">Mod.</string>
+    <string name="diary_chart_level_high">Alto</string>
+    <string name="diary_chart_level_very_high">M.alto</string>
 
     <!-- Alarms: the list, its rows' summaries and the editor. %1$s in alarm_time_description is the
          field's name, %2$s its time (HH:mm), read as one: "Report time 08:00". -->

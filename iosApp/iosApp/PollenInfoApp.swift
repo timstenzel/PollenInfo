@@ -18,7 +18,11 @@ struct PollenInfoApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ComposeHost(pushBridge: appDelegate.pushBridge, crashBridge: appDelegate.crashBridge)
+            ComposeHost(
+                pushBridge: appDelegate.pushBridge,
+                crashBridge: appDelegate.crashBridge,
+                credentialBridge: appDelegate.credentialBridge
+            )
                 // The launch screen's colour, behind Compose until its first frame is drawn.
                 .background(Color("LaunchBackground"))
                 .ignoresSafeArea()
@@ -44,6 +48,7 @@ struct PollenInfoApp: App {
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     let pushBridge = PushBridge()
     let crashBridge = CrashBridge()
+    let credentialBridge = CredentialBridge()
 
     func application(
         _ application: UIApplication,
@@ -75,12 +80,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 private struct ComposeHost: UIViewControllerRepresentable {
     let pushBridge: PushBridge
     let crashBridge: CrashBridge
+    let credentialBridge: CredentialBridge
 
     func makeUIViewController(context: Context) -> UIViewController {
         MainViewControllerKt.MainViewController(
             apiBaseUrl: apiBaseUrl(),
             pushBridge: pushBridge,
-            crashBridge: crashBridge
+            crashBridge: crashBridge,
+            credentialBridge: credentialBridge
         )
     }
 

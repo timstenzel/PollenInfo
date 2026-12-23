@@ -454,7 +454,7 @@ class HomeViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf<HomeEvent>(HomeEvent.OpenAccount), events)
-        assertEquals(emptyList(), diaryRepository.recorded)
+        assertEquals(emptyList(), diaryRepository.sent)
         // Nothing happened the user did not choose: back from the login, the prompt is still up.
         assertTrue(viewModel.content().showFeelingPrompt)
         assertNull(feelingPromptPreferences.storedDismissedOn)
@@ -470,7 +470,7 @@ class HomeViewModelTest {
 
         assertFalse(viewModel.content().showFeelingPrompt)
         assertEquals(today, feelingPromptPreferences.storedDismissedOn)
-        assertEquals(emptyList(), diaryRepository.recorded)
+        assertEquals(emptyList(), diaryRepository.sent)
         assertEquals(listOf("PZH"), measurementRepository.requested)
     }
 
@@ -569,7 +569,7 @@ class HomeViewModelTest {
         viewModel.onFeelingSelected(Feeling.BAD)
         advanceUntilIdle()
 
-        assertEquals(listOf(Feeling.BAD), diaryRepository.recorded)
+        assertEquals(listOf(Feeling.BAD), diaryRepository.sent)
         assertEquals(Feeling.BAD, diaryRepository.stored[today])
         assertFalse(viewModel.content().showFeelingPrompt)
         assertEquals(emptyList(), events)
@@ -589,7 +589,7 @@ class HomeViewModelTest {
         diaryRepository.recordGate?.complete(Unit)
         advanceUntilIdle()
 
-        assertEquals(listOf(Feeling.BAD), diaryRepository.recorded)
+        assertEquals(listOf(Feeling.BAD), diaryRepository.sent)
     }
 
     @Test
@@ -643,7 +643,7 @@ class HomeViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf<HomeEvent>(HomeEvent.OpenAccount), events)
-        assertEquals(listOf(Feeling.BAD), diaryRepository.recorded)
+        assertEquals(listOf(Feeling.BAD), diaryRepository.sent)
     }
 
     @Test

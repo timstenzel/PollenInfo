@@ -76,7 +76,8 @@ fun Route.pollenRoutes(
         }
 
         /**
-         * A station's daily levels over the last `week`, `month` or `year`, ending yesterday.
+         * A station's daily levels over the last `week`, `month` or `year`, ending today
+         * (today always without values: its daily mean exists only once the day is over).
          *
          * The range is checked before the station, as an alarm body is checked before its device:
          * a request that could never succeed says so whatever it names. Rows kept from an earlier

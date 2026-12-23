@@ -1,5 +1,5 @@
 [versions]
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 agp = "9.5.3"
 composeMultiplatform = "1.13.0"
 # Compose Multiplatform's Material 3 and icons are published on their own version lines.
@@ -10,7 +10,7 @@ navigationEvent = "1.1.0"
 haze = "2.2.0"
 ktor = "3.6.2"
 koin = "4.2.2"
-serialization = "1.12.0"
+serialization = "1.13.0"
 coroutines = "1.11.0"
 # Strict, so it wins over the `0.8.0-0.6.x-compat` artifact Ktor 3.6 asks for (`ktor-openapi-schema`,
 # which names the old types only as strings): the app uses `kotlin.time.Instant` / `Clock`, and the
@@ -24,7 +24,7 @@ androidxActivity = "1.13.0"
 androidxCore = "1.19.1"
 androidxAppcompat = "1.8.0"
 androidxCredentials = "1.6.0"
-exposed = "1.6.0"
+exposed = "1.6.2"
 postgresql = "42.7.14"
 hikari = "7.1.0"
 # flyway-core and flyway-database-postgresql must stay on one version.
@@ -37,8 +37,8 @@ firebaseCrashlyticsPlugin = "3.0.8"
 # CrashKiOS: unhandled Kotlin exceptions on iOS as Crashlytics crashes with readable Kotlin frames.
 # Links against the Crashlytics SDK the iPhone wrapper adds through Swift Package Manager.
 crashkios = "0.10.1"
-googleAuth = "1.54.0"
-bouncycastle = "1.86"
+googleAuth = "1.61.0"
+bouncycastle = "1.87"
 # Jakarta Mail implementation: the password-reset emails over SMTP.
 angusMail = "2.0.5"
 # Built for slf4j 2.0, which is what Ktor brings.

@@ -26,6 +26,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.io.IOException
@@ -37,6 +41,7 @@ import kotlinx.serialization.json.jsonObject
  * Through a real Ktor client backed by [MockEngine], so the JSON contract with the backend's diary
  * routes is under test alongside the session handling.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class DiaryRepositoryImplTest {
 
     private val jsonHeaders = headersOf("Content-Type" to listOf("application/json"))
@@ -92,6 +97,85 @@ class DiaryRepositoryImplTest {
             Result.Success(DiaryEntry(LocalDate(2026, 10, 15), Feeling.GOOD)),
             repository.record(Feeling.VERY_BAD),
         )
+    }
+
+    /** Everything [DiaryRepositoryImpl.recorded] emits from now on, collected for the test's length. */
+    private fun TestScope.recordedBy(repository: DiaryRepositoryImpl): List<DiaryEntry> {
+        val emitted = mutableListOf<DiaryEntry>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.recorded.collect { emitted += it } }
+        return emitted
+    }
+
+    @Test
+    fun `recorded emits the stored answer of a 201`() = runTest {
+        val repository = repository { entry(HttpStatusCode.Created, feeling = "BAD") }
+        val emitted = recordedBy(repository)
+
+        repository.record(Feeling.BAD)
+
+        assertEquals(listOf(DiaryEntry(LocalDate(2026, 10, 15), Feeling.BAD)), emitted)
+    }
+
+    @Test
+    fun `recorded emits the first answer of a 200 rather than the one sent`() = runTest {
+        val repository = repository { entry(HttpStatusCode.OK, feeling = "GOOD") }
+        val emitted = recordedBy(repository)
+
+        repository.record(Feeling.VERY_BAD)
+
+        assertEquals(listOf(DiaryEntry(LocalDate(2026, 10, 15), Feeling.GOOD)), emitted)
+    }
+
+    @Test
+    fun `recorded emits nothing for a server error`() = runTest {
+        val repository = repository { respondError(HttpStatusCode.BadGateway) }
+        val emitted = recordedBy(repository)
+
+        repository.record(Feeling.GOOD)
+
+        assertEquals(emptyList(), emitted)
+    }
+
+    @Test
+    fun `recorded emits nothing for a 401`() = runTest {
+        val repository = repository { respondError(HttpStatusCode.Unauthorized) }
+        val emitted = recordedBy(repository)
+
+        repository.record(Feeling.GOOD)
+
+        assertEquals(emptyList(), emitted)
+    }
+
+    @Test
+    fun `recorded emits nothing without a session`() = runTest {
+        sessions.current = null
+        val repository = repository { entry(HttpStatusCode.Created) }
+        val emitted = recordedBy(repository)
+
+        repository.record(Feeling.GOOD)
+
+        assertEquals(emptyList(), emitted)
+    }
+
+    @Test
+    fun `recorded replays nothing to a later collector`() = runTest {
+        val repository = repository { entry(HttpStatusCode.Created) }
+        repository.record(Feeling.GOOD)
+
+        assertEquals(emptyList(), recordedBy(repository))
+    }
+
+    @Test
+    fun `today and entries emit nothing on recorded`() = runTest {
+        val repository = repository { request ->
+            if (request.url.encodedPath.endsWith("/today")) entry(HttpStatusCode.OK) else respond("[]", HttpStatusCode.OK, jsonHeaders)
+        }
+        val emitted = recordedBy(repository)
+
+        repository.today()
+        repository.entries(sep4, oct3)
+
+        assertEquals(emptyList(), emitted)
     }
 
     @Test

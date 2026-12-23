@@ -5,10 +5,11 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import ch.stenzel.tim.polleninfo.core.appinfo.AppInfo
 import ch.stenzel.tim.polleninfo.core.appinfo.IosAppInfo
+import ch.stenzel.tim.polleninfo.core.console.writeToConsole
 import ch.stenzel.tim.polleninfo.core.crashreporting.CrashReporter
 import ch.stenzel.tim.polleninfo.core.crashreporting.IosCrashReporter
 import ch.stenzel.tim.polleninfo.core.credentials.CredentialStore
-import ch.stenzel.tim.polleninfo.core.credentials.NoCredentialStore
+import ch.stenzel.tim.polleninfo.core.credentials.IosCredentialStore
 import ch.stenzel.tim.polleninfo.core.language.DeviceLanguage
 import ch.stenzel.tim.polleninfo.core.language.IosDeviceLanguage
 import ch.stenzel.tim.polleninfo.core.language.IosLanguageRepository
@@ -33,7 +34,6 @@ import org.koin.dsl.module
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSError
 import platform.Foundation.NSFileManager
-import platform.Foundation.NSLog
 import platform.Foundation.NSNumber
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLIsExcludedFromBackupKey
@@ -50,7 +50,7 @@ actual val platformModule: Module = module {
     single { IosLanguageRepository() }
     single<LanguageRepository> { get<IosLanguageRepository>() }
     single<DeviceLanguage> { IosDeviceLanguage() }
-    single<CredentialStore> { NoCredentialStore() }
+    single<CredentialStore> { IosCredentialStore(get()) }
     single<CrashReporter> { IosCrashReporter(get()) }
 }
 
@@ -119,9 +119,8 @@ private fun secretsDirectory(): NSURL {
             error = error.ptr,
         )
         if (!excluded) {
-            NSLog(
-                "PollenInfo: could not exclude the secrets directory from backup: %@",
-                error.value?.localizedDescription,
+            writeToConsole(
+                "PollenInfo: could not exclude the secrets directory from backup: ${error.value?.localizedDescription}",
             )
         }
     }

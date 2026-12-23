@@ -114,6 +114,8 @@
     <string name="common_retry">Retry</string>
     <string name="common_back">Back</string>
     <string name="common_cancel">Cancel</string>
+    <string name="common_previous_field">Previous field</string>
+    <string name="common_next_field">Next field</string>
 
     <!-- Station picker: core/stationpicker, shared by onboarding and the change-station screen. -->
     <string name="station_picker_load_failed">The station list could not be loaded.</string>
@@ -241,6 +243,11 @@
         <item quantity="one">Graph of your diary and %1$d pollen type, last 12 months</item>
         <item quantity="other">Graph of your diary and %1$d pollen types, last 12 months</item>
     </plurals>
+    <string name="diary_chart_level_none">None</string>
+    <string name="diary_chart_level_low">Low</string>
+    <string name="diary_chart_level_moderate">Mod.</string>
+    <string name="diary_chart_level_high">High</string>
+    <string name="diary_chart_level_very_high">V.high</string>
 
     <!-- Alarms: the list, its rows' summaries and the editor. %1$s in alarm_time_description is the
          field's name, %2$s its time (HH:mm), read as one: "Report time 08:00". -->

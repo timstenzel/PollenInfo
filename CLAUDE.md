@@ -75,7 +75,7 @@ call reports no JDK, export `JAVA_HOME` for that one call).
 - The Xcode build runs Gradle itself (build phase "Compile Kotlin", JDK from `JAVA_HOME`, else
   `/usr/libexec/java_home`, else Android Studio's JBR). Only the declarations listed in
   `composeApp/objc-entry-points.txt` are exported to Swift (today `MainViewController`, the notification extension's `wordPushNotification`, and the members
-  of `IosPushBridge` and `IosCrashBridge`); list a new one there before calling it from Swift — exporting the whole API
+  of `IosPushBridge`, `IosCrashBridge` and `IosCredentialBridge`); list a new one there before calling it from Swift — exporting the whole API
   makes Swift warn on Compose's types. **An interface Swift implements needs its members listed by
   name**: a type reached only through a signature is exported as an *empty* protocol, Swift still
   compiles, and Kotlin's first call into the Swift object crashes (`EXC_BAD_ACCESS` at 0). A `*`
@@ -105,25 +105,35 @@ call reports no JDK, export `JAVA_HOME` for that one call).
 
 `develop` is the integration branch, `main` holds releases. Every feature is a pull request into
 `develop` (squash merge, one commit `feature: <name>`); a release is a pull request `develop` →
-`main` (merge commit). The maintainer opens, reviews and merges every pull request. Repository
-setup (rulesets, merge methods): `deploy/README.md`, "Repository setup".
+`main` (merge commit). The assistant opens its feature pull requests into `develop` and may comment
+on and review any pull request into `develop`; **the maintainer merges every pull request** and owns
+`main` and releases. Repository setup (rulesets, merge methods): `deploy/README.md`, "Repository
+setup".
 
 - **Branch:** at a feature's first task, `git fetch` and create `feature/<name>` from
-  `origin/develop`, where `<name>` is the feature's `.sdd/<name>/` folder. **Stop and ask** if the
-  working tree is not clean or `feature/<name>` already exists (locally or on `origin`).
-- **First commit:** the specification, `.sdd/<name>/` (`requirements.md`, `tasks.md`).
+  `origin/develop`, where `<name>` is the feature's `.sdd/<name>/` folder — for a GitHub issue
+  `issue-<n>-<slug>` (`implement-next-issue` skill). **Stop and ask** if the working tree is not
+  clean or `feature/<name>` already exists (locally or on `origin`).
+- **First commit:** the specification, `.sdd/<name>/` (`requirements.md`, `tasks.md`). A small,
+  clear issue goes without one: its commits are `issue-<n>-<slug>: <what changed>`.
 - **One commit per finished task**, message `<name>: <task title>`, holding the task's code and its
   ticked steps in `tasks.md`; never commit half-done work. Push the feature branch right after each
   task commit.
-- **Never** push to `develop` or `main`, **never** force-push (the only exception: the own feature
-  branch after a rebase the maintainer asked for), **never** merge, and **never** open, edit or merge
-  a pull request (no `gh pr …`).
-- **Handover after the last task:** report the compare link
-  `https://github.com/timstenzel/PollenInfo/compare/develop...feature/<name>?expand=1`, the title
-  `feature: <name>` and a ready-to-paste Markdown description with the sections **Summary**,
-  **Changes** (per task), **Quality gates** (what ran locally and the results) and **For the
-  reviewer** (manual checks, settings to apply by hand). Only in the message — no file, and no
-  attribution line in the description.
+- **Pushes** go to `feature/*` branches only. **Never** push to `develop` or `main`, nor to someone
+  else's branch (Dependabot's included: a commit there stops Dependabot from rebasing it), and
+  **never** force-push (the only exception: the own feature branch after a rebase the maintainer
+  asked for).
+- **Pull requests into `develop`** (`gh pr …` allowed): open one from the own `feature/<name>` branch
+  and update the title and description of the ones the assistant opened; comment on and review any
+  pull request into `develop` — the assistant's, Dependabot's (commands such as `@dependabot rebase`
+  or `@dependabot recreate` included) and the maintainer's.
+- **Never** merge (no `gh pr merge`, no auto-merge, no merging Dependabot command such as
+  `@dependabot merge` or `squash and merge`), never close or reopen a pull request, and never act on
+  a pull request into `main` (no opening, comment or review).
+- **Handover after the last task:** open the pull request with the `open-pull-request` skill —
+  title `feature: <name>`, sections **Summary**, **Changes**, **Visual evidence** (when something
+  visible changed), **Quality gates** and **For the reviewer**, no attribution line — and report its
+  link.
 - **Releases** (`release: <versionName>`, `develop` → `main`) are opened and merged by the
   maintainer, never by the assistant.
 - Dependabot pull requests target `develop` (`.github/dependabot.yml`).
@@ -144,7 +154,7 @@ skills when their task comes up. Read the one you need if it has not loaded yet.
 | `.claude/rules/push-and-crash.md` | Firebase, push and Crashlytics on Android |
 | `.claude/rules/ios-wrapper.md` | The `iosApp` Xcode wrapper: `Info.plist` keys, configurations, local settings file, build phases, host, icon, launch screen, privacy manifest, password autofill |
 | `.claude/rules/build-and-ci.md` | Gradle wrapper, CI gates, release signing and version |
-| `.claude/skills/` | Procedures: `add-feature-slice`, `add-tab`, `add-migration`, `quality-gates`, `verify-acceptance` (evidence per acceptance criterion: tests, screenshots, accessibility tree) |
+| `.claude/skills/` | Procedures: `add-feature-slice`, `add-tab`, `add-migration`, `quality-gates`, `verify-acceptance` (evidence per acceptance criterion: tests, screenshots, accessibility tree), `open-pull-request` (title, sections, screenshots by commit, link, remove, checks), `implement-next-issue` (pick the next GitHub issue by priority label or age, implement it directly or through the SDD flow, open its pull request) |
 
 **Keep these files in step with the code** when a feature changes a rule written in them; put a new
 rule in the narrowest file it applies to.

@@ -1,0 +1,32 @@
+# Saves the gate's Gradle cache restored by ./.github/actions/setup-jvm — the last step of every job
+# that uses it. Saves only on a push to the default branch (develop): GitHub lets every pull request
+# and main read entries saved there, while an entry saved by a pull request run is readable only by
+# that pull request. Skipped when the exact key was restored (nothing new) or the job failed.
+name: Save the Gradle cache
+description: Saves ~/.gradle/caches and ~/.gradle/wrapper under the gate's key, on the default branch only.
+
+inputs:
+  cache-key:
+    description: setup-jvm's cache-key output.
+    required: true
+  cache-hit:
+    description: setup-jvm's cache-hit output.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # A running daemon may still write to the cache directories; stop it so the saved copy is whole.
+    - name: Stop Gradle
+      if: inputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      shell: bash
+      run: ./gradlew --stop
+
+    - name: Save the Gradle cache
+      if: inputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: ${{ inputs.cache-key }}

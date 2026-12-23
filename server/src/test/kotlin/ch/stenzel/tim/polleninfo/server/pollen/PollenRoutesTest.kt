@@ -39,7 +39,7 @@ class PollenRoutesTest {
 
     private val pollenService = FakePollenService()
 
-    // 09:00 UTC on 4 October 2026: 11:00 in Zürich, so the history's "yesterday" is 3 October.
+    // 09:00 UTC on 4 October 2026: 11:00 in Zürich, so the history's "today" is 4 October.
     private val historyClock = MutableClock(Instant.parse("2026-10-04T09:00:00Z"))
 
     private fun ApplicationTestBuilder.installApp(
@@ -279,19 +279,19 @@ class PollenRoutesTest {
         }
 
     @Test
-    fun `history returns thirty consecutive days ending yesterday oldest first`() = testApplication {
+    fun `history returns thirty consecutive days ending today oldest first`() = testApplication {
         installApp()
 
         val history = jsonClient().get("/pollen/stations/PZH/history?range=month").body<StationHistoryDto>()
 
         assertEquals("PZH", history.stationAbbr)
         assertEquals("month", history.range)
-        assertEquals("2026-09-04", history.from)
-        assertEquals("2026-10-03", history.until)
+        assertEquals("2026-09-05", history.from)
+        assertEquals("2026-10-04", history.until)
         val dates = history.days.map { LocalDate.parse(it.date) }
         assertEquals(30, dates.size)
-        assertEquals(LocalDate.of(2026, 9, 4), dates.first())
-        assertEquals(LocalDate.of(2026, 10, 3), dates.last())
+        assertEquals(LocalDate.of(2026, 9, 5), dates.first())
+        assertEquals(LocalDate.of(2026, 10, 4), dates.last())
         dates.zipWithNext().forEach { (a, b) -> assertEquals(a.plusDays(1), b) }
     }
 
@@ -316,14 +316,16 @@ class PollenRoutesTest {
 
             val history = jsonClient().get("/pollen/stations/PZH/history?range=month").body<StationHistoryDto>()
 
-            val yesterday = history.days.last().species
+            val yesterday = history.days.single { it.date == "2026-10-03" }.species
             assertEquals(25, yesterday.single { it.id == "GRASSES" }.concentration)
             assertEquals(PollenSeverity.HIGH, yesterday.single { it.id == "GRASSES" }.severity)
             val ash = yesterday.single { it.id == "ASH" }
             assertNull(ash.concentration)
             assertNull(ash.severity)
-            // 2 October has no row at all.
-            assertTrue(history.days[history.days.size - 2].species.all { it.concentration == null && it.severity == null })
+            // 2 October has no row at all, and today has none yet: its daily mean comes tomorrow.
+            listOf("2026-10-02", "2026-10-04").forEach { date ->
+                assertTrue(history.days.single { it.date == date }.species.all { it.concentration == null && it.severity == null })
+            }
         }
 
     @Test
@@ -392,33 +394,34 @@ class PollenRoutesTest {
         val response = client.get("/pollen/stations/PZH/history?range=month")
 
         assertEquals(HttpStatusCode.OK, response.status)
-        assertEquals(25, response.body<StationHistoryDto>().days.last().species.single { it.id == "GRASSES" }.concentration)
+        val yesterday = response.body<StationHistoryDto>().days.single { it.date == "2026-10-03" }
+        assertEquals(25, yesterday.species.single { it.id == "GRASSES" }.concentration)
     }
 
     @Test
-    fun `history for a week returns seven days ending yesterday`() = testApplication {
+    fun `history for a week returns seven days ending today`() = testApplication {
         installApp()
 
         val history = jsonClient().get("/pollen/stations/PZH/history?range=week").body<StationHistoryDto>()
 
         assertEquals("week", history.range)
-        assertEquals("2026-09-27", history.from)
-        assertEquals("2026-10-03", history.until)
+        assertEquals("2026-09-28", history.from)
+        assertEquals("2026-10-04", history.until)
         assertEquals(7, history.days.size)
     }
 
     @Test
-    fun `history for a year returns 365 days ending yesterday`() = testApplication {
+    fun `history for a year returns 365 days ending today`() = testApplication {
         installApp()
 
         val history = jsonClient().get("/pollen/stations/PZH/history?range=year").body<StationHistoryDto>()
 
         assertEquals("year", history.range)
-        assertEquals("2025-10-04", history.from)
-        assertEquals("2026-10-03", history.until)
+        assertEquals("2025-10-05", history.from)
+        assertEquals("2026-10-04", history.until)
         assertEquals(365, history.days.size)
-        assertEquals(LocalDate.of(2025, 10, 4), LocalDate.parse(history.days.first().date))
-        assertEquals(LocalDate.of(2026, 10, 3), LocalDate.parse(history.days.last().date))
+        assertEquals(LocalDate.of(2025, 10, 5), LocalDate.parse(history.days.first().date))
+        assertEquals(LocalDate.of(2026, 10, 4), LocalDate.parse(history.days.last().date))
     }
 
     @Test

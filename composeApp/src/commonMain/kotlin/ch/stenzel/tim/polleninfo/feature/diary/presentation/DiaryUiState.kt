@@ -29,8 +29,8 @@ sealed interface DiaryUiState {
      * the ids the user wants drawn, including any the station does not measure, so the choice
      * survives moving to a station that does.
      *
-     * [entries] are the user's answers on the days [history] covers — never today's, which no
-     * history reaches — sorted by date. They follow [history], not [range], so the feeling line
+     * [entries] are the user's answers on the days [history] covers — today's included, as the
+     * history ends today — sorted by date. They follow [history], not [range], so the feeling line
      * always matches the pollen lines drawn with it.
      */
     data class Content(

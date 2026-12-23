@@ -5,6 +5,11 @@
 	<!-- development in Debug, production in Release (APS_ENVIRONMENT in the xcconfig). -->
 	<key>aps-environment</key>
 	<string>$(APS_ENVIRONMENT)</string>
+	<!-- The website whose logins the app may save and fill in (ASSOCIATED_DOMAIN in the xcconfig). -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>$(ASSOCIATED_DOMAIN)</string>
+	</array>
 	<!-- Shared with the notification extension: the app language (IosLanguageRepository). -->
 	<key>com.apple.security.application-groups</key>
 	<array>

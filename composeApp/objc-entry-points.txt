@@ -10,3 +10,4 @@ function ch.stenzel.tim.polleninfo.wordPushNotification
 function ch.stenzel.tim.polleninfo.core.push.IosPushBridge.requestAddress
 function ch.stenzel.tim.polleninfo.core.push.IosPushBridge.setOnAddressChanged
 function ch.stenzel.tim.polleninfo.core.crashreporting.IosCrashBridge.setCollectionEnabled
+function ch.stenzel.tim.polleninfo.core.credentials.IosCredentialBridge.save

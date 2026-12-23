@@ -5,6 +5,9 @@ import ch.stenzel.tim.polleninfo.core.diary.domain.model.Feeling
 import ch.stenzel.tim.polleninfo.core.diary.domain.repository.DiaryRepository
 import ch.stenzel.tim.polleninfo.core.result.Result
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.datetime.LocalDate
 
 /**
@@ -14,7 +17,8 @@ import kotlinx.datetime.LocalDate
  *
  * [recordFailure], [todayFailure] and [entriesFailure] fail the call (and, if [onFailure] is set,
  * run it first, as the real repository clears the session on a `401`). [recordGate], [todayGate]
- * and [entriesGate] hold a call in flight.
+ * and [entriesGate] hold a call in flight. A successful [record] emits the kept answer on
+ * [recorded], as the real repository does; a failed one emits nothing.
  */
 class FakeDiaryRepository(
     var today: LocalDate,
@@ -40,18 +44,22 @@ class FakeDiaryRepository(
     val entriesRequests = mutableListOf<ClosedRange<LocalDate>>()
 
     /** Every answer sent, in order, whether or not it was stored. */
-    val recorded = mutableListOf<Feeling>()
+    val sent = mutableListOf<Feeling>()
+
+    private val _recorded = MutableSharedFlow<DiaryEntry>(extraBufferCapacity = 1)
+    override val recorded: Flow<DiaryEntry> = _recorded.asSharedFlow()
 
     /** How often [today] was asked. */
     var todayCalls = 0
         private set
 
     override suspend fun record(feeling: Feeling): Result<DiaryEntry> {
-        recorded += feeling
+        sent += feeling
         recordGate?.await()
         recordFailure?.let { onFailure?.invoke(); return Result.Failure(it) }
-        val kept = stored.getOrPut(today) { feeling }
-        return Result.Success(DiaryEntry(today, kept))
+        val kept = DiaryEntry(today, stored.getOrPut(today) { feeling })
+        _recorded.emit(kept)
+        return Result.Success(kept)
     }
 
     override suspend fun today(): Result<DiaryEntry?> {
