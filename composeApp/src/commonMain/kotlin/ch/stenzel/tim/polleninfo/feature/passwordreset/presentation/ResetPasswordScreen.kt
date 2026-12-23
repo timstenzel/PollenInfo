@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -38,6 +39,7 @@ import ch.stenzel.tim.polleninfo.core.ui.button.PillButtonStyle
 import ch.stenzel.tim.polleninfo.core.ui.error.ErrorContext
 import ch.stenzel.tim.polleninfo.core.ui.error.message
 import ch.stenzel.tim.polleninfo.core.ui.field.MeadowTextField
+import ch.stenzel.tim.polleninfo.core.ui.field.fieldSteps
 import ch.stenzel.tim.polleninfo.core.ui.layout.KeyBadge
 import ch.stenzel.tim.polleninfo.core.ui.layout.ScreenFrame
 import ch.stenzel.tim.polleninfo.core.ui.layout.ScreenHeader
@@ -165,6 +167,7 @@ private fun EmailStep(uiState: ResetPasswordUiState, viewModel: ResetPasswordVie
 private fun CodeStep(uiState: ResetPasswordUiState, viewModel: ResetPasswordViewModel) {
     val form = uiState.form
     val readOnly = uiState.isResetting
+    val (codeStep, passwordStep, confirmationStep) = remember { fieldSteps(3) }
     Intro(
         stringResource(Res.string.reset_code_sent, uiState.sentTo.orEmpty(), RESET_CODE_VALIDITY_MINUTES),
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -192,6 +195,7 @@ private fun CodeStep(uiState: ResetPasswordUiState, viewModel: ResetPasswordView
                 autoCorrectEnabled = false,
             ),
             inputTransformation = CodeInput,
+            step = codeStep,
             modifier = Modifier.semantics { contentType = ContentType.SmsOtpCode },
         )
         PasswordField(
@@ -210,6 +214,7 @@ private fun CodeStep(uiState: ResetPasswordUiState, viewModel: ResetPasswordView
             },
             imeAction = ImeAction.Next,
             contentType = ContentType.NewPassword,
+            step = passwordStep,
         )
         PasswordField(
             state = viewModel.confirmation,
@@ -223,6 +228,7 @@ private fun CodeStep(uiState: ResetPasswordUiState, viewModel: ResetPasswordView
             supportingText = if (form.passwordsMismatch) stringResource(Res.string.account_passwords_mismatch) else null,
             imeAction = ImeAction.Done,
             contentType = ContentType.NewPassword,
+            step = confirmationStep,
         )
         uiState.error?.let { error ->
             val context = when (uiState.failedRequest) {
