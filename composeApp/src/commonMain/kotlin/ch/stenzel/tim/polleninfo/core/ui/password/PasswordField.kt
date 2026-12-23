@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import ch.stenzel.tim.polleninfo.core.ui.field.FieldStep
 import ch.stenzel.tim.polleninfo.core.ui.field.MeadowTextField
 import ch.stenzel.tim.polleninfo.resources.Res
 import ch.stenzel.tim.polleninfo.resources.account_password_hidden
@@ -37,7 +38,7 @@ import org.jetbrains.compose.resources.stringResource
  *
  * [contentType] tells password managers what the field holds: [ContentType.Password] to fill in a
  * saved password, [ContentType.NewPassword] where one is chosen, which is where they suggest a
- * strong one.
+ * strong one. [step] is the field's place in a form of several, as in [MeadowTextField].
  */
 @Composable
 fun PasswordField(
@@ -53,6 +54,7 @@ fun PasswordField(
     supportingText: String? = null,
     imeAction: ImeAction = ImeAction.Done,
     contentType: ContentType = ContentType.Password,
+    step: FieldStep? = null,
 ) {
     val shownState = stringResource(if (visible) Res.string.account_password_shown else Res.string.account_password_hidden)
     MeadowTextField(
@@ -78,6 +80,7 @@ fun PasswordField(
             }
         },
         supportingText = supportingText,
+        step = step,
         modifier = Modifier.semantics { this.contentType = contentType },
     )
 }

@@ -89,6 +89,8 @@
     <string name="common_retry">Riprova</string>
     <string name="common_back">Indietro</string>
     <string name="common_cancel">Annulla</string>
+    <string name="common_previous_field">Campo precedente</string>
+    <string name="common_next_field">Campo successivo</string>
 
     <string name="station_picker_load_failed">Non è stato possibile caricare l’elenco delle stazioni.</string>
     <string name="station_picker_use_my_location">Usa la mia posizione</string>

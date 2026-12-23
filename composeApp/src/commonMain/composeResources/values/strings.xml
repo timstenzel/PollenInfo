@@ -114,6 +114,8 @@
     <string name="common_retry">Retry</string>
     <string name="common_back">Back</string>
     <string name="common_cancel">Cancel</string>
+    <string name="common_previous_field">Previous field</string>
+    <string name="common_next_field">Next field</string>
 
     <!-- Station picker: core/stationpicker, shared by onboarding and the change-station screen. -->
     <string name="station_picker_load_failed">The station list could not be loaded.</string>

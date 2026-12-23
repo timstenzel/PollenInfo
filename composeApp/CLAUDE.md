@@ -47,7 +47,7 @@ module. Code moves to `core/<area>` (same `data/`/`domain/` layering) once a sec
 | `ui/severity`, `ui/species`, `ui/feeling`, `ui/format`, `ui/error`, `ui/password` | Shared composables and wording: `SeverityBar`, `SeverityGauge`, `SpeciesTile`/`SpeciesTileGrid`/`SpeciesListHeading`, `ReadingAgePill`, `speciesColor`/`speciesName`/`speciesIcon`, `Feeling.label()`/`icon()`, `DateWording`, `ResourceText`, `AppError.message()`, `PasswordField` |
 | `ui/layout` | `TabScreenFrame`, `ScreenFrame` (non-tab), `GlassBar`, `ScreenHeader`, `TabCenteredContent`, `TabPullToRefreshBox`, `LocalBottomBarPadding`, `MeadowCard` (raised card with Figma's card shadow), `KeyBadge` (log-in and reset emblem) |
 | `ui/selection` | `SegmentedToggle` (single choice as a pill, e.g. Week/Month/Year), `DropdownPill` (compact dropdown in a row of controls over `PlatformMenuAnchor`; its label is only spoken), `MeadowFilterChip` + `ChipLabel` (pill chips, filled `primary` when selected, no check mark), `MeadowCheckbox` (the box only; the row around it is `toggleable` with `Role.Checkbox`) |
-| `ui/field` | `SelectField` (label above value on raised with a hairline edge and a trailing icon, for values picked from a menu or picker; red edge and label on error), `MeadowTextField` (the same box for typed text in a `TextFieldState`: `primary` 2 dp edge while focused, hint or error below, `readOnly` dimmed like disabled; with an `obfuscation` mode a `BasicSecureTextField`, which `PasswordField` builds on, its eye switching `Visible`/`Hidden`) |
+| `ui/field` | `SelectField` (label above value on raised with a hairline edge and a trailing icon, for values picked from a menu or picker; red edge and label on error), `MeadowTextField` (the same box for typed text in a `TextFieldState`: `primary` 2 dp edge while focused, hint or error below, `readOnly` dimmed like disabled; with an `obfuscation` mode a `BasicSecureTextField`, which `PasswordField` builds on, its eye switching `Visible`/`Hidden`), `FieldStep`/`fieldSteps(count)` (a field's place in a form: `step = …` gives a field the iPhone's previous/next bar above the keyboard) |
 | `ui/status` | `StatusCard` + `StatusTone` (error, empty and gate states; `Neutral` adds pollen-gold grains (`grains = true` on any tone, e.g. Alarms' notifications gate), `centered = false` for a gate that lists points), `Banner` (warning that is not an error; `icon = null` for a caution, `iconTint = error` for a failed action, e.g. Account's log-in error), `ShimmerBox` + `SkeletonBlock`/`SkeletonCanvas` (loading skeletons) |
 | `ui/button`, `ui/dialog` | `PillButton` + `PillButtonStyle`; `ConfirmDialog` + `DialogTone` |
 | `ui/link` | `UriHandler.openSafely` (opens a web or mail link; nothing to open it with → the tap does nothing) |
@@ -363,7 +363,9 @@ the compat one (see `libs.versions.toml`).
   Material's dropdown or exposed dropdown menu, iOS a pull-down `UIMenu` from an invisible
   `UIButton` over the field) and `PlatformSwitch` — the one iOS `actual` drawn in Compose instead
   of UIKit (an iOS-style switch in the Meadow colours), so it scrolls and sits under the glass like
-  any Compose content; `onCheckedChange = null` inside a `toggleable` row.
+  any Compose content; `onCheckedChange = null` inside a `toggleable` row. `rememberFieldToolbarOptions`
+  is no control but a field's `PlatformImeOptions`: on iOS a `UIToolbar` with previous/next chevrons as
+  the keyboard's `inputAccessoryView` (the number pad has no return key), on Android `null`.
 - **A `UIKitView` sits behind Compose's canvas**, in a transparent cut-out: Compose drawn later
   (the glass bars) covers it, but the glass blur cannot sample it, and around the native control the
   cut-out shows the window's colour unless the view's own background is set to the colour under it.
