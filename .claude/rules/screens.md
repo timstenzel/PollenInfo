@@ -52,10 +52,14 @@ Details live in the ViewModels and their tests; these are the decisions that are
   (Android a Material dropdown menu; iOS the native pull-down menu with the diary's station ticked,
   see Onboarding and Change station) + `SegmentedToggle` (wrapping when they don't fit), the chart card titled with
   `DateWording.dateRange` plus the "Your feeling" legend, then one tick chip per type in its line
-  colour (unmeasured: disabled, dimmed, "Not measured here"), then the disclaimer. The chart keeps
-  feeling words on its right axis (decided with the maintainer, unlike Figma); week ticks are
-  weekdays. Loading is `DiarySkeleton`, the gate a start-aligned neutral `StatusCard` with the four
-  points, an error a `StatusCard` with Retry.
+  colour (unmeasured: disabled, dimmed, "Not measured here"), then the disclaimer. The chart's right
+  axis shows the feeling faces (`Feeling.icon()`, 16 dp × font scale, tinted `primary`) instead of
+  feeling words, and its left axis short level words (`chartLabelResource()`, `diary_chart_level_*`:
+  "Mod.", "V.high"; full words everywhere else), so the plot keeps most of the card's width on small
+  phones, and its lines thinner by range (`diaryChartStrokes`: week as before, month thinner, year
+  thinnest) so a year stays readable (issue #61, decided with the maintainer; Figma's Diary screens
+  match); week ticks are weekdays. Loading is `DiarySkeleton`, the gate a start-aligned neutral
+  `StatusCard` with the four points, an error a `StatusCard` with Retry.
 - **Alarms**: permission gate first; the list loads only on the first `ENABLED` (no backend
   contact or registration before). `onResume()` reloads quietly. The switch is optimistic (full `PUT`,
   flip back + `ToggleFailed` event on failure). Limit `MAX_ALARMS` = 10 (backend's limit).
